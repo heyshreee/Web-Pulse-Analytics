@@ -20,6 +20,7 @@ import AddProjectWizard from './shell/AddProjectWizard';
 import ProjectCodeModal from './shell/ProjectCodeModal';
 import GlobalLoader from './GlobalLoader';
 import { useProject } from '../context/ProjectContext';
+import posthog, { isPostHogEnabled } from '../lib/posthog';
 
 export default function Layout() {
   const [user, setUser] = useState(null);
@@ -60,6 +61,7 @@ export default function Layout() {
   const navigate = useNavigate();
   const socketRef = useRef(null);
   const loggingOutRef = useRef(false);
+  const identifiedUserIdRef = useRef(null);
 
   // Viewport resize tracking
   useEffect(() => {
@@ -89,17 +91,33 @@ export default function Layout() {
     try {
       const userData = await apiRequest('/auth/me');
       if (!userData || !userData.id) {
+        if (isPostHogEnabled) posthog.reset();
+        identifiedUserIdRef.current = null;
         clearSession();
         setUser(null);
         navigate('/login', { replace: true });
         return null;
       }
       setSession();
+      const distinctId = String(userData.id);
+      if (isPostHogEnabled && identifiedUserIdRef.current !== distinctId) {
+        if (identifiedUserIdRef.current) {
+          posthog.reset();
+        }
+        posthog.identify(distinctId, {
+          ...(userData.email ? { email: userData.email } : {}),
+          ...(userData.name ? { name: userData.name } : {}),
+          ...(userData.plan ? { plan: userData.plan } : {}),
+        });
+        identifiedUserIdRef.current = distinctId;
+      }
       setUser(userData);
       setLoading(false);
       return userData;
     } catch (err) {
       if (err?.status !== 503) {
+        if (isPostHogEnabled) posthog.reset();
+        identifiedUserIdRef.current = null;
         clearSession();
       }
       setUser(null);
@@ -141,12 +159,16 @@ export default function Layout() {
         if (typeof window !== 'undefined' && window.socket) {
           window.socket = undefined;
         }
+        if (isPostHogEnabled) posthog.reset();
+        identifiedUserIdRef.current = null;
         setUser(null);
         navigate('/login', { replace: true, state: { loggedOut: true } });
       }
     };
     const handlePageShow = (e) => {
       if (e.persisted && !isAuthenticated()) {
+        if (isPostHogEnabled) posthog.reset();
+        identifiedUserIdRef.current = null;
         clearSession();
         setUser(null);
         navigate('/login', { replace: true, state: { loggedOut: true } });
@@ -239,6 +261,10 @@ export default function Layout() {
       window.socket = undefined;
     }
 
+    if (isPostHogEnabled) {
+      posthog.reset();
+    }
+    identifiedUserIdRef.current = null;
     clearSession();
 
     try {

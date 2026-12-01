@@ -7,6 +7,7 @@ import { Card, CardHead, CardTitle, CardSub, CardBody } from '../components/ui/C
 import { Badge } from '../components/ui/Display';
 import { useToast } from '../context/ToastContext';
 import { fmtInt, downloadFile } from '../lib/format';
+import posthog, { isPostHogEnabled } from '../lib/posthog';
 
 const INDIVIDUAL_PLANS = [
   {
@@ -108,6 +109,12 @@ export default function Billing() {
   const storagePct = Math.min(100, Math.round((storageUsedMB / storageLimitMB) * 1000) / 10);
 
   const handleUpgrade = (planName) => {
+    if (isPostHogEnabled) {
+      posthog.capture('plan_upgrade_requested', {
+        current_plan: activePlanName.toLowerCase(),
+        target_plan: planName.toLowerCase(),
+      });
+    }
     showToast(`Upgrading to ${planName}…`, 'Redirecting to payment checkout.');
   };
 

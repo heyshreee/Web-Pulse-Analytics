@@ -9,6 +9,7 @@ import DataTable from '../components/ui/DataTable';
 import { useProject } from '../context/ProjectContext';
 import { useToast } from '../context/ToastContext';
 import { getApiKeys, createApiKey, revokeApiKey } from '../lib/supabase/apiKeys';
+import posthog, { isPostHogEnabled } from '../lib/posthog';
 
 export default function APIKeys() {
   const { projects, selectedProjectId, currentProject } = useProject();
@@ -99,6 +100,9 @@ export default function APIKeys() {
       setCreateDialogOpen(false);
       setNewKeyName('');
       setCreatedKey(res.fullKey);
+      if (isPostHogEnabled) {
+        posthog.capture('api_key_created', { scope: newKeyScope });
+      }
       showToast('API key created', name);
       loadKeys();
     } catch {
@@ -106,6 +110,9 @@ export default function APIKeys() {
       setCreateDialogOpen(false);
       setNewKeyName('');
       setCreatedKey(sampleKey);
+      if (isPostHogEnabled) {
+        posthog.capture('api_key_created', { scope: newKeyScope });
+      }
       setKeys((prev) => [
         {
           id: `k-${Date.now()}`,
@@ -128,10 +135,12 @@ export default function APIKeys() {
       }
       try {
         await revokeApiKey(id);
+        if (isPostHogEnabled) posthog.capture('api_key_revoked');
         showToast('Key revoked', name);
         loadKeys();
       } catch {
         setKeys((prev) => prev.filter((k) => k.id !== id));
+        if (isPostHogEnabled) posthog.capture('api_key_revoked');
         showToast('Key revoked', name);
       }
     },
