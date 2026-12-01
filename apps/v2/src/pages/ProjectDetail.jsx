@@ -3,6 +3,7 @@ import { useParams, useNavigate, useOutletContext } from 'react-router-dom';
 import { apiRequest, getApiUrl } from '../utils/api';
 import { useToast } from '../context/ToastContext';
 import Spinner from '../components/Spinner';
+import posthog, { isPostHogEnabled } from '../lib/posthog';
 
 // Hooks
 import useProjectData from '../hooks/useProjectData';
@@ -134,6 +135,9 @@ export default function ProjectDetail() {
     try {
       await apiRequest(`/projects/${project.id}/share-token`, { method: 'DELETE' });
       setShareToken(null);
+      if (isPostHogEnabled) {
+        posthog.capture('project_share_link_disabled', { project_id: project.id });
+      }
       showToast('Sharing disabled', 'success');
     } catch (err) {
       showToast('Failed to disable sharing', 'error');
@@ -144,6 +148,12 @@ export default function ProjectDetail() {
     try {
       const data = await apiRequest(`/projects/${project.id}/share-token`, { method: 'POST' });
       setShareToken(data.share_token);
+      if (isPostHogEnabled) {
+        posthog.capture('project_share_link_generated', {
+          project_id: project.id,
+          regenerated: Boolean(shareToken),
+        });
+      }
       showToast('New link generated', 'success');
     } catch (err) {
       showToast('Failed to generate link', 'error');
@@ -157,6 +167,12 @@ export default function ProjectDetail() {
     }
     const result = await handleSaveSettings({ isActive: !isActive });
     if (result) {
+      if (isPostHogEnabled) {
+        posthog.capture('project_tracking_toggled', {
+          project_id: project.id,
+          tracking_enabled: !isActive,
+        });
+      }
       setShowDisableModal(false);
     }
   };
@@ -170,6 +186,9 @@ export default function ProjectDetail() {
   const onDeleteConfirm = async (name) => {
     const success = await handleDelete(name, loadUser);
     if (success) {
+      if (isPostHogEnabled) {
+        posthog.capture('project_deleted', { project_id: project.id });
+      }
       setShowDeleteModal(false);
     }
   };

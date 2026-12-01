@@ -9,6 +9,7 @@ import { EmptyState } from '../components/ui/State';
 import { useToast } from '../context/ToastContext';
 import { useProject } from '../context/ProjectContext';
 import { getAlerts, createAlert, deleteAlert } from '../lib/supabase/alerts';
+import posthog, { isPostHogEnabled } from '../lib/posthog';
 
 export default function Alerts() {
   const { showToast } = useToast();
@@ -83,6 +84,13 @@ export default function Alerts() {
         threshold: parseFloat(threshold) || 100,
         enabled: true
       });
+      if (isPostHogEnabled) {
+        posthog.capture('alert_created', {
+          condition,
+          threshold: parseFloat(threshold) || 100,
+          email_notifications_enabled: emailNotify,
+        });
+      }
       showToast('Alert created', 'You will be notified when conditions are met.');
       setDialogOpen(false);
       loadAlerts();
@@ -98,6 +106,13 @@ export default function Alerts() {
         },
         ...prev
       ]);
+      if (isPostHogEnabled) {
+        posthog.capture('alert_created', {
+          condition,
+          threshold: parseFloat(threshold) || 100,
+          email_notifications_enabled: emailNotify,
+        });
+      }
       setDialogOpen(false);
       showToast('Alert created', 'You will be notified when conditions are met.');
     }
@@ -106,10 +121,12 @@ export default function Alerts() {
   const handleDelete = async (id) => {
     try {
       await deleteAlert(id);
+      if (isPostHogEnabled) posthog.capture('alert_deleted');
       showToast('Alert removed');
       loadAlerts();
     } catch {
       setAlerts((prev) => prev.filter((a) => a.id !== id));
+      if (isPostHogEnabled) posthog.capture('alert_deleted');
       showToast('Alert removed');
     }
   };

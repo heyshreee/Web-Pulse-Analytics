@@ -5,6 +5,7 @@ import { CodeBlock, CopyButton } from '../ui/Page';
 import { apiRequest } from '../../utils/api';
 import { useToast } from '../../context/ToastContext';
 import { useProject } from '../../context/ProjectContext';
+import posthog, { isPostHogEnabled } from '../../lib/posthog';
 
 export default function AddProjectWizard({ open, onClose }) {
   const [step, setStep] = useState(1);
@@ -77,6 +78,17 @@ export default function AddProjectWizard({ open, onClose }) {
       });
 
       setCreatedProject(proj);
+      if (isPostHogEnabled) {
+        posthog.capture('project_created', {
+          project_id: proj.id,
+          environment: env.toLowerCase(),
+        });
+        posthog.logger.info('project creation completed', {
+          operation: 'project_creation',
+          outcome: 'success',
+          environment: env.toLowerCase(),
+        });
+      }
       await refreshProjects();
       showToast('Project created successfully');
       setStep(2);
@@ -94,6 +106,15 @@ export default function AddProjectWizard({ open, onClose }) {
       const res = await apiRequest(`/projects/${createdProject.id}/verify`);
       setVerifyResult(res);
       if (res.verified) {
+        if (isPostHogEnabled) {
+          posthog.capture('project_installation_verified', {
+            project_id: createdProject.id,
+          });
+          posthog.logger.info('project installation verified', {
+            operation: 'project_installation_verification',
+            outcome: 'success',
+          });
+        }
         showToast('Installation verified!');
       }
     } catch (err) {
