@@ -9,8 +9,9 @@ body:
         ## ⚠️ Stop — do not report vulnerabilities here
 
         Public issues are indexed and visible to everyone, which puts users at risk.
-        If you believe you have found a security vulnerability in Web Pulse Analytics,
-        please report it **privately**.
+        If you believe you have found a security vulnerability in any WebPulse Analytics
+        package (`packages/web-v1`, `packages/web-v2`, `packages/marketing`, `packages/server`,
+        `packages/tracker`, `shared/*`, or `supabase/`), please report it **privately**.
 
         ### How to report privately
 
@@ -25,6 +26,23 @@ body:
 
         You can use the field below only to note that a *public* issue needs urgent
         moderation — **without** describing the vulnerability.
+
+  - type: dropdown
+    id: package
+    attributes:
+      label: Affected package (for moderation triage only)
+      options:
+        - packages/server
+        - packages/tracker
+        - packages/web-v1
+        - packages/web-v2
+        - packages/marketing
+        - shared/*
+        - supabase/
+        - docs/ or .github/
+        - Unspecified / multiple
+    validations:
+      required: false
 
   - type: checkboxes
     id: acknowledgement

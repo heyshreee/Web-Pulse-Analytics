@@ -1,12 +1,12 @@
 name: Bug report
-description: Report a reproducible defect in Web Pulse Analytics
+description: Report a reproducible defect in WebPulse Analytics
 title: '[Bug]: '
 labels: ['bug', 'needs-triage']
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for helping make Web Pulse Analytics better.
+        Thanks for helping make WebPulse Analytics better.
 
         ⚠️ **Do not report security vulnerabilities here.** Use the private process in
         [SECURITY.md](https://github.com/heyshreee/Web-Pulse-Analytics/blob/development/SECURITY.md).
@@ -22,17 +22,18 @@ body:
           required: true
 
   - type: dropdown
-    id: area
+    id: package
     attributes:
-      label: Area
+      label: Affected package / area
       options:
-        - Dashboard UI
-        - Marketing / docs site
-        - Tracking script
-        - API
-        - Real-time (Socket.IO)
-        - Database / Supabase
-        - Billing / plans
+        - V1 dashboard (packages/web-v1)
+        - V2 beta dashboard (packages/web-v2)
+        - Marketing site (packages/marketing)
+        - Backend API & Socket.IO (packages/server)
+        - Tracker SDK (packages/tracker)
+        - Shared packages (shared/types, constants, utilities)
+        - Database / Supabase (supabase/)
+        - Documentation & tooling (docs/, scripts/, .github/)
         - Other
     validations:
       required: true
@@ -80,7 +81,7 @@ body:
     id: version
     attributes:
       label: Version / commit
-      description: Release tag or commit SHA where you saw this.
+      description: Release tag, VERSION file value, or commit SHA where you saw this.
     validations:
       required: false
 
@@ -88,7 +89,7 @@ body:
     id: environment
     attributes:
       label: Environment
-      description: OS, browser, Node.js version, deployment target.
-      placeholder: 'e.g. Windows 11, Chrome 130, Node 22, local dev'
+      description: OS, browser, Node.js version, Docker or deployment target.
+      placeholder: 'e.g. Windows 11 / Ubuntu 24.04, Chrome 130, Node 22, Docker'
     validations:
       required: false

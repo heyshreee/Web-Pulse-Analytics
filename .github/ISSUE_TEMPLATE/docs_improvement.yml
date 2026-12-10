@@ -1,0 +1,67 @@
+name: Documentation improvement
+description: Report inaccurate, outdated, or missing documentation in WebPulse Analytics
+title: '[Docs]: '
+labels: ['documentation', 'needs-triage']
+body:
+  - type: checkboxes
+    id: preflight
+    attributes:
+      label: Preflight checks
+      options:
+        - label: I searched existing issues and docs and this gap is not already tracked.
+          required: true
+
+  - type: dropdown
+    id: package
+    attributes:
+      label: Relevant package / area
+      options:
+        - web-v1 (packages/web-v1)
+        - web-v2 (packages/web-v2)
+        - marketing (packages/marketing)
+        - server (packages/server)
+        - tracker (packages/tracker)
+        - shared (shared/types, constants, utilities)
+        - supabase (supabase/)
+        - docs (docs/, README.md, CONTRIBUTING.md)
+        - Root / CI / Docker (.github/, scripts/, docker-compose.yml)
+    validations:
+      required: true
+
+  - type: input
+    id: document
+    attributes:
+      label: Document path or URL
+      description: Path to the markdown file or docs page that needs improvement.
+      placeholder: 'e.g. docs/deployment.md, packages/tracker/README.md, README.md'
+    validations:
+      required: true
+
+  - type: dropdown
+    id: issue_type
+    attributes:
+      label: Documentation issue type
+      options:
+        - Outdated or contradicts current code
+        - Missing setup steps or examples
+        - Broken link or typo
+        - Unclear explanation
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: details
+    attributes:
+      label: What needs improvement?
+      description: Describe what is inaccurate, confusing, or missing.
+    validations:
+      required: true
+
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: Suggested fix (optional)
+      description: Propose updated text, commands, or structure if you have one in mind.
+    validations:
+      required: false

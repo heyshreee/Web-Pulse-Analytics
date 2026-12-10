@@ -1,5 +1,5 @@
 name: Feature request
-description: Suggest an idea or improvement for Web Pulse Analytics
+description: Suggest an idea or improvement for WebPulse Analytics
 title: '[Feature]: '
 labels: ['feature', 'needs-triage']
 body:
@@ -12,19 +12,19 @@ body:
           required: true
 
   - type: dropdown
-    id: area
+    id: package
     attributes:
-      label: Area
+      label: Affected package / area
       options:
-        - V1 dashboard (apps/v1)
-        - V2 dashboard (apps/v2)
-        - Marketing / docs site
-        - Backend API
-        - Tracking script
-        - Real-time (Socket.IO)
-        - Database / Supabase
-        - Billing / plans
-        - Tooling / CI
+        - V1 dashboard (packages/web-v1)
+        - V2 beta dashboard (packages/web-v2)
+        - Marketing site (packages/marketing)
+        - Backend API & Socket.IO (packages/server)
+        - Tracker SDK (packages/tracker)
+        - Shared packages (shared/types, constants, utilities)
+        - Database / Supabase (supabase/)
+        - Documentation (docs/)
+        - Tooling / CI / Docker (.github/, scripts/)
         - Other
     validations:
       required: true
@@ -32,12 +32,17 @@ body:
   - type: dropdown
     id: release-line
     attributes:
-      label: Target component
-      description: Keep V1 and V2 isolated; shared backend/tooling goes to development.
+      label: Target workspace package
+      description: Keep web-v1 and web-v2 isolated; shared contracts belong in shared/*.
       options:
-        - V1 dashboard (apps/v1)
-        - V2 dashboard (apps/v2)
-        - Shared backend / tooling (development)
+        - web-v1 (stable production dashboard)
+        - web-v2 (beta dashboard)
+        - marketing
+        - server
+        - tracker
+        - shared (types / constants / utilities)
+        - supabase
+        - docs / tooling
         - Unsure
     validations:
       required: true

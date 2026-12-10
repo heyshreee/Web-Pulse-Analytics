@@ -2,10 +2,13 @@ blank_issues_enabled: false
 contact_links:
   - name: Security vulnerability (private)
     url: https://github.com/heyshreee/Web-Pulse-Analytics/security/advisories/new
-    about: Report security issues privately. Never disclose vulnerabilities in a public issue.
+    about: Report security issues privately across all monorepo packages. Never disclose vulnerabilities in a public issue.
   - name: Usage & support questions
     url: https://github.com/heyshreee/Web-Pulse-Analytics/blob/development/SUPPORT.md
-    about: Where to ask questions and get help.
+    about: Setup help, troubleshooting, and questions for WebPulse Analytics.
   - name: Contributing guide
     url: https://github.com/heyshreee/Web-Pulse-Analytics/blob/development/CONTRIBUTING.md
-    about: Read this before opening a pull request.
+    about: Monorepo conventions, workspace commands, and PR guidelines.
+  - name: Documentation
+    url: https://github.com/heyshreee/Web-Pulse-Analytics/tree/development/docs
+    about: Architecture, database, deployment, tracking SDK, and security docs.

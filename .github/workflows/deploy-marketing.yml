@@ -73,18 +73,24 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: apps/marketing/package-lock.json
+          cache-dependency-path: package-lock.json
 
-      - name: Install dependencies
-        working-directory: apps/marketing
+      - name: Install workspace dependencies
         run: npm ci
 
-      - name: Lint
-        working-directory: apps/marketing
-        run: npm run lint
+      - name: Build @webpulse/tracker
+        run: npm --workspace=@webpulse/tracker run build
 
-      - name: Build
-        working-directory: apps/marketing
+      - name: Lint webpulse-marketing
+        run: npm --workspace=webpulse-marketing run lint
+
+      - name: Typecheck webpulse-marketing
+        run: npm --workspace=webpulse-marketing run typecheck
+
+      - name: Test webpulse-marketing
+        run: npm --workspace=webpulse-marketing test
+
+      - name: Build webpulse-marketing
         env:
           NODE_ENV: production
           VITE_APP_URL: ${{ inputs.environment == 'production' && 'https://app.webpulseanalytics.tech' || 'http://localhost:5173' }}
@@ -92,11 +98,11 @@ jobs:
           VITE_V2_APP_URL: ${{ inputs.environment == 'production' && 'https://beta.webpulseanalytics.tech' || 'http://localhost:5175' }}
           VITE_MARKETING_URL: ${{ inputs.environment == 'production' && 'https://webpulseanalytics.tech' || 'http://localhost:5174' }}
           VITE_API_URL: ${{ inputs.environment == 'production' && 'https://api.webpulseanalytics.tech/api' || 'http://localhost:3000/api' }}
-        run: npm run build
+        run: npm --workspace=webpulse-marketing run build
 
       - name: Compute artifact checksum
         id: checksum
-        working-directory: apps/marketing/dist
+        working-directory: packages/marketing/dist
         run: |
           DIGEST=$(find . -type f -exec sha256sum {} + | sort | sha256sum | awk '{print $1}')
           echo "digest=$DIGEST" >> "$GITHUB_OUTPUT"
@@ -106,7 +112,7 @@ jobs:
         uses: actions/upload-artifact@4cec3d8aa04e39d1a68397de0c4cd6fb9dce8ec1 # v4.6.1
         with:
           name: marketing-dist-${{ inputs.environment }}-${{ github.sha }}
-          path: apps/marketing/dist
+          path: packages/marketing/dist
           retention-days: 7
           if-no-files-found: error
 
@@ -124,8 +130,8 @@ jobs:
         with:
           ref: ${{ github.sha }}
           sparse-checkout: |
-            apps/marketing/vercel.json
-            apps/marketing/package.json
+            packages/marketing/vercel.json
+            packages/marketing/package.json
           sparse-checkout-cone-mode: false
           persist-credentials: false
 
@@ -133,16 +139,16 @@ jobs:
         uses: actions/download-artifact@cc203385981b70ca67e1cc392babf9cc229d5806 # v4.1.9
         with:
           name: marketing-dist-${{ inputs.environment }}-${{ github.sha }}
-          path: apps/marketing/dist
+          path: packages/marketing/dist
 
       - name: Setup Node 22
         uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
         with:
           node-version: 22
 
-      - name: Execute Deployment
+      - name: Assemble Vercel prebuilt output & deploy
         id: provider_deploy
-        working-directory: apps/marketing
+        working-directory: packages/marketing
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
@@ -150,10 +156,43 @@ jobs:
           IS_DRY_RUN: ${{ inputs.dry_run }}
           TARGET_ENV: ${{ inputs.environment }}
         run: |
+          echo "Preparing Vercel Build Output API v3 bundle (COOP header + SPA fallback)..."
+          rm -rf .vercel/output
+          mkdir -p .vercel/output/static
+          cp -r dist/. .vercel/output/static/
+          cat << 'EOF' > .vercel/output/config.json
+          {
+            "version": 3,
+            "routes": [
+              {
+                "src": "/(.*)",
+                "headers": {
+                  "Cross-Origin-Opener-Policy": "same-origin-allow-popups"
+                },
+                "continue": true
+              },
+              {
+                "handle": "filesystem"
+              },
+              {
+                "src": "/(.*)",
+                "dest": "/index.html"
+              }
+            ]
+          }
+          EOF
+
+          node -e "
+            const fs = require('node:fs');
+            const cfg = JSON.parse(fs.readFileSync('.vercel/output/config.json', 'utf8'));
+            if (cfg.version !== 3 || !Array.isArray(cfg.routes)) throw new Error('Invalid .vercel/output/config.json');
+            if (!fs.existsSync('.vercel/output/static/index.html')) throw new Error('Missing static index.html');
+          "
+
           if [ "$IS_DRY_RUN" = "true" ]; then
             echo "status=dry_run" >> "$GITHUB_OUTPUT"
             echo "url=https://webpulseanalytics.tech (dry-run)" >> "$GITHUB_OUTPUT"
-            echo "Dry-run validation successful. Provider deployment skipped."
+            echo "Dry-run validation successful. Prebuilt output verified; provider deployment skipped."
             exit 0
           fi
 
@@ -164,16 +203,7 @@ jobs:
             exit 0
           fi
 
-          echo "Preparing prebuilt distribution with SPA routing configuration..."
-          mkdir -p .vercel/output/static
-          cp -r dist/* .vercel/output/static/
-          echo '{"version":3,"routes":[{"handle":"filesystem"},{"src":"/(.*)","dest":"/index.html"}]}' > .vercel/output/config.json
-          ln -s . apps/marketing 2>/dev/null || true
-
-          VERCEL_ARGS=("--yes" "--token=$VERCEL_TOKEN")
-          if [ -n "$VERCEL_PROJECT_ID" ]; then
-            VERCEL_ARGS+=("--project=$VERCEL_PROJECT_ID")
-          fi
+          VERCEL_ARGS=("--yes" "--token=$VERCEL_TOKEN" "--project=$VERCEL_PROJECT_ID")
           if [ -n "$VERCEL_ORG_ID" ]; then
             VERCEL_ARGS+=("--scope=$VERCEL_ORG_ID")
           fi
@@ -187,23 +217,23 @@ jobs:
             echo "status=success" >> "$GITHUB_OUTPUT"
             echo "url=$DEPLOY_URL" >> "$GITHUB_OUTPUT"
           else
-            echo "::warning::Vercel prebuilt deployment encountered an issue for $TARGET_ENV. Check project Root Directory settings on Vercel dashboard."
-            echo "status=pending_configuration" >> "$GITHUB_OUTPUT"
-            echo "url=https://webpulseanalytics.tech (existing deployment untouched)" >> "$GITHUB_OUTPUT"
+            echo "::error::Vercel prebuilt deployment failed for Marketing ($TARGET_ENV)."
+            echo "status=failed" >> "$GITHUB_OUTPUT"
+            exit 1
           fi
 
       - name: Record Deployment Summary
         if: always()
         run: |
           TARGET_DOMAIN="${{ inputs.environment == 'production' && 'https://webpulseanalytics.tech' || 'Preview Environment' }}"
-          STATUS="${{ steps.provider_deploy.outputs.status || (inputs.dry_run && 'Dry Run (Verified)' || 'Pending Configuration') }}"
+          STATUS="${{ steps.provider_deploy.outputs.status || (inputs.dry_run && 'Dry Run (Verified)' || 'Failed') }}"
           URL="${{ steps.provider_deploy.outputs.url || 'https://webpulseanalytics.tech' }}"
 
           echo "### 🚀 Marketing Deployment Summary" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           echo "| Parameter | Value |" >> "$GITHUB_STEP_SUMMARY"
           echo "|---|---|" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **Application** | Marketing Site (\`apps/marketing\`) |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Application** | Marketing Site (\`packages/marketing\`) |" >> "$GITHUB_STEP_SUMMARY"
           echo "| **GitHub Environment** | \`${{ inputs.environment }}\` |" >> "$GITHUB_STEP_SUMMARY"
           echo "| **Target Domain** | $TARGET_DOMAIN |" >> "$GITHUB_STEP_SUMMARY"
           echo "| **Commit SHA** | \`${{ github.sha }}\` |" >> "$GITHUB_STEP_SUMMARY"

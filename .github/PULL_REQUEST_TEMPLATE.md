@@ -1,96 +1,98 @@
 <!--
-  Thanks for contributing to Web Pulse Analytics!
+  Thanks for contributing to WebPulse Analytics!
   All pull requests must meet these requirements before merging into development or main.
   Please fill out all required sections. Incomplete PRs will be requested for more information.
 -->
 
-## Summary
+## Description
 
-<!-- What does this change and why? Explain the problem and the solution. -->
+<!-- Describe what this change does, why it is needed, and how it solves the problem. -->
 
-## Linked Issue / Reference
+## Related Issue
 
 <!--
-  Every PR must link an issue or audit tracking item.
+  Link the tracking issue or task reference.
   Examples:
     Closes #123
     Fixes #456
-    Ref: Audit task #9 (issue hygiene)
 -->
 
-## Area
+## Type of Change
 
-<!-- Check all that apply: -->
+- [ ] Bug fix (non-breaking change that fixes an issue)
+- [ ] New feature (non-breaking change that adds functionality)
+- [ ] Refactor / chore (no functional or API behavior change)
+- [ ] Security hardening or vulnerability fix
+- [ ] Documentation update
+- [ ] CI/CD, Docker, or workspace tooling
+- [ ] Dependency update
+- [ ] Breaking change (fix or feature causing existing contracts to change)
 
-- [ ] Marketing site (`apps/marketing`)
-- [ ] Stable V1 dashboard (`apps/v1`)
-- [ ] Beta V2 dashboard (`apps/v2`)
-- [ ] Backend API (`backend/src`)
-- [ ] Tracking ingestion (`backend/src/controllers/visitor.controller.js`, `routes/v1/track.routes.js`)
-- [ ] Real-time (`Socket.IO`)
-- [ ] Database / Supabase (`supabase/migrations`)
-- [ ] Tooling, CI, or Documentation (`.github`, `docs/`, `scripts/`)
+## Packages Affected
 
-## Release Line / Target
+- [ ] `packages/web-v1` (`webpulse-v1` — Stable V1 dashboard)
+- [ ] `packages/web-v2` (`webpulse-v2` — Beta V2 dashboard)
+- [ ] `packages/marketing` (`webpulse-marketing` — Marketing & docs site)
+- [ ] `packages/server` (`@webpulse/server` — Express 5 + Socket.IO API)
+- [ ] `packages/tracker` (`@webpulse/tracker` — Browser SDK & server renderer)
+- [ ] `shared/types` (`@webpulse/types`)
+- [ ] `shared/constants` (`@webpulse/constants`)
+- [ ] `shared/utilities` (`@webpulse/utilities`)
+- [ ] `supabase/` (Database config, migrations, seed)
+- [ ] `docs/` (Documentation)
+- [ ] `.github/`, `scripts/`, `docker-compose.yml`, or root config
 
-<!--
-  Target branch rules:
-  - All feature and bugfix PRs must target `development`.
-  - Only production promotions and hotfix PRs target `main`.
-  - Planned staging for V2 beta: `beta`.
-  Note: apps/v1 (stable) and apps/v2 (beta) are directories within the monorepo, not separate git branches.
--->
+## Testing Performed
 
-- [ ] `development` (Standard integration branch)
-- [ ] `main` (Production release branch — requires owner review)
-- [ ] `beta` (Planned V2 preview track)
+### Automated Verification
 
-## What Changed
+- [ ] `node scripts/verify-workspace.js`
+- [ ] `node scripts/check-env.js --mode=example`
+- [ ] `npm run check:syntax`
+- [ ] `npm run check:migrations`
+- [ ] `npm --workspace=@webpulse/tracker run build && npm --workspace=@webpulse/tracker test`
+- [ ] `npm --workspace=@webpulse/server run lint && npm --workspace=@webpulse/server run typecheck && npm --workspace=@webpulse/server test`
+- [ ] `npm run lint` / `npm run typecheck` / `npm test` / `npm run build` across affected workspaces
 
-<!-- Bullet list of concrete, technical changes made in this PR. -->
-
-- 
-
-## Test Evidence (Required)
-
-<!--
-  Mandatory: All PRs must provide evidence of testing before merge.
-  Do not submit without running tests or write "not tested".
--->
-
-### Automated Test Runs
-
-- [ ] `npm run check:backend` (Syntax check across backend/src)
-- [ ] `npm run test:backend` (Backend Node.js test suite)
-- [ ] `npm run test:v1` (Vitest smoke tests for V1)
-- [ ] `npm run test:v2` (Vitest smoke tests for V2)
-- [ ] `npm run test:all` (Full test runner across all packages)
-- [ ] `npm run lint:all` (ESLint across all frontends)
-- [ ] `npm run build:all` (Production build verification for all frontends)
-
-### Test Output / Verification Evidence
+### Test Output / Manual Verification
 
 ```text
-<!-- Paste terminal test output, test summary counts, or manual verification steps here -->
+<!-- Paste exact commands run and pass/fail counts (redact any secrets or PII). -->
 ```
 
-## Migrations / Database
+## Screenshots
 
-<!-- Database migrations are security-sensitive and require code owner review. -->
+<!-- Attach before/after screenshots or screen recordings for UI changes in web-v1, web-v2, or marketing. -->
 
-- [ ] This PR does **not** include database migrations
-- [ ] This PR includes migrations in `supabase/migrations/`
-  - [ ] Migration is additive (no destructive drops without migration path)
-  - [ ] Row Level Security (RLS) is enabled and policies are defined
+## Database Migration Impact
 
-## Security & Privacy Checklist
+- [ ] No database schema or migration changes
+- [ ] Includes additive migration(s) in `supabase/migrations/`
+  - [ ] Historical migrations (`20261001*`–`20261130*`) are untouched
+  - [ ] `npm run check:migrations` passes (no destructive `DROP TABLE` / `TRUNCATE` / unguarded `DROP COLUMN`)
+  - [ ] RLS policies and indexes reviewed; migrations will NOT be auto-applied by CI
 
-- [ ] No secrets, `.env` files, API keys, tokens, or credentials are committed
-- [ ] No real visitor data, raw IP addresses, or production PII are included
-- [ ] Authentication, authorization, and rate limits are preserved or tightened
-- [ ] Input validation is enforced on public endpoints
-- [ ] No required CI checks are disabled or bypassed with `continue-on-error`
+## API Compatibility Impact
 
-## Screenshots / Visual Evidence
+- [ ] No breaking REST, Socket.IO, or `@webpulse/tracker` contract changes (`/api/v1/*`, `/api/track/*`, `window.tracker`, `data-site="auto"`)
+- [ ] API/SDK contract modified or extended (describe compatibility and version impact below)
 
-<!-- Strongly recommended for UI changes in apps/marketing, apps/v1, or apps/v2. -->
+## Security Impact
+
+- [ ] No `.env` files, secrets, tokens, or real visitor PII committed
+- [ ] Server-only secrets are never prefixed with `VITE_` or bundled in frontend packages
+- [ ] Auth, CORS, CSRF, origin verification, and rate limits are preserved or strengthened
+- [ ] No CI security/dependency/test checks disabled or bypassed (`|| true` / `continue-on-error`)
+
+## Breaking Changes
+
+<!-- Describe any breaking changes, required env updates, or migration steps, or write "None". -->
+
+None.
+
+## Checklist
+
+- [ ] Targets `development` (or `main` only for reviewed production promotions/hotfixes)
+- [ ] `web-v1` and `web-v2` isolation preserved
+- [ ] Relevant documentation updated (`.env.example`, `docs/`, package `README.md`)
+- [ ] Self-reviewed diff and verified `git status` contains no stray artifacts or lockfile bloat
