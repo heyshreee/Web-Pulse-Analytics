@@ -1,4 +1,4 @@
-import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
+import { rateLimit, ipKeyGenerator } from 'express-rate-limit';
 import ActivityLogService from '../services/activity.service.js';
 import { getPlanConfig, normalizePlanId } from '../config/plans.js';
 import { getClientIp } from '../utils/ip.js';

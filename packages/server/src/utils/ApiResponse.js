@@ -21,3 +21,11 @@ export const fail = (res, statusCode, message, code = null, details = null) => {
   if (details !== null) body.details = details;
   return res.status(statusCode).json(body);
 };
+
+export const healthCheck = (_req, res) =>
+  res.status(200).json({
+    status: 'ok',
+    service: 'webpulse-server',
+    uptime: process.uptime(),
+    timestamp: new Date().toISOString(),
+  });

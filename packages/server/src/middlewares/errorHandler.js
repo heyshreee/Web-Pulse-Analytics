@@ -28,7 +28,6 @@ export const errorHandler = (err, req, res, next) => {
   }
 
   if (statusCode >= 500) {
-    // eslint-disable-next-line no-console
     console.error('[Error]', req.method, req.originalUrl, err);
   }
 

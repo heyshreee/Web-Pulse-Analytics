@@ -1,11 +1,8 @@
+import { DEVELOPMENT_ORIGINS, PRODUCTION_ORIGINS } from '@webpulse/constants';
+import { normalizeOrigin } from '@webpulse/utilities';
 import { env } from './env.js';
 
-/**
- * Normalizes a browser Origin header value.
- * Origin headers never include a trailing slash, but deployment variables often
- * do, so both forms are treated as the same origin.
- */
-export const normalizeOrigin = (origin) => origin.trim().replace(/\/+$/, '');
+export { normalizeOrigin };
 
 /**
  * Canonical production architecture origins for WebPulse Analytics:
@@ -14,30 +11,9 @@ export const normalizeOrigin = (origin) => origin.trim().replace(/\/+$/, '');
  * - Beta V2: https://beta.webpulseanalytics.tech
  * - Backend: https://api.webpulseanalytics.tech
  */
-export const productionOrigins = [
-  'https://webpulseanalytics.tech',
-  'https://www.webpulseanalytics.tech',
-  'https://app.webpulseanalytics.tech',
-  'https://beta.webpulseanalytics.tech',
-  'https://api.webpulseanalytics.tech',
-];
+export const productionOrigins = [...PRODUCTION_ORIGINS];
 
-const developmentOrigins = env.isProd
-  ? []
-  : [
-      'http://localhost:5173',
-      'http://127.0.0.1:5173',
-      'http://localhost:5174',
-      'http://127.0.0.1:5174',
-      'http://localhost:5175',
-      'http://127.0.0.1:5175',
-      'http://localhost:4173',
-      'http://127.0.0.1:4173',
-      'http://localhost:4174',
-      'http://127.0.0.1:4174',
-      'http://localhost:4175',
-      'http://127.0.0.1:4175',
-    ];
+const developmentOrigins = env.isProd ? [] : [...DEVELOPMENT_ORIGINS];
 
 /**
  * Explicit allowlist for credentialed cross-origin requests.
@@ -47,7 +23,11 @@ const developmentOrigins = env.isProd
  * Add each preview URL individually (or use a dedicated preview environment).
  */
 export const allowedOrigins = [
-  ...new Set([...productionOrigins, ...env.frontendUrls, ...developmentOrigins]),
+  ...new Set([
+    ...productionOrigins,
+    ...env.frontendUrls.map((origin) => normalizeOrigin(origin)).filter(Boolean),
+    ...developmentOrigins,
+  ]),
 ];
 
 export const isAllowedOrigin = (origin) => {

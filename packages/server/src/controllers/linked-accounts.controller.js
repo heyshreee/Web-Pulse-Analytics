@@ -1,6 +1,7 @@
 import supabase from '../config/supabase.js';
 import usageService from '../services/usage.service.js';
 import TelegramService from '../services/telegram.service.js';
+import { PLAN_ORDER, normalizePlanId } from '../config/plans.js';
 import asyncHandler from '../utils/asyncHandler.js';
 import AppError from '../errors/AppError.js';
 
@@ -10,7 +11,7 @@ const sanitizeLinkedAccounts = (accounts = {}) => {
     const safe = {};
     for (const [platform, value] of Object.entries(accounts || {})) {
         if (!value || typeof value !== 'object' || Array.isArray(value)) continue;
-        const { bot_token, ...publicFields } = value;
+        const { bot_token: _botToken, ...publicFields } = value;
         safe[platform] = publicFields;
     }
     return safe;
@@ -34,12 +35,13 @@ export const linkTelegram = asyncHandler(async (req, res) => {
         throw AppError.badRequest('Chat ID is required');
     }
 
-    // Check Plan - Telegram is Pro only
+    // Check Plan - Telegram is Pro and above
     const usage = await usageService.calculateUsage(req.user.id);
-    const PLAN_LEVELS = { free: 0, basic: 1, pro: 2, business: 3 };
-    const currentLevel = PLAN_LEVELS[usage.plan] || 0;
+    const normalizedPlan = normalizePlanId(usage.plan || req.user?.plan || 'nano');
+    const currentRank = PLAN_ORDER.indexOf(normalizedPlan);
+    const proRank = PLAN_ORDER.indexOf('pro');
 
-    if (currentLevel < PLAN_LEVELS.pro) {
+    if (currentRank < proRank) {
         return res.status(403).json({
             error: 'Telegram integration is available on Pro plan and above.',
             required_plan: 'pro'

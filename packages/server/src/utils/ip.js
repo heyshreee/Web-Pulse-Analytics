@@ -1,18 +1,15 @@
 /**
- * Safely extracts the client IP address from request headers.
- * Never trust x-forwarded-for blindly.
+ * Safely extracts the client IP address from the Express request.
+ * Prefers `req.ip`, which honors Express's `trust proxy` configuration,
+ * rather than blindly trusting user-supplied `x-forwarded-for` headers.
  */
 export const getClientIp = (req) => {
-  const forwarded = req.headers['x-forwarded-for'];
-  if (forwarded) {
-    const ips = forwarded.split(',').map((ip) => ip.trim());
-    return ips[0];
-  }
+  if (!req) return undefined;
 
   return (
     req.ip ||
-    req.connection?.remoteAddress ||
     req.socket?.remoteAddress ||
+    req.connection?.remoteAddress ||
     req.connection?.socket?.remoteAddress
   );
 };

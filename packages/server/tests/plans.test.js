@@ -1,7 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { getPlanLimits } from '../src/services/usage.service.js';
-import { getPlans } from '../src/controllers/payment.controller.js';
+
+process.env.NODE_ENV = 'test';
+process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-only-secret';
+process.env.SUPABASE_URL = process.env.SUPABASE_URL || 'https://example.supabase.co';
+process.env.SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_KEY || 'test-only-service-key';
+
+const { getPlanLimits } = await import('../src/services/usage.service.js');
+const { getPlans } = await import('../src/controllers/payment.controller.js');
 
 test('getPlanLimits returns correct limits for canonical 5 tiers', () => {
     const nano = getPlanLimits('nano');

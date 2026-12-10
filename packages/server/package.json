@@ -1,19 +1,26 @@
 {
   "name": "@webpulse/server",
   "version": "1.0.0",
-  "description": "",
+  "description": "WebPulse Analytics Express + Socket.IO API server",
   "type": "module",
   "main": "src/server.js",
   "scripts": {
-    "test": "node --test",
+    "test": "node --test --test-concurrency=1 tests/*.test.js",
     "start": "node src/server.js",
-    "dev": "nodemon ./src/server.js"
+    "dev": "nodemon ./src/server.js",
+    "lint": "eslint src tests scripts",
+    "typecheck": "node ../../scripts/check-syntax.mjs src && node scripts/verify-server.mjs",
+    "build": "node scripts/verify-server.mjs"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "dependencies": {
     "@supabase/supabase-js": "^2.90.1",
+    "@webpulse/constants": "*",
+    "@webpulse/tracker": "*",
+    "@webpulse/types": "*",
+    "@webpulse/utilities": "*",
     "bcryptjs": "^3.0.3",
     "cloudinary": "^2.9.0",
     "cookie": "^1.1.1",

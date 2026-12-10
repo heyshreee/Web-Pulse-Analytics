@@ -271,7 +271,7 @@ function createLiteDb() {
     };
 
     const builder = {
-      select(cols = '*', opts = {}) {
+      select(_cols = '*', opts = {}) {
         if (opts?.head) state.head = true;
         if (opts?.count) state.countMode = opts.count;
         return builder;

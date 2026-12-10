@@ -1,9 +1,8 @@
 import supabase from '../config/supabase.js';
-import { uuid, isUuid, shortToken } from '../utils/uuid.js';
+import { isUuid, shortToken } from '../utils/uuid.js';
 import usageService from '../services/usage.service.js';
 import NotificationService from '../services/notification.service.js';
 import ActivityLogService from '../services/activity.service.js';
-import EmailService from '../services/email.service.js';
 import { logAction } from '../services/audit.service.js';
 import originService from '../services/origin.service.js';
 import shareService from '../services/share.service.js';
@@ -47,8 +46,9 @@ export const createProject = asyncHandler(async (req, res) => {
     const originsArray = allowedOrigins
         ? String(allowedOrigins).split(',').map(o => o.trim()).filter(Boolean)
         : [];
-    if (originsArray.length > planLimits.originsPerProject) {
-        throw AppError.limitExceeded(`Origin limit reached on ${usage.plan} plan (${originsArray.length} requested / ${planLimits.originsPerProject} allowed). Remove origins or upgrade your plan.`);
+    const originsLimit = planLimits.allowedOriginsLimit ?? planLimits.limits?.origins_per_project ?? 1;
+    if (originsArray.length > originsLimit) {
+        throw AppError.limitExceeded(`Origin limit reached on ${usage.plan} plan (${originsArray.length} requested / ${originsLimit} allowed). Remove origins or upgrade your plan.`);
     }
 
     const trackingId = 'trk_' + shortToken(12);
@@ -73,12 +73,11 @@ export const createProject = asyncHandler(async (req, res) => {
             { project_id: project.id, user_id: userId, role: 'owner', status: 'active' },
             { onConflict: 'project_id,user_id', ignoreDuplicates: true }
         );
-        for (const originInput of originsArray) {
+        for (const rawOrigin of originsArray) {
             await originService.registerOrigin({
                 projectId: project.id,
                 userId,
-                originInput,
-                planId: usage.plan || req.user?.plan || 'nano'
+                rawOrigin,
             }).catch(() => {});
         }
     } catch {
@@ -390,7 +389,6 @@ export const getShareReport = asyncHandler(async (req, res) => {
     }
 
     // Default range 30d for report
-    const range = '30d';
     let timezone = project.timezone || 'UTC';
     const tzMap = {
         '(GMT+05:30) Chennai, Kolkata, Mumbai, New Delhi': 'Asia/Kolkata',
@@ -446,7 +444,7 @@ export const getShareReport = asyncHandler(async (req, res) => {
     const sourceMap = {};
     sources?.forEach(s => {
         let ref = 'Direct';
-        if (s.referrer) try { ref = new URL(s.referrer).hostname; } catch (e) { ref = s.referrer; }
+        if (s.referrer) try { ref = new URL(s.referrer).hostname; } catch (_e) { ref = s.referrer; }
         sourceMap[ref] = (sourceMap[ref] || 0) + 1;
     });
 
@@ -518,31 +516,26 @@ export const regenerateShareToken = asyncHandler(async (req, res) => {
     const { id } = req.params;
     const userId = req.user.id;
 
-    let projectId = id;
-    if (!isUuid(id)) {
-        const { data: project } = await supabase
-            .from('projects')
-            .select('id')
-            .eq('name', id)
-            .eq('user_id', userId)
-            .single();
-        if (!project) throw AppError.notFound('Project not found');
-        projectId = project.id;
-    }
+    let projectQuery = supabase
+        .from('projects')
+        .select('id, name, user_id')
+        .eq('user_id', userId);
+    projectQuery = isUuid(id) ? projectQuery.eq('id', id) : projectQuery.eq('name', id);
+
+    const { data: project } = await projectQuery.single();
+    if (!project) throw AppError.notFound('Project not found');
 
     const created = await shareService.createSharedReport({
-        projectId,
-        userId,
-        planId: req.user?.plan || 'nano',
-        title: req.body?.title,
-        days: req.body?.days || 7
+        project,
+        user: req.user,
+        body: req.body || {}
     });
 
     // Notify user
     await NotificationService.create(
         userId,
         'Report Generated',
-        `A new public report link has been generated for project "${created.project_name || 'Unknown'}".`,
+        `A new public report link has been generated for project "${project.name || 'Unknown'}".`,
         'activity'
     );
 
@@ -553,9 +546,10 @@ export const regenerateShareToken = asyncHandler(async (req, res) => {
     }
 
     res.json({
-        share_token: created.token,
+        share_token: created.share_token,
         expires_at: created.report?.expires_at || null,
-        report: created.report
+        report: created.report,
+        quota: created.quota
     });
 });
 
@@ -750,7 +744,7 @@ export const getProjectActivity = asyncHandler(async (req, res) => {
             const url = new URL(v.page_url);
             site = url.hostname;
             path = url.pathname;
-        } catch (e) {
+        } catch (_e) {
             site = v.page_url || 'Unknown';
         }
 
@@ -822,7 +816,7 @@ export const getProjectPages = asyncHandler(async (req, res) => {
             if (p.title && p.title !== 'Unknown Page') {
                 pageMap[key].title = p.title;
             }
-        } catch (e) {
+        } catch (_e) {
             const key = p.page_url;
             if (!pageMap[key]) {
                 pageMap[key] = { views: 0, title: p.title || key };

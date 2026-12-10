@@ -1,3 +1,5 @@
+import { isSafeApiKey } from '@webpulse/utilities';
+import { isValidTrackingId } from '@webpulse/tracker';
 import ActivityLogService from '../services/activity.service.js';
 import NotificationService from '../services/notification.service.js';
 import originService from '../services/origin.service.js';
@@ -49,6 +51,14 @@ const trackingCors = async (req, res, next) => {
       res.header('Access-Control-Allow-Origin', origin);
       if (req.method === 'OPTIONS') return res.status(204).end();
       return next();
+    }
+
+    if (!isSafeApiKey(projectId) || !isValidTrackingId(projectId)) {
+      if (req.method === 'OPTIONS') return res.status(400).end();
+      return res.status(400).json({
+        error: 'INVALID_TRACKING_ID',
+        message: 'Invalid tracking ID format',
+      });
     }
 
     let query = supabase

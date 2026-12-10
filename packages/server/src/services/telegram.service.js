@@ -1,5 +1,3 @@
-import fetch from 'node-fetch';
-
 /**
  * Telegram Notification Service
  * Handles sending messages to Telegram via Bot API
@@ -51,7 +49,7 @@ class TelegramService {
      * This helper just sends a confirmation code
      */
     static async sendVerificationCode(chatId, code) {
-        const message = `Your OBS Tracker verification code is: ${code}`;
+        const message = `Your WebPulse Analytics verification code is: ${code}`;
         return this.send(chatId, message);
     }
 }

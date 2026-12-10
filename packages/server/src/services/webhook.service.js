@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import dns from 'node:dns';
 import net from 'net';
 import supabase from '../config/supabase.js';
 import AppError from '../errors/AppError.js';
@@ -64,6 +65,37 @@ export function validateWebhookUrl(rawUrl) {
   return parsed.toString();
 }
 
+/**
+ * Resolves a webhook target hostname at delivery time and blocks any private,
+ * loopback, link-local, or unresolvable IPs (anti-DNS-rebinding SSRF defense).
+ */
+export async function assertSafeWebhookTarget(rawUrl, dnsLookup = dns.promises.lookup) {
+  const safeUrl = validateWebhookUrl(rawUrl);
+  const parsed = new URL(safeUrl);
+  const hostname = parsed.hostname;
+
+  if (!net.isIP(hostname)) {
+    let records;
+    try {
+      records = await dnsLookup(hostname, { all: true });
+    } catch {
+      throw AppError.badRequest('Failed to resolve webhook hostname (SSRF protection)', 'SSRF_BLOCKED');
+    }
+    const list = Array.isArray(records) ? records : records ? [records] : [];
+    if (list.length === 0) {
+      throw AppError.badRequest('Webhook hostname did not resolve to any IP address (SSRF protection)', 'SSRF_BLOCKED');
+    }
+    for (const entry of list) {
+      const resolvedIp = typeof entry === 'string' ? entry : entry?.address;
+      if (!resolvedIp || isPrivateOrBlockedIp(resolvedIp)) {
+        throw AppError.badRequest('Resolved webhook IP address is not permitted (SSRF protection)', 'SSRF_BLOCKED');
+      }
+    }
+  }
+
+  return safeUrl;
+}
+
 export function signWebhookPayload(secret, timestamp, bodyString) {
   const payload = `${timestamp}.${bodyString}`;
   const sig = crypto.createHmac('sha256', String(secret)).update(payload).digest('hex');
@@ -76,6 +108,7 @@ export async function deliverWebhookWithRetry({
   payload,
   rawSecret,
   fetcher = fetch,
+  dnsLookup = dns.promises.lookup,
   maxAttempts = 3,
   baseDelayMs = 25,
 }) {
@@ -88,8 +121,11 @@ export async function deliverWebhookWithRetry({
     const signature = signWebhookPayload(rawSecret || webhook.secret_hash, ts, bodyString);
 
     try {
+      await assertSafeWebhookTarget(webhook.url, dnsLookup);
+
       const res = await fetcher(webhook.url, {
         method: 'POST',
+        redirect: 'manual',
         headers: {
           'Content-Type': 'application/json',
           'X-WebPulse-Event': eventType,
@@ -117,6 +153,19 @@ export async function deliverWebhookWithRetry({
       lastError = `HTTP ${res.status}`;
     } catch (err) {
       lastError = err.message || 'Delivery error';
+      if (err?.code === 'SSRF_BLOCKED') {
+        await supabase.from('webhook_deliveries').insert({
+          webhook_id: webhook.id,
+          project_id: webhook.project_id,
+          event_type: eventType,
+          status: 'failed',
+          attempt_count: attempt,
+          http_status: null,
+          error_message: lastError,
+          next_retry_at: null,
+        });
+        return { delivered: false, blocked: true, attempts: attempt, httpStatus: null, error: lastError, code: 'SSRF_BLOCKED' };
+      }
     }
 
     if (attempt < maxAttempts) {
@@ -140,6 +189,7 @@ export async function deliverWebhookWithRetry({
 
 export default {
   validateWebhookUrl,
+  assertSafeWebhookTarget,
   signWebhookPayload,
   deliverWebhookWithRetry,
 };

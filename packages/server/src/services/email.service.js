@@ -1,8 +1,7 @@
 import { Resend } from 'resend';
-import dotenv from 'dotenv';
-dotenv.config();
+import { env } from '../config/env.js';
 
-const resend = process.env.RESEND_API_KEY ? new Resend(process.env.RESEND_API_KEY) : null;
+const resend = env.resendApiKey ? new Resend(env.resendApiKey) : null;
 
 const sendEmail = async (options) => {
     if (!resend) {
@@ -11,11 +10,8 @@ const sendEmail = async (options) => {
     }
     return resend.emails.send(options);
 };
-const FROM_EMAIL = process.env.RESEND_FROM_EMAIL || 'onboarding@resend.dev';
-const FRONTEND_URL = (
-    process.env.FRONTEND_URL ||
-    (process.env.NODE_ENV === 'production' ? 'https://app.webpulseanalytics.tech' : 'http://localhost:5173')
-).replace(/\/$/, '');
+const FROM_EMAIL = env.resendFromEmail || 'onboarding@resend.dev';
+const FRONTEND_URL = env.frontendUrl;
 
 class EmailService {
     static getBaseTemplate(content) {
@@ -23,7 +19,7 @@ class EmailService {
             <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; max-width: 600px; margin: 0 auto; background-color: #ffffff; color: #333333; line-height: 1.6;">
                 ${content}
                 <div style="margin-top: 30px; padding-top: 20px; border-top: 1px solid #eaeaea; font-size: 12px; color: #888888; text-align: center;">
-                    <p>The OBS Tracker Team<br/>
+                    <p>The WebPulse Analytics Team<br/>
                     <a href="${FRONTEND_URL}" style="color: #2563EB; text-decoration: none;">${FRONTEND_URL}</a></p>
                     <p>Please do not reply to this automated message.</p>
                 </div>
@@ -44,7 +40,7 @@ class EmailService {
      * monitored support mailbox. The sender address is used as reply-to.
      */
     static async sendContactRequest({ name = 'Anonymous', email, subject = 'General question', message }) {
-        const to = process.env.SUPPORT_EMAIL || FROM_EMAIL;
+        const to = env.supportEmail || FROM_EMAIL;
         const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
         try {
             const html = EmailService.getBaseTemplate(`
@@ -80,9 +76,9 @@ class EmailService {
     static async sendVerificationEmail(email, code, name = 'User') {
         try {
             const html = EmailService.getBaseTemplate(`
-                <h2 style="color: #111827; margin-bottom: 20px;">Welcome to OBS Tracker! Please Verify Your Email</h2>
+                <h2 style="color: #111827; margin-bottom: 20px;">Welcome to WebPulse Analytics! Please Verify Your Email</h2>
                 <p>Dear ${name},</p>
-                <p>Welcome to OBS Tracker! We're excited to have you on board.</p>
+                <p>Welcome to WebPulse Analytics! We're excited to have you on board.</p>
                 <p>Your account has been successfully created. To complete your registration and activate your account, please use the verification code below:</p>
                 
                 <div style="background-color: #f3f4f6; padding: 20px; text-align: center; font-size: 32px; font-weight: bold; letter-spacing: 5px; border-radius: 8px; margin: 30px 0; color: #111827;">
@@ -99,7 +95,7 @@ class EmailService {
             const { data, error } = await sendEmail({
                 from: FROM_EMAIL,
                 to: email,
-                subject: 'Welcome to OBS Tracker! Please Verify Your Email',
+                subject: 'Welcome to WebPulse Analytics! Please Verify Your Email',
                 html
             });
 
@@ -118,9 +114,9 @@ class EmailService {
     static async sendPasswordResetEmail(email, link, name = 'User') {
         try {
             const html = EmailService.getBaseTemplate(`
-                <h2 style="color: #111827; margin-bottom: 20px;">Action Required: Reset Your OBS Tracker Password</h2>
+                <h2 style="color: #111827; margin-bottom: 20px;">Action Required: Reset Your WebPulse Analytics Password</h2>
                 <p>Dear ${name},</p>
-                <p>We received a request to reset the password for your OBS Tracker account.</p>
+                <p>We received a request to reset the password for your WebPulse Analytics account.</p>
                 <p>To proceed with creating a new password, please click the button below. This link will expire in 24 hours for your security.</p>
                 
                 ${EmailService.getButton('Reset Password', link)}
@@ -131,7 +127,7 @@ class EmailService {
             const { data, error } = await sendEmail({
                 from: FROM_EMAIL,
                 to: email,
-                subject: 'Action Required: Reset Your OBS Tracker Password',
+                subject: 'Action Required: Reset Your WebPulse Analytics Password',
                 html
             });
 
@@ -195,7 +191,7 @@ class EmailService {
     static async sendPaymentFailedEmail(email, amount, date, name = 'User') {
         try {
             const html = EmailService.getBaseTemplate(`
-                <h2 style="color: #dc2626; margin-bottom: 20px;">Action Required: Payment Failed for your OBS Tracker Account</h2>
+                <h2 style="color: #dc2626; margin-bottom: 20px;">Action Required: Payment Failed for your WebPulse Analytics Account</h2>
                 <p>Dear ${name},</p>
                 <p>We attempted to process your payment for <strong>$${amount}</strong> on <strong>${date}</strong>, but unfortunately, the transaction was declined.</p>
                 
@@ -206,7 +202,7 @@ class EmailService {
                     <li>Your bank or card issuer declined the transaction</li>
                 </ul>
 
-                <p>To ensure uninterrupted access to your OBS Tracker services, please update your payment method or retry the payment as soon as possible.</p>
+                <p>To ensure uninterrupted access to your WebPulse Analytics services, please update your payment method or retry the payment as soon as possible.</p>
 
                 ${EmailService.getButton('Update Payment Method', `${FRONTEND_URL}/dashboard/settings`)}
 
@@ -216,7 +212,7 @@ class EmailService {
             const { data, error } = await sendEmail({
                 from: FROM_EMAIL,
                 to: email,
-                subject: 'Action Required: Payment Failed for your OBS Tracker Account',
+                subject: 'Action Required: Payment Failed for your WebPulse Analytics Account',
                 html
             });
 
@@ -235,9 +231,9 @@ class EmailService {
     static async sendNewLoginEmail(email, loginDetails, name = 'User') {
         try {
             const html = EmailService.getBaseTemplate(`
-                <h2 style="color: #111827; margin-bottom: 20px;">Security Alert: New Sign-in to Your OBS Tracker Account</h2>
+                <h2 style="color: #111827; margin-bottom: 20px;">Security Alert: New Sign-in to Your WebPulse Analytics Account</h2>
                 <p>Dear ${name},</p>
-                <p>We noticed a new sign-in to your OBS Tracker account.</p>
+                <p>We noticed a new sign-in to your WebPulse Analytics account.</p>
                 
                 <div style="background-color: #f9fafb; padding: 20px; border-radius: 8px; margin: 20px 0; border: 1px solid #e5e7eb;">
                     <h3 style="margin-top: 0; color: #374151;">Sign-in Details:</h3>
@@ -264,7 +260,7 @@ class EmailService {
             const { data, error } = await sendEmail({
                 from: FROM_EMAIL,
                 to: email,
-                subject: 'Security Alert: New Sign-in to Your OBS Tracker Account',
+                subject: 'Security Alert: New Sign-in to Your WebPulse Analytics Account',
                 html
             });
 
@@ -283,9 +279,9 @@ class EmailService {
     static async sendPasswordChangedEmail(email, date, time, name = 'User') {
         try {
             const html = EmailService.getBaseTemplate(`
-                <h2 style="color: #111827; margin-bottom: 20px;">Security Alert: Your OBS Tracker Password Has Been Changed</h2>
+                <h2 style="color: #111827; margin-bottom: 20px;">Security Alert: Your WebPulse Analytics Password Has Been Changed</h2>
                 <p>Dear ${name},</p>
-                <p>This email is to confirm that the password for your OBS Tracker account was recently changed on <strong>${date}</strong> at <strong>${time}</strong>.</p>
+                <p>This email is to confirm that the password for your WebPulse Analytics account was recently changed on <strong>${date}</strong> at <strong>${time}</strong>.</p>
                 
                 <p><strong>If you made this change</strong>, no further action is required.</p>
                 <p><strong>If you did not change your password</strong>, it's possible your account has been accessed by someone else. Please reset your password immediately to secure your account and contact our support team.</p>
@@ -298,7 +294,7 @@ class EmailService {
             const { data, error } = await sendEmail({
                 from: FROM_EMAIL,
                 to: email,
-                subject: 'Security Alert: Your OBS Tracker Password Has Been Changed',
+                subject: 'Security Alert: Your WebPulse Analytics Password Has Been Changed',
                 html
             });
 
@@ -317,7 +313,7 @@ class EmailService {
     static async sendReportReadyEmail(email, reportName, period, date, name = 'User') {
         try {
             const html = EmailService.getBaseTemplate(`
-                <h2 style="color: #111827; margin-bottom: 20px;">Your OBS Tracker Report is Ready: ${reportName}</h2>
+                <h2 style="color: #111827; margin-bottom: 20px;">Your WebPulse Analytics Report is Ready: ${reportName}</h2>
                 <p>Dear ${name},</p>
                 <p>The report you requested has been successfully generated and is now ready for viewing.</p>
                 
@@ -340,7 +336,7 @@ class EmailService {
             const { data, error } = await sendEmail({
                 from: FROM_EMAIL,
                 to: email,
-                subject: `Your OBS Tracker Report is Ready: ${reportName}`,
+                subject: `Your WebPulse Analytics Report is Ready: ${reportName}`,
                 html
             });
 
@@ -361,7 +357,7 @@ class EmailService {
             const html = EmailService.getBaseTemplate(`
                 <h2 style="color: #111827; margin-bottom: 20px;">Your Plan Has Been Updated</h2>
                 <p>Dear ${name},</p>
-                <p>This email is to confirm that your OBS Tracker account has been downgraded to the <strong>${plan}</strong> plan on <strong>${date}</strong>.</p>
+                <p>This email is to confirm that your WebPulse Analytics account has been downgraded to the <strong>${plan}</strong> plan on <strong>${date}</strong>.</p>
                 
                 <p>You will no longer have access to Pro features such as unlimited projects and extended data retention.</p>
                 <p>If this was a mistake, you can upgrade again at any time from your dashboard.</p>
@@ -372,7 +368,7 @@ class EmailService {
             const { data, error } = await sendEmail({
                 from: FROM_EMAIL,
                 to: email,
-                subject: 'Your Plan Has Been Updated - OBS Tracker',
+                subject: 'Your Plan Has Been Updated - WebPulse Analytics',
                 html
             });
 
@@ -429,9 +425,9 @@ class EmailService {
         // Or keep as a separate "After Verification" welcome email
         try {
             const html = EmailService.getBaseTemplate(`
-                <h2 style="color: #111827; margin-bottom: 20px;">Welcome to OBS Tracker!</h2>
+                <h2 style="color: #111827; margin-bottom: 20px;">Welcome to WebPulse Analytics!</h2>
                 <p>Dear ${name},</p>
-                <p>We're excited to have you on board. OBS Tracker helps you monitor your visitors in real-time.</p>
+                <p>We're excited to have you on board. WebPulse Analytics helps you monitor your visitors in real-time.</p>
                 <p>Get started by creating your first project.</p>
                 ${EmailService.getButton('Go to Dashboard', `${FRONTEND_URL}/dashboard`)}
             `);
@@ -439,7 +435,7 @@ class EmailService {
             const { data, error } = await sendEmail({
                 from: FROM_EMAIL,
                 to: email,
-                subject: 'Welcome to OBS Tracker!',
+                subject: 'Welcome to WebPulse Analytics!',
                 html
             });
 

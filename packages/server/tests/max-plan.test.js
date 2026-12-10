@@ -408,6 +408,7 @@ test('API keys and Webhook SSRF protection, HMAC signing, and exponential backof
     eventType: 'event.tracked',
     payload: { count: 1 },
     rawSecret: whBody.signingSecret,
+    dnsLookup: async () => [{ address: '93.184.216.34', family: 4 }],
     fetcher: async () => {
       calls += 1;
       return calls < 2 ? { ok: false, status: 502 } : { ok: true, status: 200 };

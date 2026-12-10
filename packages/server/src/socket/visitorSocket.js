@@ -62,8 +62,8 @@ export default (io) => {
         }, 5 * 60 * 1000);
         revalidateInterval.unref?.();
 
-        // Project rooms: verify ownership before allowing a socket to join,
-        // preventing unauthorized subscribers from snooping on live traffic.
+        // Project rooms: verify ownership or active project membership before allowing
+        // a socket to join, preventing unauthorized subscribers from snooping on live traffic.
         socket.on('join_project', async (projectId, callback) => {
             try {
                 if (!projectId) {
@@ -73,12 +73,29 @@ export default (io) => {
 
                 const { data: project } = await supabase
                     .from('projects')
-                    .select('id')
+                    .select('id, user_id, owner_id')
                     .eq('id', projectId)
-                    .eq('user_id', socket.user.id)
                     .maybeSingle();
 
-                if (!project) {
+                let isAuthorized = Boolean(
+                    project &&
+                    (project.user_id === socket.user.id || project.owner_id === socket.user.id)
+                );
+
+                if (project && !isAuthorized) {
+                    const { data: membership } = await supabase
+                        .from('project_members')
+                        .select('id, status')
+                        .eq('project_id', projectId)
+                        .eq('user_id', socket.user.id)
+                        .maybeSingle();
+
+                    isAuthorized = Boolean(
+                        membership && (!membership.status || membership.status === 'active')
+                    );
+                }
+
+                if (!isAuthorized) {
                     console.warn(`[Socket] Unauthorized join attempt for project ${projectId} by user ${socket.user.id}`);
                     if (typeof callback === 'function') {
                         callback({ error: 'UNAUTHORIZED', message: 'You do not have access to this project' });

@@ -77,7 +77,7 @@ class NotificationService {
      */
     static async markAllAsRead(userId) {
         try {
-            const { data, error } = await supabase
+            const { error } = await supabase
                 .from('notifications')
                 .update({ is_read: true })
                 .eq('user_id', userId)

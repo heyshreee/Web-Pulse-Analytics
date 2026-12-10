@@ -6,9 +6,12 @@
 import dotenv from 'dotenv';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { CANONICAL_DOMAINS, DEFAULT_DEV_PORTS, DEFAULT_DEV_URLS } from '@webpulse/constants';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-dotenv.config({ path: path.resolve(__dirname, '../../.env') });
+if (process.env.NODE_ENV !== 'test') {
+  dotenv.config({ path: path.resolve(__dirname, '../../.env') });
+}
 
 const read = (key, required = false) => {
   const value = process.env[key];
@@ -24,15 +27,20 @@ const splitOrigins = (value) =>
     .map((origin) => origin.trim().replace(/\/+$/, ''))
     .filter(Boolean);
 
+const isProdEnv = process.env.NODE_ENV === 'production';
+
 export const env = {
   nodeEnv: process.env.NODE_ENV || 'development',
-  isProd: process.env.NODE_ENV === 'production',
-  port: Number(process.env.PORT || 5000),
-  frontendUrl:
+  isProd: isProdEnv,
+  port: Number(process.env.PORT || DEFAULT_DEV_PORTS.API),
+  frontendUrl: (
     read('FRONTEND_URL') ||
-    (process.env.NODE_ENV === 'production'
-      ? 'https://app.webpulseanalytics.tech'
-      : 'http://localhost:5173'),
+    (isProdEnv ? CANONICAL_DOMAINS.APP_V1 : DEFAULT_DEV_URLS.APP_V1)
+  ).replace(/\/+$/, ''),
+  backendUrl: (
+    read('BACKEND_URL') ||
+    (isProdEnv ? CANONICAL_DOMAINS.API : DEFAULT_DEV_URLS.API)
+  ).replace(/\/+$/, ''),
   cookieDomain: read('COOKIE_DOMAIN') || undefined,
   // Trusted browser origins for credentialed API and Socket.IO requests.
   // FRONTEND_URLS is the preferred comma-separated list; the single-URL
@@ -59,8 +67,12 @@ export const env = {
   cloudinaryApiKey: read('CLOUDINARY_API_KEY'),
   cloudinaryApiSecret: read('CLOUDINARY_API_SECRET'),
   telegramBotToken: read('TELEGRAM_BOT_TOKEN'),
-  strictOriginVerification: process.env.STRICT_ORIGIN_VERIFICATION === 'true',
-  requireApiKeyForAnalytics: process.env.REQUIRE_API_KEY_FOR_ANALYTICS === 'true',
+  get strictOriginVerification() {
+    return process.env.STRICT_ORIGIN_VERIFICATION === 'true';
+  },
+  get requireApiKeyForAnalytics() {
+    return process.env.REQUIRE_API_KEY_FOR_ANALYTICS === 'true';
+  },
 };
 
 export default env;

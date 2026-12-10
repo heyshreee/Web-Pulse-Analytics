@@ -26,7 +26,7 @@ class ReceiptService {
         // Header
         doc.fillColor('#444444')
             .fontSize(20)
-            .text('OBS Tracker', 50, 57)
+            .text('WebPulse Analytics', 50, 57)
             .fontSize(10)
             .text('123 Tech Street', 200, 65, { align: 'right' })
             .text('San Francisco, CA, 94103', 200, 80, { align: 'right' })
@@ -61,7 +61,7 @@ class ReceiptService {
 
         // Table Row
         const itemCode = payment.notes?.planId || 'Subscription';
-        const description = `OBS Tracker ${itemCode.charAt(0).toUpperCase() + itemCode.slice(1)} Plan`;
+        const description = `WebPulse Analytics ${itemCode.charAt(0).toUpperCase() + itemCode.slice(1)} Plan`;
         const amount = (payment.amount / 100).toFixed(2);
 
         const position = tableTop + 30;

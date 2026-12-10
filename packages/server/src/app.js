@@ -3,12 +3,14 @@ import cors from 'cors';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 
+import { PUBLIC_TRACKING_PATH_PREFIXES } from '@webpulse/constants';
 import { env } from './config/env.js';
 import { isAllowedOrigin } from './config/origins.js';
 import v1Routes from './routes/v1/index.js';
 import trackRoutes from './routes/v1/track.routes.js';
 import csrf from './middlewares/csrf.js';
 import { notFound, errorHandler } from './middlewares/errorHandler.js';
+import { healthCheck } from './utils/ApiResponse.js';
 
 const createApp = () => {
   const app = express();
@@ -20,7 +22,9 @@ const createApp = () => {
     if (env.supabaseUrl) {
       supabaseHost = new URL(env.supabaseUrl).hostname;
     }
-  } catch {}
+  } catch (_err) {
+    // Ignore malformed SUPABASE_URL when computing CSP connect-src
+  }
 
   const dynamicSupabaseHttps = supabaseHost ? `https://${supabaseHost}` : null;
   const dynamicSupabaseWss = supabaseHost ? `wss://${supabaseHost}` : null;
@@ -107,12 +111,9 @@ const createApp = () => {
   // directly from customer sites, so they use the non-credentialed public CORS
   // policy instead of the dashboard allowlist.
   const isTrackingPath = (path) =>
-    path === '/api/track' ||
-    path.startsWith('/api/track/') ||
-    path === '/api/v1/track' ||
-    path.startsWith('/api/v1/track/') ||
-    path === '/api/v1/analytics/count' ||
-    path === '/api/v1/analytics/count/';
+    PUBLIC_TRACKING_PATH_PREFIXES.some(
+      (prefix) => path === prefix || path.startsWith(`${prefix}/`)
+    );
 
   app.use(cookieParser());
 
@@ -188,6 +189,8 @@ const createApp = () => {
   // Routes
   app.use('/api/v1', v1Routes);
   app.use('/api/track', trackRoutes);
+
+  app.get('/health', healthCheck);
 
   app.get('/', (req, res) => {
     res.send('WebPulse Analytics API is running...');

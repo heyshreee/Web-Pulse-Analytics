@@ -1,6 +1,7 @@
 import express from 'express';
 const router = express.Router();
 import csrf from '../../middlewares/csrf.js';
+import { healthCheck } from '../../utils/ApiResponse.js';
 
 // Import sub-routers
 import authRoutes from './auth.routes.js';
@@ -24,6 +25,9 @@ router.use((req, res, next) => {
     }
     csrf(req, res, next);
 });
+
+// Health check
+router.get('/health', healthCheck);
 
 // Mount sub-routers
 router.use('/auth', authRoutes);

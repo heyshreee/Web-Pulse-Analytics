@@ -172,6 +172,43 @@ function matchesPageViewFilters(pv, visitorMap, filters) {
   return !hasVisitorFilter;
 }
 
+function enrichVisitorsWithSessions(visitors = [], sessions = []) {
+  const sessionByVisitorId = new Map();
+  const sessionBySessionId = new Map();
+
+  for (const s of sessions || []) {
+    const hasUtm = Boolean(s.utm_source || s.utm_medium || s.utm_campaign);
+    if (s.visitor_id) {
+      const prev = sessionByVisitorId.get(s.visitor_id);
+      if (!prev || (!prev.utm_source && !prev.utm_medium && !prev.utm_campaign && hasUtm)) {
+        sessionByVisitorId.set(s.visitor_id, s);
+      }
+    }
+    if (s.session_id) {
+      const prev = sessionBySessionId.get(s.session_id);
+      if (!prev || (!prev.utm_source && !prev.utm_medium && !prev.utm_campaign && hasUtm)) {
+        sessionBySessionId.set(s.session_id, s);
+      }
+    }
+  }
+
+  return (visitors || []).map((v) => {
+    const sess =
+      (v.id && sessionByVisitorId.get(v.id)) ||
+      (v.session_id && sessionBySessionId.get(v.session_id)) ||
+      null;
+    if (!sess && v.utm_source === undefined && v.utm_medium === undefined && v.utm_campaign === undefined) {
+      return v;
+    }
+    return {
+      ...v,
+      utm_source: v.utm_source ?? sess?.utm_source ?? null,
+      utm_medium: v.utm_medium ?? sess?.utm_medium ?? null,
+      utm_campaign: v.utm_campaign ?? sess?.utm_campaign ?? null,
+    };
+  });
+}
+
 async function fetchScopedData(projectId, window) {
   const [{ data: pageViews }, { data: visitors }, { data: sessions }, { data: events }] =
     await Promise.all([
@@ -184,7 +221,7 @@ async function fetchScopedData(projectId, window) {
         .limit(50000),
       supabase
         .from('visitors')
-        .select('id, visitor_hash, session_id, referrer, country, country_name, country_code, region, city, device_type, browser, operating_system, os, utm_source, utm_medium, utm_campaign, created_at, last_seen, last_seen_at')
+        .select('id, visitor_hash, session_id, referrer, country, country_name, country_code, region, city, device_type, browser, operating_system, os, created_at, last_seen, last_seen_at')
         .eq('project_id', projectId)
         .gte('last_seen', window.startIso)
         .lte('last_seen', window.endIso)
@@ -205,10 +242,13 @@ async function fetchScopedData(projectId, window) {
         .limit(50000),
     ]);
 
+  const safeSessions = sessions || [];
+  const enrichedVisitors = enrichVisitorsWithSessions(visitors || [], safeSessions);
+
   return {
     pageViews: pageViews || [],
-    visitors: visitors || [],
-    sessions: sessions || [],
+    visitors: enrichedVisitors,
+    sessions: safeSessions,
     events: events || [],
   };
 }
@@ -519,7 +559,7 @@ export const getGlobeAnalyze = asyncHandler(async (req, res) => {
 
   let query = supabase
     .from('visitors')
-    .select('id, country, country_code, region, city, device_type, browser, os, referrer, utm_source, utm_medium, utm_campaign, last_seen')
+    .select('id, session_id, country, country_code, region, city, device_type, browser, os, referrer, last_seen')
     .gte('last_seen', window.startIso)
     .lte('last_seen', window.endIso)
     .order('last_seen', { ascending: false })
@@ -534,7 +574,21 @@ export const getGlobeAnalyze = asyncHandler(async (req, res) => {
   const { data: visitors, error } = await query;
   if (error) throw error;
 
-  const markers = (visitors || []).filter((v) => matchesVisitorFilters(v, filters));
+  let enrichedVisitors = visitors || [];
+  if (enrichedVisitors.length > 0 && projectId) {
+    const { data: sessions } = await supabase
+      .from('sessions')
+      .select('visitor_id, session_id, utm_source, utm_medium, utm_campaign')
+      .eq('project_id', projectId)
+      .gte('started_at', window.startIso)
+      .lte('started_at', window.endIso)
+      .limit(500);
+    if (Array.isArray(sessions) && sessions.length > 0) {
+      enrichedVisitors = enrichVisitorsWithSessions(enrichedVisitors, sessions);
+    }
+  }
+
+  const markers = enrichedVisitors.filter((v) => matchesVisitorFilters(v, filters));
 
   res.json({
     enabled: true,

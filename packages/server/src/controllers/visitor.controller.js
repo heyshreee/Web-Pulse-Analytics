@@ -1,19 +1,106 @@
+import { CANONICAL_DOMAINS } from '@webpulse/constants';
+import { renderTrackerScript, isValidTrackingId } from '@webpulse/tracker';
+import { isSafeApiKey } from '@webpulse/utilities';
 import supabase from '../config/supabase.js';
 import geoip from 'geoip-lite';
 import { UAParser } from 'ua-parser-js';
-import { uuid, isUuid, shortToken } from '../utils/uuid.js';
+import { isUuid } from '../utils/uuid.js';
 import usageService from '../services/usage.service.js';
 import { getClientIp, anonymizeIp } from '../utils/ip.js';
 import { extractExactOriginFromHeaders } from '../utils/origin.js';
 import { env } from '../config/env.js';
 import crypto from 'crypto';
-import NotificationService from '../services/notification.service.js';
 import ActivityLogService from '../services/activity.service.js';
 import originService from '../services/origin.service.js';
 import { hasFeature } from '../config/plans.js';
 import { consumeIngestionToken } from '../middlewares/rateLimiter.js';
 import asyncHandler from '../utils/asyncHandler.js';
 import AppError from '../errors/AppError.js';
+
+const LOCAL_DEV_HOSTNAMES = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
+
+const getAllowedTrackerHosts = (isProd) => {
+    const candidates = [
+        ...Object.values(CANONICAL_DOMAINS),
+        env.backendUrl,
+        process.env.BACKEND_URL,
+        env.frontendUrl,
+        ...(env.frontendUrls || [])
+    ].filter(Boolean);
+
+    const hosts = new Set();
+    for (const rawUrl of candidates) {
+        try {
+            const parsed = new URL(rawUrl);
+            const hostname = parsed.hostname.toLowerCase();
+            if (isProd && LOCAL_DEV_HOSTNAMES.has(hostname)) {
+                continue;
+            }
+            hosts.add(parsed.host.toLowerCase());
+            hosts.add(hostname);
+        } catch {
+            // Skip invalid URLs in environment configuration
+        }
+    }
+    return hosts;
+};
+
+const resolveTrackerApiBaseUrl = (req) => {
+    const isProd = process.env.NODE_ENV === 'production';
+    const rawForwardedHost = req.headers['x-forwarded-host'];
+    const rawHost = typeof req.get === 'function' ? req.get('host') : req.headers?.host;
+    const candidateHostHeader = rawForwardedHost || rawHost;
+
+    if (!candidateHostHeader) {
+        return `${env.backendUrl}/api/v1`;
+    }
+
+    const hostStr = String(Array.isArray(candidateHostHeader) ? candidateHostHeader[0] : candidateHostHeader)
+        .split(',')[0]
+        .trim();
+
+    if (!hostStr || /[\s/\\?#@]/.test(hostStr)) {
+        throw AppError.badRequest('Invalid host header for tracker script', 'INVALID_HOST');
+    }
+
+    const rawProto = req.headers['x-forwarded-proto'] || req.protocol || 'http';
+    const protocol = String(Array.isArray(rawProto) ? rawProto[0] : rawProto)
+        .split(',')[0]
+        .trim()
+        .toLowerCase();
+
+    if (protocol !== 'http' && protocol !== 'https') {
+        throw AppError.badRequest('Invalid protocol for tracker script', 'INVALID_HOST');
+    }
+
+    let parsed;
+    try {
+        parsed = new URL(`${protocol}://${hostStr}`);
+    } catch {
+        throw AppError.badRequest('Malformed host header for tracker script', 'INVALID_HOST');
+    }
+
+    if (parsed.username || parsed.password || parsed.pathname !== '/' || parsed.search || parsed.hash) {
+        throw AppError.badRequest('Malformed host header for tracker script', 'INVALID_HOST');
+    }
+
+    const hostname = parsed.hostname.toLowerCase();
+    const host = parsed.host.toLowerCase();
+    const isLocalHost = LOCAL_DEV_HOSTNAMES.has(hostname);
+
+    if (isProd && isLocalHost) {
+        throw AppError.badRequest('Localhost host header is not allowed in production', 'INVALID_HOST');
+    }
+
+    const allowedHosts = getAllowedTrackerHosts(isProd);
+    const isAllowed = (!isProd && isLocalHost) || allowedHosts.has(host) || allowedHosts.has(hostname);
+
+    if (!isAllowed) {
+        throw AppError.badRequest('Untrusted host for tracker script', 'INVALID_HOST');
+    }
+
+    return `${parsed.origin}/api/v1`;
+};
 
 async function isIpAnonymizationEnabled(projectId) {
     try {
@@ -796,7 +883,7 @@ export const getDashboardStats = asyncHandler(async (req, res) => {
             const url = new URL(v.page_url);
             site = url.hostname;
             path = url.pathname;
-        } catch (e) {
+        } catch (_e) {
             site = v.page_url || 'Unknown';
         }
 
@@ -901,7 +988,7 @@ export const getDashboardStats = asyncHandler(async (req, res) => {
         try {
             const url = new URL(p.page_url);
             path = url.pathname;
-        } catch (e) {
+        } catch (_e) {
             path = p.page_url || '/';
         }
         if (!pageMap[path]) {
@@ -1017,6 +1104,10 @@ export const trackVisitorPublic = asyncHandler(async (req, res) => {
         return res.json({ success: true, bot: true });
     }
 
+    if (!isSafeApiKey(trackingId) || !isValidTrackingId(trackingId)) {
+        throw AppError.badRequest('Invalid tracking ID format', 'INVALID_TRACKING_ID');
+    }
+
     // Fetch Project
     const { data: project } = await supabase
         .from('projects')
@@ -1093,6 +1184,9 @@ export const trackVisitorPublic = asyncHandler(async (req, res) => {
 
 export const getVisitorCountPublic = asyncHandler(async (req, res) => {
     const { trackingId } = req.params;
+    if (!isSafeApiKey(trackingId) || !isValidTrackingId(trackingId)) {
+        throw AppError.badRequest('Invalid tracking ID format', 'INVALID_TRACKING_ID');
+    }
     const { data: project, error } = await supabase
         .from('projects')
         .select('counters(count)')
@@ -1213,7 +1307,7 @@ export const getProjectDetailedStats = asyncHandler(async (req, res) => {
         const visitor = v.visitors || {};
         const location = [visitor.city, visitor.country].filter(c => c && c !== 'Unknown').join(', ') || 'Unknown Location';
         let path = '/';
-        try { path = new URL(v.page_url).pathname; } catch (e) { path = v.page_url || '/'; }
+        try { path = new URL(v.page_url).pathname; } catch (_e) { path = v.page_url || '/'; }
 
         let lat = null;
         let lng = null;
@@ -1248,7 +1342,7 @@ export const getProjectDetailedStats = asyncHandler(async (req, res) => {
     const sourceMap = {};
     sources?.forEach(s => {
         let ref = 'Direct';
-        if (s.referrer) try { ref = new URL(s.referrer).hostname; } catch (e) { ref = s.referrer; }
+        if (s.referrer) try { ref = new URL(s.referrer).hostname; } catch (_e) { ref = s.referrer; }
         sourceMap[ref] = (sourceMap[ref] || 0) + 1;
     });
 
@@ -1295,7 +1389,7 @@ export const getProjectDetailedStats = asyncHandler(async (req, res) => {
             if (!pageMap[path]) pageMap[path] = { views: 0, title: p.title || path };
             pageMap[path].views++;
             if (p.title && p.title !== 'Unknown Page') pageMap[path].title = p.title;
-        } catch (e) {
+        } catch (_e) {
             if (!pageMap[p.page_url]) pageMap[p.page_url] = { views: 0, title: p.title || p.page_url };
             pageMap[p.page_url].views++;
         }
@@ -1322,118 +1416,37 @@ export const getProjectDetailedStats = asyncHandler(async (req, res) => {
  * Supports both legacy and new functional-style SDK.
  */
 export const getTrackerScript = asyncHandler(async (req, res) => {
+    const { trackingId } = req.params;
+
+    if (trackingId !== undefined && trackingId !== '' && !isValidTrackingId(trackingId)) {
+        throw AppError.badRequest('Invalid tracking ID format', 'INVALID_TRACKING_ID');
+    }
+
+    const apiBaseUrl = resolveTrackerApiBaseUrl(req);
+    let allowedOrigin;
     try {
-        const { trackingId } = req.params;
-        
-        // Use Host header to determine the full API URL
-        const protocol = req.headers['x-forwarded-proto'] || req.protocol || 'http';
-        const host = req.headers['x-forwarded-host'] || req.get('host');
-        const apiBaseUrl = `${protocol}://${host}/api/v1`;
-
-        const scriptText = `(function () {
-  var currentScript = document.currentScript;
-  var attrSite = currentScript && currentScript.getAttribute("data-site");
-  var apiKey = "${trackingId || ''}" || (attrSite ? attrSite.trim() : "");
-  var priorQueue = (typeof window.tracker === "function" && Array.isArray(window.tracker.q)) ? window.tracker.q.slice() : [];
-
-  function createEventId() {
-    if (window.crypto && typeof window.crypto.randomUUID === "function") {
-      return window.crypto.randomUUID();
+        allowedOrigin = new URL(apiBaseUrl).origin;
+    } catch {
+        throw AppError.badRequest('Invalid API base URL', 'INVALID_API_BASE_URL');
     }
-    return "evt_" + Date.now() + "_" + Math.random().toString(36).slice(2, 10);
-  }
 
-  function sendWithBeacon(url, bodyText) {
-    if (navigator.sendBeacon && typeof Blob === "function") {
-      try {
-        var blob = new Blob([bodyText], { type: "application/json" });
-        return navigator.sendBeacon(url, blob);
-      } catch (_err) {
-        return false;
-      }
-    }
-    return false;
-  }
-
-  function sendEvent(eventName, data) {
-    if (!apiKey) {
-      if (typeof console !== "undefined" && console.warn) {
-        console.warn("[WebPulse] tracker('track', ...) called before site ID initialization.");
-      }
-      return;
-    }
-    var meta = (data && typeof data === "object") ? data : {};
-    var normalizedEvent = typeof eventName === "string" ? eventName : "page_view";
-    var isPageView = normalizedEvent === "page_view" || normalizedEvent === "pageview";
-    var payload = Object.assign({
-      event: normalizedEvent,
-      type: isPageView ? "pageview" : "event",
-      tracking_id: apiKey,
-      event_id: meta.event_id || createEventId(),
-      url: window.location.href,
-      title: document.title || "",
-      referrer: document.referrer || "",
-      userAgent: navigator.userAgent,
-      timestamp: Date.now()
-    }, meta);
-
-    var endpoint = "${apiBaseUrl}/track/events";
-    var bodyText = JSON.stringify(payload);
-
-    if (typeof fetch === "function") {
-      fetch(endpoint, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-api-key": apiKey
-        },
-        body: bodyText,
-        keepalive: true
-      }).then(function (res) {
-        if (!res.ok && typeof console !== "undefined" && console.warn) {
-          console.warn("[WebPulse] Tracking request failed with status:", res.status);
-        }
-      }).catch(function (err) {
-        if (!sendWithBeacon(endpoint, bodyText) && typeof console !== "undefined" && console.warn) {
-          console.warn("[WebPulse] Tracking request error:", err && err.message ? err.message : err);
-        }
-      });
-    } else {
-      sendWithBeacon(endpoint, bodyText);
-    }
-  }
-
-  function handleCall(action) {
-    var args = Array.prototype.slice.call(arguments, 1);
-    if (action === "init" && typeof args[0] === "string" && args[0].trim()) {
-      apiKey = args[0].trim();
-      return;
-    }
-    if (action === "track") {
-      sendEvent(args[0], args[1] || {});
-    }
-  }
-
-  window.tracker = function () {
-    handleCall.apply(null, arguments);
-  };
-
-  for (var i = 0; i < priorQueue.length; i++) {
-    handleCall.apply(null, priorQueue[i]);
-  }
-
-  if (apiKey && (("${trackingId || ''}" !== "") || Boolean(attrSite))) {
-    handleCall("track", "page_view");
-  }
-})();`;
-
-        res.setHeader('Content-Type', 'application/javascript');
-        res.setHeader('Cache-Control', 'public, max-age=3600');
-        res.send(scriptText);
+    let scriptText;
+    try {
+        scriptText = renderTrackerScript({
+            trackingId: trackingId || '',
+            apiBaseUrl,
+            allowedOrigins: [allowedOrigin],
+        });
     } catch (error) {
-        console.error('Script generation error:', error);
-        res.status(500).send('console.error("Tracking script failed to load");');
+        if (error?.name === 'TrackerValidationError') {
+            throw AppError.badRequest(error.message, error.code || 'INVALID_TRACKING_ID');
+        }
+        throw error;
     }
+
+    res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.send(scriptText);
 });
 
 /**
@@ -1485,6 +1498,10 @@ export const trackEvent = asyncHandler(async (req, res) => {
         return res.json({ success: true, bot: true });
     }
 
+    if (!isSafeApiKey(apiKey) || (!isSecretKeyFormat && !isValidTrackingId(apiKey))) {
+        throw AppError.badRequest('Invalid API key or tracking ID format', 'INVALID_API_KEY');
+    }
+
     // 2. Fetch Project (Support automatic verified-origin mode, API keys table, tracking_id, or UUID)
     let project = null;
     let hasSecretApiKey = false;
@@ -1521,11 +1538,13 @@ export const trackEvent = asyncHandler(async (req, res) => {
 
     if (!project) {
         const isProjectUuid = isUuid(apiKey);
-        const { data: proj } = await supabase
+        let projectQuery = supabase
             .from('projects')
-            .select('id, name, user_id, plan, allowed_origins, is_active')
-            .or(`tracking_id.eq.${apiKey}${isProjectUuid ? `,id.eq.${apiKey}` : ''}`)
-            .maybeSingle();
+            .select('id, name, user_id, plan, allowed_origins, is_active');
+        projectQuery = isProjectUuid
+            ? projectQuery.or(`tracking_id.eq.${apiKey},id.eq.${apiKey}`)
+            : projectQuery.eq('tracking_id', apiKey);
+        const { data: proj } = await projectQuery.maybeSingle();
         project = proj;
     }
 
@@ -1590,10 +1609,15 @@ export const getEventCount = asyncHandler(async (req, res) => {
         throw AppError.unauthorized('Missing API key');
     }
 
+    const isSecretKeyFormat = apiKey.startsWith('wpk_') || apiKey.length > 30;
+    if (!isSafeApiKey(apiKey) || (!isSecretKeyFormat && !isValidTrackingId(apiKey))) {
+        throw AppError.badRequest('Invalid API key or tracking ID format', 'INVALID_API_KEY');
+    }
+
     let project = null;
     let hasSecretApiKey = false;
 
-    if (apiKey.startsWith('wpk_') || apiKey.length > 30) {
+    if (isSecretKeyFormat) {
         const prefix = apiKey.substring(0, 8);
         const hash = crypto.createHash('sha256').update(apiKey).digest('hex');
         const { data: keyRecord } = await supabase

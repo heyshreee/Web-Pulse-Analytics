@@ -25,9 +25,20 @@ test('backend boots and serves health + 404 responses', async (t) => {
 
   const { port } = server.address();
 
-  const health = await fetch(`http://127.0.0.1:${port}/`);
-  assert.equal(health.status, 200);
-  assert.match(await health.text(), /API is running/);
+  const rootHealth = await fetch(`http://127.0.0.1:${port}/`);
+  assert.equal(rootHealth.status, 200);
+  assert.match(await rootHealth.text(), /WebPulse Analytics API is running/);
+
+  for (const healthPath of ['/health', '/api/v1/health']) {
+    const res = await fetch(`http://127.0.0.1:${port}${healthPath}`);
+    assert.equal(res.status, 200, `${healthPath} must return 200`);
+    const body = await res.json();
+    assert.equal(body.status, 'ok');
+    assert.equal(body.service, 'webpulse-server');
+    assert.equal(typeof body.uptime, 'number');
+    assert.ok(body.uptime >= 0);
+    assert.ok(!Number.isNaN(Date.parse(body.timestamp)), `${healthPath} timestamp must be valid ISO date`);
+  }
 
   const missing = await fetch(`http://127.0.0.1:${port}/route-that-does-not-exist`);
   assert.equal(missing.status, 404);

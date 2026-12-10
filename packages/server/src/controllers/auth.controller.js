@@ -397,7 +397,7 @@ export const resetPassword = asyncHandler(async (req, res) => {
     let decoded;
     try {
         decoded = verifyToken(token);
-    } catch (err) {
+    } catch (_err) {
         throw AppError.badRequest('Invalid or expired token');
     }
 

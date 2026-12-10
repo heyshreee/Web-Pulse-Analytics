@@ -73,7 +73,7 @@ export const updateAvatar = asyncHandler(async (req, res) => {
     });
 
     // Update Supabase
-    const { data, error } = await supabase
+    const { error } = await supabase
         .from('users')
         .update({ avatar_url: result.secure_url })
         .eq('id', userId)

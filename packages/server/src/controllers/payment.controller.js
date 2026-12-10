@@ -6,7 +6,6 @@ import ActivityLogService from '../services/activity.service.js';
 import { getPlanLimits, listPublicPlans, normalizePlanId } from '../config/plans.js';
 import EmailService from '../services/email.service.js';
 import ReceiptService from '../services/receipt.service.js';
-import PDFDocument from 'pdfkit';
 import asyncHandler from '../utils/asyncHandler.js';
 import AppError from '../errors/AppError.js';
 
@@ -205,6 +204,10 @@ export const getReceipt = asyncHandler(async (req, res) => {
     const { id } = req.params;
     const userId = req.user.id;
 
+    if (!razorpay) {
+        throw new AppError(503, 'Razorpay payment gateway is not configured', 'PAYMENT_NOT_CONFIGURED');
+    }
+
     // Fetch payment details from Razorpay
     const payment = await razorpay.payments.fetch(id);
 
@@ -240,16 +243,16 @@ export const getReceipt = asyncHandler(async (req, res) => {
 
 export const downgradePlan = asyncHandler(async (req, res) => {
     const userId = req.user.id;
-    const { planId } = req.body; // Should be 'free'
+    const rawPlanId = String(req.body?.planId || '').trim().toLowerCase();
 
-    if (planId !== 'free') {
+    if (rawPlanId !== 'nano' && rawPlanId !== 'free') {
         throw AppError.badRequest('Invalid plan for downgrade');
     }
 
     // Update user plan
     const { error } = await supabase
         .from('users')
-        .update({ plan: 'free' })
+        .update({ plan: 'nano' })
         .eq('id', userId);
 
     if (error) throw error;
@@ -259,11 +262,11 @@ export const downgradePlan = asyncHandler(async (req, res) => {
         null,
         userId,
         'subscription.downgraded',
-        'Downgraded to Free plan',
+        'Downgraded to Nano plan',
         'warning',
         req.ip,
         {
-            plan: 'free'
+            plan: 'nano'
         }
     );
 
@@ -271,18 +274,22 @@ export const downgradePlan = asyncHandler(async (req, res) => {
     if (req.user && req.user.email) {
         EmailService.sendPlanDowngradedEmail(
             req.user.email,
-            'Free',
+            'Nano',
             new Date().toLocaleDateString(),
             req.user.name || 'User'
         ).catch(console.error);
     }
 
-    res.json({ success: true, message: 'Plan downgraded successfully' });
+    res.json({ success: true, message: 'Plan downgraded successfully', plan: 'nano' });
 });
 
 export const emailReceipt = asyncHandler(async (req, res) => {
     const { id } = req.params;
     const userId = req.user.id;
+
+    if (!razorpay) {
+        throw new AppError(503, 'Razorpay payment gateway is not configured', 'PAYMENT_NOT_CONFIGURED');
+    }
 
     // Fetch payment details from Razorpay
     const payment = await razorpay.payments.fetch(id);
@@ -308,25 +315,6 @@ export const emailReceipt = asyncHandler(async (req, res) => {
         name: req.user.name,
         email: req.user.email
     };
-
-    // Generate PDF Buffer
-    const buffers = [];
-    const doc = new PDFDocument({ margin: 50 });
-
-    doc.on('data', buffers.push.bind(buffers));
-    doc.on('end', async () => {
-        const pdfBuffer = Buffer.concat(buffers);
-
-        // Send Email
-        await EmailService.sendReceiptEmail(
-            user.email,
-            pdfBuffer,
-            id,
-            user.name || 'User'
-        );
-
-        res.json({ success: true, message: 'Receipt sent to email' });
-    });
 
     const pdfBuffer = await ReceiptService.generatePDFBuffer(payment, user);
 

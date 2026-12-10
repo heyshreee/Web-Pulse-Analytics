@@ -366,17 +366,6 @@ test('Session cookie configuration enforces HttpOnly and SameSite=Lax', async ()
   const { default: authController } = await import('../src/controllers/auth.controller.js');
   assert.ok(authController, 'authController must be exported');
 
-  // Verify cookie options via a mock response object
-  let capturedCookie = null;
-  const mockRes = {
-    cookie: (name, val, options) => {
-      capturedCookie = { name, val, options };
-    },
-    status: () => mockRes,
-    json: () => mockRes,
-  };
-
-  // Trigger registration or login failure / session issue test
   // Or test clearCookie options on logout
   const mockReq = { user: { id: 'test-user' }, tokenId: null };
   let clearedCookie = null;
@@ -445,7 +434,9 @@ test('Safe return URL validation blocks open redirects and allows trusted domain
       if (TRUSTED_HOSTS.has(parsed.hostname)) {
         return `${parsed.origin}${parsed.pathname}${parsed.search}${parsed.hash}`;
       }
-    } catch {}
+    } catch (_err) {
+      // Fall through to safe fallback
+    }
     return fallback;
   }
 
