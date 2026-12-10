@@ -11,7 +11,7 @@
 
 **Tech Stack:** React 19, Tailwind CSS 3, Vite, Recharts, Lucide React, Geist / Geist Mono typography.
 
-**Spec:** [DESIGN.md](file:///f:/codebase/web-pulse/DESIGN.md)
+**Spec:** [DESIGN.md](../../../../DESIGN.md)
 
 ---
 

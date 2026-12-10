@@ -1,3 +1,6 @@
+> [!NOTE]
+> **Archived Historical Document:** Preserved from the October 2026 `chore/monorepo-restructure` milestone. Current monorepo workspace boundaries live in [AGENTS.md](../../AGENTS.md) and [Vercel Deployment Guide](../deployment/vercel.md).
+
 # Hands-off — WebPulse Analytics operational boundaries
 
 This document records what **must not** be changed, automated, or acted upon by

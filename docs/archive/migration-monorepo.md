@@ -1,3 +1,6 @@
+> [!NOTE]
+> **Archived Historical Document (October 2026):** This document records the earlier `apps/`/`backend/` repository restructuring and P0 remediation. For current monorepo layout and architecture, see [Architecture Overview](../architecture/overview.md) and [Migration Plan](../architecture/migration-plan.md).
+
 # WebPulse Analytics: Monorepo Migration & Restructuring Report
 
 **Branch:** `chore/monorepo-restructure` (local only)
@@ -202,7 +205,7 @@ it should not be used for new deployments.
 
 ## 6. Vercel Migration Checklist
 
-The full checklist is in [deployment.md](deployment.md#7-vercel-migration-checklist).
+The full checklist is in [deployment.md](../deployment/deployment.md#7-vercel-migration-checklist--rollback).
 Summary:
 
 1. **Preflight:** review the migration commit; confirm CI/builds pass; deploy the backend

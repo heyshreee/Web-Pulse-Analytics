@@ -8,7 +8,7 @@
 
 **Tech Stack:** Node.js 22, Express 5, Node native test runner (`node --test`), React, Vite, Tailwind CSS, PostgreSQL / Supabase SQL.
 
-**Spec:** [`docs/superpowers/specs/2026-11-24-subscription-plans-migration-design.md`](file:///f:/codebase/web-pulse/docs/superpowers/specs/2026-11-24-subscription-plans-migration-design.md)
+**Spec:** [2026-11-24-subscription-plans-migration-design.md](../specs/2026-11-24-subscription-plans-migration-design.md)
 
 ---
 

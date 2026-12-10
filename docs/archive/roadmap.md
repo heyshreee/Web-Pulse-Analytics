@@ -1,3 +1,6 @@
+> [!NOTE]
+> **Archived Historical Document:** This early roadmap predates the npm workspaces migration (`packages/*`, `shared/*`). Refer to [Architecture Overview](../architecture/overview.md) and [CHANGELOG.md](../../CHANGELOG.md) for current platform status.
+
 # Roadmap
 
 Web Pulse Analytics roadmap, organized by release line. This reflects current
@@ -69,7 +72,7 @@ branches. Keep separate from V1.
 - **Open an issue** with the `feature` template and select the release line
   (V1: `v1`/`v1-dev`; V2: `v2`/`v2-dev`).
 - Use `good first issue`/`help wanted` if you're looking to contribute.
-- Security items go through [SECURITY.md](../SECURITY.md), not public issues.
-- For large changes, discuss scope before opening a PR (see [CONTRIBUTING.md](../CONTRIBUTING.md)).
+- Security items go through [SECURITY.md](../../SECURITY.md), not public issues.
+- For large changes, discuss scope before opening a PR (see [CONTRIBUTING.md](../../CONTRIBUTING.md)).
 
 This roadmap is a living document. Items may move between priorities as the project evolves.

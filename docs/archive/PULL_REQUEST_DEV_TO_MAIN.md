@@ -1,3 +1,6 @@
+> [!NOTE]
+> **Archived Historical Document:** Preserved PR template record for an earlier `development -> main` promotion (`apps/v1`).
+
 # Pull Request: `development` -> `main`
 
 **Title:**
