@@ -107,7 +107,9 @@ export default function Dashboard() {
   const inFlightRef = useRef(false);
   const overviewCacheRef = useRef(new Map());
   const loadUserRef = useRef(loadUser);
-  loadUserRef.current = loadUser;
+  useEffect(() => {
+    loadUserRef.current = loadUser;
+  }, [loadUser]);
 
   const refreshIntervalMs = Math.max(
     5000,

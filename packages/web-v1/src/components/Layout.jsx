@@ -23,7 +23,8 @@ import {
     markLoggedOut,
     wasJustLoggedOut,
     setLoggingOut,
-    SESSION_FLAG
+    SESSION_FLAG,
+    getCanonicalAppUrl
 } from '../utils/auth';
 import { io } from 'socket.io-client';
 import Notifications from './Notifications';
@@ -367,11 +368,7 @@ export default function Layout() {
     };
 
     const isSidebarBusy = sidebarLoading || isPageLoading;
-
-    const isProdDomain = typeof window !== 'undefined' &&
-        (window.location.hostname === 'webpulseanalytics.tech' || window.location.hostname.endsWith('.webpulseanalytics.tech'));
-    const defaultV2Url = isProdDomain ? 'https://beta.webpulseanalytics.tech' : 'http://localhost:5175';
-    const v2AppUrl = import.meta.env.VITE_V2_APP_URL || defaultV2Url;
+    const v2AppUrl = getCanonicalAppUrl('v2');
 
     return (
         <div className={`wp-shell font-sans text-[var(--wp-text-primary)] ${isSettingsPage ? 'wp-shell-full' : ''}`}>

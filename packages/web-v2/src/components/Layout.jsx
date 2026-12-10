@@ -9,7 +9,8 @@ import {
   markLoggedOut,
   wasJustLoggedOut,
   setLoggingOut,
-  SESSION_FLAG
+  SESSION_FLAG,
+  getCanonicalAppUrl
 } from '../utils/auth';
 import Sidebar from './shell/Sidebar';
 import Header from './shell/Header';
@@ -58,6 +59,7 @@ export default function Layout() {
 
   const location = useLocation();
   const navigate = useNavigate();
+  const [socket, setSocket] = useState(null);
   const socketRef = useRef(null);
   const loggingOutRef = useRef(false);
 
@@ -169,21 +171,22 @@ export default function Layout() {
     loadUsage();
 
     if (isSocketEnabled()) {
-      const socket = io(getSocketUrl(), {
+      const nextSocket = io(getSocketUrl(), {
         withCredentials: true,
         transports: ['websocket', 'polling'],
         reconnectionAttempts: 5,
         reconnectionDelay: 2000,
         timeout: 10000
       });
-      socketRef.current = socket;
-      window.socket = socket;
+      socketRef.current = nextSocket;
+      window.socket = nextSocket;
+      setSocket(nextSocket);
 
-      socket.on('connect', () => {
-        socket.emit('join', `user_${user.id}`);
+      nextSocket.on('connect', () => {
+        nextSocket.emit('join', `user_${user.id}`);
       });
 
-      socket.on('usage_update', (data) => {
+      nextSocket.on('usage_update', (data) => {
         setUsageStats((prev) => ({
           ...prev,
           totalViews: data.totalViews ?? prev.totalViews,
@@ -192,18 +195,23 @@ export default function Layout() {
         }));
       });
 
-      socket.on('new_notification', () => {
+      nextSocket.on('new_notification', () => {
         setUnreadNotifications((prev) => prev + 1);
       });
 
       return () => {
+        socketRef.current = null;
+        if (typeof window !== 'undefined' && window.socket === nextSocket) {
+          window.socket = undefined;
+        }
+        setSocket(null);
         setTimeout(() => {
-          if (socket.connected) socket.disconnect();
-          else socket.close();
+          if (nextSocket.connected) nextSocket.disconnect();
+          else nextSocket.close();
         }, 10);
       };
     }
-  }, [user, isLoggingOut, loadUsage]);
+  }, [user, isLoggingOut, hasV2BetaAccess, loadUsage]);
 
   const handleToggleNav = () => {
     if (isMobile) {
@@ -275,6 +283,7 @@ export default function Layout() {
 
   if (!hasV2BetaAccess) {
     const planLabel = String(user?.normalized_plan || user?.plan || 'nano').toUpperCase();
+    const v1Url = getCanonicalAppUrl('v1');
     return (
       <div className="min-h-screen flex items-center justify-center p-6 bg-black text-white">
         <div className="max-w-md w-full rounded-xl border border-zinc-800 bg-zinc-950 p-6 space-y-4 text-center">
@@ -286,17 +295,17 @@ export default function Layout() {
           </h1>
           <p className="text-xs text-zinc-400 leading-relaxed">
             Your {planLabel} subscription includes full access to the V1 Stable production dashboard at{' '}
-            <span className="font-mono text-zinc-200">app.webpulseanalytics.tech</span>. Upgrade to Pro or Max to unlock the V2 Beta workspace.
+            <span className="font-mono text-zinc-200">{v1Url.replace(/^https?:\/\//, '')}</span>. Upgrade to Pro or Max to unlock the V2 Beta workspace.
           </p>
           <div className="flex flex-col sm:flex-row gap-2 pt-2">
             <a
-              href="https://app.webpulseanalytics.tech/dashboard"
+              href={`${v1Url}/dashboard`}
               className="flex-1 inline-flex items-center justify-center h-9 px-4 rounded-lg bg-white text-black text-xs font-medium hover:bg-zinc-200 transition-colors"
             >
               Open V1 Stable
             </a>
             <a
-              href="https://app.webpulseanalytics.tech/dashboard/billing"
+              href={`${v1Url}/dashboard/billing`}
               className="flex-1 inline-flex items-center justify-center h-9 px-4 rounded-lg border border-zinc-700 text-zinc-200 text-xs font-medium hover:bg-zinc-900 transition-colors"
             >
               Upgrade Plan
@@ -341,7 +350,7 @@ export default function Layout() {
         />
 
         <main className="app-content" id="main" tabIndex="-1">
-          <Outlet context={{ user, loadUser, usageStats, socket: socketRef.current }} />
+          <Outlet context={{ user, loadUser, usageStats, socket }} />
         </main>
 
         <MobileNav />

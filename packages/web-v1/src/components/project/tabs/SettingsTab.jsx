@@ -19,15 +19,17 @@ export default function SettingsTab({
   const [inviteRole, setInviteRole] = useState('viewer');
   const [teamBusy, setTeamBusy] = useState(false);
 
+  const projectId = project?.id;
+
   const loadTeam = useCallback(async () => {
-    if (!project?.id) return;
+    if (!projectId) return;
     try {
-      const data = await apiRequest(`/projects/${project.id}/members`);
+      const data = await apiRequest(`/projects/${projectId}/members`);
       if (data) setTeamData(data);
     } catch {
       // ignore
     }
-  }, [project?.id]);
+  }, [projectId]);
 
   useEffect(() => {
     loadTeam();

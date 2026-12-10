@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",
+    "typecheck": "node scripts/typecheck.mjs",
     "test": "vitest run",
     "preview": "vite preview"
   },
@@ -15,16 +16,15 @@
     "@tsparticles/engine": "^3.9.1",
     "@tsparticles/react": "^3.0.0",
     "@tsparticles/slim": "^3.9.1",
+    "@webpulse/constants": "*",
+    "@webpulse/utilities": "*",
     "clsx": "^2.1.1",
     "framer-motion": "^12.26.1",
-    "gsap": "^3.15.0",
     "leaflet": "^1.9.4",
     "lucide-react": "^0.562.0",
     "motion": "^13.1.1",
-    "prop-types": "^15.8.1",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
-    "react-globe.gl": "^2.37.0",
     "react-is": "^19.2.4",
     "react-leaflet": "^5.0.0",
     "react-router-dom": "^7.12.0",
@@ -46,7 +46,7 @@
     "globals": "^16.5.0",
     "postcss": "^8.5.6",
     "tailwindcss": "^3.4.19",
-    "vite": "^7.2.4",
+    "vite": "^7.3.7",
     "vitest": "^5.1.1"
   }
 }

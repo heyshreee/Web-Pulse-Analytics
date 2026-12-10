@@ -41,11 +41,13 @@ export default function ProjectActivity() {
     const { showToast } = useToast();
     const { socket, user } = useOutletContext(); // Get user to check plan
 
+    const currentProjectId = project?.id;
+
     const loadData = useCallback(async () => {
         setLoading(true);
         try {
             // 1. Get Project ID if we only have name
-            let projectId = project?.id;
+            let projectId = currentProjectId;
             if (idOrName && !projectId) {
                 const p = await apiRequest(`/projects/${encodeURIComponent(idOrName)}`);
                 if (idOrName === p.id) {
@@ -74,7 +76,7 @@ export default function ProjectActivity() {
         } finally {
             setLoading(false);
         }
-    }, [idOrName, project?.id, page, search, eventType, timeRange, navigate, showToast]);
+    }, [idOrName, currentProjectId, page, search, eventType, timeRange, navigate, showToast]);
 
     useEffect(() => {
         loadData();

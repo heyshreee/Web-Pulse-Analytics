@@ -2,24 +2,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { ArrowLeft, ArrowUpRight } from 'lucide-react';
 import Logo from '../Logo';
 import EditorialGlobe from './EditorialGlobe';
-
-function getMarketingUrl() {
-  const isProdDomain =
-    typeof window !== 'undefined' &&
-    (window.location.hostname === 'webpulseanalytics.tech' ||
-      window.location.hostname.endsWith('.webpulseanalytics.tech'));
-  const defaultMarketing = isProdDomain ? 'https://webpulseanalytics.tech' : 'http://localhost:5174';
-  return (import.meta.env.VITE_MARKETING_URL || defaultMarketing).replace(/\/+$/, '');
-}
-
-function getV1ConsoleUrl() {
-  const isProdDomain =
-    typeof window !== 'undefined' &&
-    (window.location.hostname === 'webpulseanalytics.tech' ||
-      window.location.hostname.endsWith('.webpulseanalytics.tech'));
-  const defaultV1 = isProdDomain ? 'https://app.webpulseanalytics.tech' : 'http://localhost:5173';
-  return (import.meta.env.VITE_V1_APP_URL || import.meta.env.VITE_APP_URL || defaultV1).replace(/\/+$/, '');
-}
+import { getCanonicalAppUrl } from '../../utils/auth';
 
 export function AuthTabs({ active }) {
   const { search } = useLocation();
@@ -63,8 +46,8 @@ export function AuthTabs({ active }) {
 }
 
 export default function AuthShell({ children, legal = true, showGlobe = false }) {
-  const marketingUrl = getMarketingUrl();
-  const v1Url = getV1ConsoleUrl();
+  const marketingUrl = getCanonicalAppUrl('marketing');
+  const v1Url = getCanonicalAppUrl('v1');
   const year = new Date().getFullYear();
 
   return (

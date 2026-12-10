@@ -4,13 +4,9 @@ import Icon from '../components/ui/Icon';
 import { PageHead } from '../components/ui/Page';
 import { Badge } from '../components/ui/Display';
 import { useToast } from '../context/ToastContext';
+import { getCanonicalAppUrl } from '../utils/auth';
 
-const getDocsUrl = () => {
-  const isProd = typeof window !== 'undefined' &&
-    (window.location.hostname === 'webpulseanalytics.tech' || window.location.hostname.endsWith('.webpulseanalytics.tech'));
-  const defaultMarketing = isProd ? 'https://webpulseanalytics.tech' : 'http://localhost:5174';
-  return `${(import.meta.env.VITE_MARKETING_URL || defaultMarketing).replace(/\/+$/, '')}/docs`;
-};
+const getDocsUrl = () => `${getCanonicalAppUrl('marketing')}/docs`;
 
 const INITIAL_INTEGRATIONS = [
   {

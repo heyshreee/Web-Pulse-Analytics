@@ -20,8 +20,10 @@ export default function ActivityLog() {
     const [totalLogs, setTotalLogs] = useState(0);
     const { showToast } = useToast();
 
+    const projectId = project?.id;
+
     const loadLogs = useCallback(async () => {
-        if (!project?.id) return;
+        if (!projectId) return;
         setLoading(true);
         try {
             const query = new URLSearchParams({
@@ -32,7 +34,7 @@ export default function ActivityLog() {
                 days: timeRange
             });
 
-            const data = await apiRequest(`/activity/${project.id}?${query.toString()}`);
+            const data = await apiRequest(`/activity/${projectId}?${query.toString()}`);
             setLogs(data.logs);
             setTotalPages(data.totalPages);
             setTotalLogs(data.total);
@@ -41,7 +43,7 @@ export default function ActivityLog() {
         } finally {
             setLoading(false);
         }
-    }, [project?.id, page, search, eventType, timeRange, showToast]);
+    }, [projectId, page, search, eventType, timeRange, showToast]);
 
     useEffect(() => {
         if (project?.id && socket && usageStats?.liveLogs) {

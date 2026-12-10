@@ -24,7 +24,7 @@ export default function Projects() {
 
     useEffect(() => {
         loadProjects();
-        const interval = setInterval(() => loadProjects(false), 1000);
+        const interval = setInterval(() => loadProjects(false), 30000);
         return () => clearInterval(interval);
     }, []);
 

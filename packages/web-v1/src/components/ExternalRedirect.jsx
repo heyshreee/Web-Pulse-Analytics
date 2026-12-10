@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
+import { getCanonicalAppUrl } from '../utils/auth';
 
 /**
  * Redirects the visitor to the canonical Marketing site:
@@ -8,10 +9,7 @@ import { useLocation } from 'react-router-dom';
  */
 export default function ExternalRedirect({ to }) {
   const location = useLocation();
-  const isProdDomain = typeof window !== 'undefined' &&
-    (window.location.hostname === 'webpulseanalytics.tech' || window.location.hostname.endsWith('.webpulseanalytics.tech'));
-  const defaultMarketing = isProdDomain ? 'https://webpulseanalytics.tech' : 'http://localhost:5174';
-  const marketingBase = (import.meta.env.VITE_MARKETING_URL || defaultMarketing).replace(/\/+$/, '');
+  const marketingBase = getCanonicalAppUrl('marketing');
   const targetPath = to || location.pathname;
   const targetUrl = `${marketingBase}${targetPath.startsWith('/') ? targetPath : `/${targetPath}`}`;
 

@@ -1,20 +1,28 @@
+import {
+  API_V1_PREFIX,
+  CANONICAL_DOMAINS,
+  DEFAULT_DEV_URLS,
+  ROOT_DOMAIN,
+} from '@webpulse/constants';
+import { clearSession, isLoggingOut, wasJustLoggedOut } from './auth';
+
 export const getApiUrl = () => {
   const envUrl = import.meta.env.VITE_API_URL?.trim();
   if (envUrl) {
     const base = envUrl.replace(/\/+$/, '');
     if (base.endsWith('/v1')) return base;
     if (base.endsWith('/api')) return `${base}/v1`;
-    return `${base}/api/v1`;
+    return `${base}${API_V1_PREFIX}`;
   }
   // Default to production backend API domain when hosted on webpulseanalytics.tech
   if (
     typeof window !== 'undefined' &&
-    (window.location.hostname === 'webpulseanalytics.tech' || window.location.hostname.endsWith('.webpulseanalytics.tech'))
+    (window.location.hostname === ROOT_DOMAIN || window.location.hostname.endsWith(`.${ROOT_DOMAIN}`))
   ) {
-    return 'https://api.webpulseanalytics.tech/api/v1';
+    return `${CANONICAL_DOMAINS.API}${API_V1_PREFIX}`;
   }
   // Fallback for development with Vite proxy
-  return '/api/v1';
+  return API_V1_PREFIX;
 };
 
 /**
@@ -36,9 +44,9 @@ export const getSocketUrl = () => {
 
   if (
     typeof window !== 'undefined' &&
-    (window.location.hostname === 'webpulseanalytics.tech' || window.location.hostname.endsWith('.webpulseanalytics.tech'))
+    (window.location.hostname === ROOT_DOMAIN || window.location.hostname.endsWith(`.${ROOT_DOMAIN}`))
   ) {
-    return 'https://api.webpulseanalytics.tech';
+    return CANONICAL_DOMAINS.API;
   }
 
   if (
@@ -48,13 +56,11 @@ export const getSocketUrl = () => {
     return window.location.origin;
   }
 
-  return 'http://localhost:5000';
+  return DEFAULT_DEV_URLS.API;
 };
 
 export const isSocketEnabled = () =>
   import.meta.env.VITE_ENABLE_SOCKET !== 'false';
-
-import { clearSession, isLoggingOut, wasJustLoggedOut } from './auth';
 
 const AUTH_PATHS = ['/login', '/register', '/verify-email', '/forgot-password', '/reset-password', '/auth/', '/share/'];
 

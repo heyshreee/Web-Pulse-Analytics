@@ -63,7 +63,14 @@ const comparisonGroups = [
   {
     label: 'Team and support',
     rows: [
-      featureRow('Team member limits', '1', '1', '3', '10', 'Custom'),
+      featureRow(
+        'Team member limits',
+        planLimit('nano', 'Team members / project'),
+        planLimit('lite', 'Team members / project'),
+        planLimit('pro', 'Team members / project'),
+        planLimit('max', 'Team members / project'),
+        'Custom',
+      ),
       featureRow('Role-based access (RBAC)', 'no', 'no', 'Basic', 'Advanced', 'Custom'),
       featureRow('Priority support', 'no', 'no', 'no', 'yes', 'Dedicated'),
       featureRow('Custom integrations', 'no', 'no', 'Basic', 'Advanced', 'Custom'),

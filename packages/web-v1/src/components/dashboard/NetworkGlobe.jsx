@@ -168,20 +168,27 @@ const NetworkGlobe = ({
     []
   );
 
+  const [nowTs, setNowTs] = useState(() => Date.now());
+
+  useEffect(() => {
+    setNowTs(Date.now());
+    const id = setInterval(() => setNowTs(Date.now()), 30000);
+    return () => clearInterval(id);
+  }, [activityData]);
+
   // -------------------------------------------------------------------------
   // Data preparation: cluster live activity into nodes + connections
   // -------------------------------------------------------------------------
   const prepared = useMemo(() => {
     // Only consider currently-active visitors. Items without a usable timestamp
     // are treated as fresh (they arrive via the live socket), so keep them.
-    const now = Date.now();
     const valid = (activityData || [])
       .filter((d) => d.lat != null && d.lng != null)
       .filter((d) => {
         if (!d.timestamp) return true;
         const t = new Date(d.timestamp).getTime();
         if (isNaN(t)) return true;
-        return now - t <= ACTIVE_WINDOW;
+        return nowTs - t <= ACTIVE_WINDOW;
       });
 
     const clusters = new Map();
@@ -226,7 +233,7 @@ const NetworkGlobe = ({
       }
     }
     return { nodes, arcs };
-  }, [activityData]);
+  }, [activityData, nowTs]);
 
   const hasData = prepared.nodes.length > 0;
 

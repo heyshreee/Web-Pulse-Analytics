@@ -3,17 +3,53 @@ import { Check, ChevronDown, ChevronUp } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { apiRequest } from '../utils/api';
 import { useToast } from '../context/ToastContext';
+import { PLANS, normalizePlanId } from '@webpulse/constants';
 import { plans, individualPlans, formatINR, getPlanById } from '../data/plans';
 
 const comparisonGroups = [
     {
         name: 'Usage and limits',
         rows: [
-            { feature: 'Monthly events', nano: '10,000', lite: '100,000', pro: '1,000,000', max: '5,000,000', enterprise: 'Negotiated' },
-            { feature: 'Projects', nano: '1', lite: '3', pro: '10', max: '50', enterprise: 'Custom' },
-            { feature: 'Allowed domains', nano: '1', lite: '3', pro: '10', max: '25', enterprise: 'Custom' },
-            { feature: 'Data retention', nano: '7 days', lite: '30 days', pro: '90 days', max: '12 months', enterprise: 'Custom' },
-            { feature: 'Dashboard refresh interval', nano: '60 sec', lite: '15 sec', pro: '5 sec', max: '1 sec', enterprise: 'Dedicated (1s)' },
+            {
+                feature: 'Monthly events',
+                nano: PLANS.nano.limits.monthly_events.toLocaleString('en-US'),
+                lite: PLANS.lite.limits.monthly_events.toLocaleString('en-US'),
+                pro: PLANS.pro.limits.monthly_events.toLocaleString('en-US'),
+                max: PLANS.max.limits.monthly_events.toLocaleString('en-US'),
+                enterprise: 'Negotiated',
+            },
+            {
+                feature: 'Projects',
+                nano: String(PLANS.nano.limits.projects),
+                lite: String(PLANS.lite.limits.projects),
+                pro: String(PLANS.pro.limits.projects),
+                max: String(PLANS.max.limits.projects),
+                enterprise: 'Custom',
+            },
+            {
+                feature: 'Allowed domains',
+                nano: String(PLANS.nano.limits.origins_per_project),
+                lite: String(PLANS.lite.limits.origins_per_project),
+                pro: String(PLANS.pro.limits.origins_per_project),
+                max: String(PLANS.max.limits.origins_per_project),
+                enterprise: 'Custom',
+            },
+            {
+                feature: 'Data retention',
+                nano: `${PLANS.nano.limits.retention_days} days`,
+                lite: `${PLANS.lite.limits.retention_days} days`,
+                pro: `${PLANS.pro.limits.retention_days} days`,
+                max: `${PLANS.max.limits.retention_days} days`,
+                enterprise: 'Custom',
+            },
+            {
+                feature: 'Dashboard refresh interval',
+                nano: `${PLANS.nano.limits.dashboard_refresh_seconds} sec`,
+                lite: `${PLANS.lite.limits.dashboard_refresh_seconds} sec`,
+                pro: `${PLANS.pro.limits.dashboard_refresh_seconds} sec`,
+                max: `${PLANS.max.limits.dashboard_refresh_seconds} sec`,
+                enterprise: `Dedicated (${PLANS.enterprise.limits.dashboard_refresh_seconds}s)`,
+            },
         ],
     },
     {
@@ -21,26 +57,33 @@ const comparisonGroups = [
         rows: [
             { feature: 'Website traffic analytics', nano: true, lite: true, pro: true, max: true, enterprise: true },
             { feature: 'Pages, sources, devices, geography', nano: true, lite: true, pro: true, max: true, enterprise: true },
-            { feature: 'Advanced filters', nano: false, lite: 'Basic', pro: true, max: true, enterprise: true },
-            { feature: 'Live event logs', nano: false, lite: false, pro: true, max: true, enterprise: true },
+            { feature: 'Advanced filters', nano: PLANS.nano.features.advanced_filters, lite: PLANS.lite.features.advanced_filters, pro: PLANS.pro.features.advanced_filters, max: PLANS.max.features.advanced_filters, enterprise: true },
+            { feature: 'Live event logs', nano: PLANS.nano.features.live_visitor_logs, lite: PLANS.lite.features.live_visitor_logs, pro: PLANS.pro.features.live_visitor_logs, max: PLANS.max.features.live_visitor_logs, enterprise: true },
             { feature: 'Analytics API', nano: 'Basic', lite: 'Basic', pro: 'Full', max: 'Full', enterprise: 'Custom' },
-            { feature: 'CSV exports', nano: false, lite: '30-day activity', pro: true, max: true, enterprise: true },
-            { feature: 'Advanced reports', nano: false, lite: false, pro: '5 saved', max: 'Unlimited', enterprise: 'Custom' },
+            { feature: 'CSV exports', nano: PLANS.nano.features.csv_export, lite: PLANS.lite.features.csv_export, pro: PLANS.pro.features.csv_export, max: PLANS.max.features.csv_export, enterprise: true },
+            { feature: 'Shared reports / month', nano: String(PLANS.nano.limits.shared_reports_per_month), lite: String(PLANS.lite.limits.shared_reports_per_month), pro: String(PLANS.pro.limits.shared_reports_per_month), max: String(PLANS.max.limits.shared_reports_per_month), enterprise: 'Custom' },
         ],
     },
     {
         name: 'Platform access',
         rows: [
-            { feature: 'V1 Stable access', nano: true, lite: true, pro: true, max: true, enterprise: true },
-            { feature: 'V2 Beta access', nano: false, lite: false, pro: true, max: true, enterprise: true },
-            { feature: 'Alpha access', nano: false, lite: false, pro: false, max: 'Eligible', enterprise: 'Configurable' },
-            { feature: 'Custom dashboards', nano: false, lite: false, pro: 'Basic', max: true, enterprise: true },
+            { feature: 'V1 Stable access', nano: PLANS.nano.access.v1, lite: PLANS.lite.access.v1, pro: PLANS.pro.access.v1, max: PLANS.max.access.v1, enterprise: true },
+            { feature: 'V2 Beta access', nano: PLANS.nano.access.v2_beta, lite: PLANS.lite.access.v2_beta, pro: PLANS.pro.access.v2_beta, max: PLANS.max.access.v2_beta, enterprise: true },
+            { feature: 'Alpha access', nano: PLANS.nano.access.alpha, lite: PLANS.lite.access.alpha, pro: PLANS.pro.access.alpha, max: PLANS.max.access.alpha, enterprise: 'Configurable' },
+            { feature: 'Custom dashboards', nano: PLANS.nano.features.custom_dashboards, lite: PLANS.lite.features.custom_dashboards, pro: PLANS.pro.features.custom_dashboards, max: PLANS.max.features.custom_dashboards, enterprise: true },
         ],
     },
     {
         name: 'Team and support',
         rows: [
-            { feature: 'Team member limits', nano: '1', lite: '1', pro: '3', max: '10', enterprise: 'Custom' },
+            {
+                feature: 'Team member limits',
+                nano: String(PLANS.nano.limits.team_members),
+                lite: String(PLANS.lite.limits.team_members),
+                pro: String(PLANS.pro.limits.team_members),
+                max: String(PLANS.max.limits.team_members),
+                enterprise: 'Custom',
+            },
             { feature: 'RBAC', nano: false, lite: false, pro: false, max: 'Basic', enterprise: 'Advanced' },
             { feature: 'Priority support', nano: false, lite: false, pro: false, max: true, enterprise: 'Dedicated' },
             { feature: 'Custom integrations', nano: false, lite: false, pro: false, max: false, enterprise: true },
@@ -137,7 +180,7 @@ export default function Billing() {
     const projectsCount = stats?.projectsCount || 0;
     const projectLimit = usageStats?.projectLimit || 1;
     const projectPercentage = Math.min((projectsCount / projectLimit) * 100, 100);
-    const activePlanId = usageStats?.plan === 'free' ? 'nano' : usageStats?.plan === 'basic' ? 'lite' : usageStats?.plan === 'business' ? 'max' : (usageStats?.plan || 'nano');
+    const activePlanId = normalizePlanId(usageStats?.plan || 'nano');
     const currentPlan = getPlanById(activePlanId) || getPlanById('nano') || { id: 'nano', name: 'Nano', amount: 0, description: 'Nano Tier', limits: [], features: [] };
 
     const getNextResetDate = () => {

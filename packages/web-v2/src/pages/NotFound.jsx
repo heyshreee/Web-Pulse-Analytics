@@ -1,14 +1,10 @@
 import { Link } from 'react-router-dom';
 import { Home, ArrowLeft } from 'lucide-react';
 import Logo from '../components/Logo';
-import { Button } from '../components/ui/Button';
+import { getCanonicalAppUrl } from '../utils/auth';
 
 export default function NotFound() {
-    const defaultMarketing = typeof window !== 'undefined' &&
-        (window.location.hostname === 'webpulseanalytics.tech' || window.location.hostname.endsWith('.webpulseanalytics.tech'))
-        ? 'https://webpulseanalytics.tech'
-        : 'http://localhost:5174';
-    const marketingUrl = import.meta.env.VITE_MARKETING_URL || defaultMarketing;
+    const marketingUrl = getCanonicalAppUrl('marketing');
 
     return (
         <div
