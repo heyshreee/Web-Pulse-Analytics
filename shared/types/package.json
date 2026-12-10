@@ -10,7 +10,15 @@
     ".": {
       "types": "./src/index.d.ts",
       "default": "./src/index.js"
+    },
+    "./database": {
+      "types": "./src/database.d.ts"
     }
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "lint": "node scripts/lint.mjs",
+    "typecheck": "node scripts/check-types.mjs"
   },
   "license": "MIT"
 }
