@@ -1,0 +1,12 @@
+{
+  "name": "@webpulse/tracker",
+  "version": "1.0.0",
+  "private": true,
+  "description": "WebPulse Analytics browser tracking SDK",
+  "type": "module",
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "license": "MIT"
+}
