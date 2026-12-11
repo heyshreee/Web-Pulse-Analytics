@@ -1,6 +1,6 @@
 # WebPulse Analytics — Security Audit & Hardening Posture
 
-**Audit Baseline Commit:** `0e2363d` (following Phase 2 monorepo migration & security hardening commits `457fd20`..`0e2363d`)  
+**Audit Baseline:** `development` (`e475ff4` + final verification remediation, following Phase 2 monorepo migration & security hardening commits `457fd20`..`0e2363d`)  
 **Scope:** Full 16-area security assessment distinguishing **FIXED** controls (with verified file/line/commit evidence) from **REMAINING / OPERATIONAL** risks.
 
 > **Disclosure Policy:** Report vulnerabilities privately per [SECURITY.md](../../SECURITY.md). Never disclose real credentials, PII, or unpatched exploits publicly.
@@ -12,7 +12,7 @@
 | # | Audit Area | Status | Key Verification / Remaining Note |
 | :---: | :--- | :---: | :--- |
 | 1 | Secret exposure | **FIXED / VERIFIED** | `.env*` gitignored; 9 local `.env*` files untracked; `.gitleaks.toml` + `security.yml`; `check-env.js` prints 0 values |
-| 2 | Public `VITE_*` variables | **FIXED / VERIFIED** | Removed unused `VITE_SUPABASE_*` from frontend templates; `check-env.js` blocks `VITE_*SECRET*` keys |
+| 2 | Public `VITE_*` variables | **FIXED / VERIFIED** | Removed unused `VITE_SUPABASE_*` from frontend templates; `check-env.js` blocks `VITE_*SECRET*` keys; explicit `import.meta.env.*` extraction prevents whole-object bundle inlining |
 | 3 | Auth boundaries & sessions | **HARDENED + RISK** | JWT `purpose` + `jti` revocation + dummy bcrypt compare; **risk:** `user_sessions` fails open until live DB migration `20261020000001` is applied; 6-digit OTP uses `Math.random()` |
 | 4 | Supabase RLS | **HARDENED + RISK** | All 30 tables enable RLS + InitPlan; `audit_logs` deduped (`20261210000001`); **risk:** migrations `20261020*`–`20261210*` unapplied on `brjltpxgthgjiaufycvc`; `service_role` bypasses RLS |
 | 5 | SQL / PostgREST injection | **FIXED + NOTE** | `isSafeApiKey` / `isValidTrackingId` guard `.or()` & `.eq()` in tracking + CORS; **note:** `getEventCount` `?url=` `.ilike()` does not escape `%`/`_` wildcards |
@@ -25,7 +25,7 @@
 | 12 | `sendBeacon` (`text/plain`) parsing | **FIXED / VERIFIED** | Scoped strictly to `/api/track` & `/api/v1/track` (`100kb` limit), returning `400 INVALID_JSON` on parse failure |
 | 13 | Socket.IO auth & `project_members` | **FIXED / VERIFIED** | Raw WS `allowRequest` origin check, 5m session revalidation, and active `project_members` check added in `visitorSocket.js` |
 | 14 | Authorization & entitlements | **FIXED / VERIFIED** | `resolveAuthorizedProject` RBAC across project/analytics/share/key/webhook routes; `requireFeature` & `requireSurfaceAccess` |
-| 15 | Dependency vulnerabilities | **PARTIAL (OPEN HIGH)** | Pruned 22 unused frontend deps; replaced `node-fetch`; **open:** `npm audit --omit=dev --audit-level=high` exits `1` with 3 high findings (`ws` via `socket.io-client`) |
+| 15 | Dependency vulnerabilities | **FIXED / VERIFIED** | Pruned 22 unused frontend deps; replaced `node-fetch`; root `overrides` pins `ws` `^8.23.2` (matching `engine.io`); `npm audit --omit=dev --audit-level=high` exits `0` (`0 vulnerabilities`) |
 | 16 | Sensitive logging & Docker non-root | **HARDENED + NOTE** | `sanitizeAuditMetadata` redacts secrets; `Dockerfile` runs multi-stage `node:22-alpine` as `USER node`; **note:** `payment.controller.js:33` logs `{ userId, planId, amount }` |
 
 ---
@@ -44,6 +44,7 @@
 - **FIXED / VERIFIED:**
   - Removed unused `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` from `packages/{web-v1,web-v2,marketing}/.env.example` (`e979fbc`).
   - [`scripts/check-env.js`](../../scripts/check-env.js#L114) enforces `FORBIDDEN_FRONTEND_SECRET_KEY_RE` (`/^VITE_.*(SECRET|SERVICE_KEY|PRIVATE_KEY|PASSWORD|TOKEN)/i`) so private keys cannot accidentally enter Vite client bundles.
+  - Frontend URL helpers ([`packages/web-v1/src/utils/auth.js`](../../packages/web-v1/src/utils/auth.js), [`packages/web-v2/src/utils/auth.js`](../../packages/web-v2/src/utils/auth.js), [`packages/marketing/src/utils/urls.js`](../../packages/marketing/src/utils/urls.js)) explicitly read only the required `import.meta.env.*` keys (`PROD`, `VITE_V1_APP_URL`, `VITE_V2_APP_URL`, `VITE_APP_URL`, `VITE_MARKETING_URL`, `VITE_API_URL`, `VITE_CDN_URL`) instead of passing bare `import.meta.env` as an object, preventing Vite from inlining unrelated local `.env*` keys (such as stale `VITE_SUPABASE_ANON_KEY`) into `dist/` assets.
   - `@webpulse/tracker` (`packages/tracker/dist/tracker*.js`) contains zero backend secrets, React, or Supabase dependencies (verified by `scripts/verify-workspace.js`).
 
 ### 3. Authentication Boundaries & Session Lifecycle
@@ -143,11 +144,11 @@
   - `audit.controller.js` returns `403 AUDIT_IMMUTABLE` on `PUT`/`PATCH`/`DELETE` mutations.
 
 ### 15. Dependency Vulnerabilities (`npm audit`)
-- **FIXED:**
+- **FIXED / VERIFIED:**
   - Pruned 22 unused frontend dependencies (`15` from `marketing`, `4` from `web-v2`, `3` from `web-v1`, `e979fbc`) and removed undeclared `node-fetch` in `telegram.service.js` (`452d5a0`).
   - Removed `continue-on-error: true` from `.github/workflows/dependency-review.yml` and aligned `.github/workflows/security.yml` to run `npm audit --omit=dev --audit-level=high` across the root lockfile (`21075d5`).
-- **REMAINING OPEN VULNERABILITY (Observed on `0e2363d`):**
-  - Running `npm audit --omit=dev --audit-level=high` at root exits `1` with **3 high-severity findings** on **`ws` (`8.0.0 - 8.22.2`)** (`GHSA-37g9-w4hg-h9qr` — *Memory exhaustion DoS via unbounded automatic pong responses*), pulled transitively via `socket.io-client` → `engine.io-client` → `ws`. Automated `npm audit fix --force` warns of a breaking downgrade to `socket.io-client@4.2.0`; track upstream `engine.io-client` / `socket.io-client` patch releases or apply a root lockfile `overrides` bump for `ws` once verified compatible.
+  - Resolved the `3` high-severity findings on `ws` (`8.0.0 - 8.22.2`, `GHSA-37g9-w4hg-h9qr` — *Memory exhaustion DoS via unbounded automatic pong responses*, pulled transitively via `socket.io-client` → `engine.io-client` → `ws`) by adding `"overrides": { "ws": "^8.23.2" }` in root [`package.json`](../../package.json) (matching `@webpulse/server`'s `engine.io` `ws@8.23.2`) and updating [`package-lock.json`](../../package-lock.json) so `ws` dedupes cleanly to `8.23.2`.
+  - Verified `npm audit --omit=dev --audit-level=high` exits `0` (`found 0 vulnerabilities`).
 
 ### 16. Sensitive Logging & Docker Non-Root Configuration
 - **FIXED / VERIFIED:**

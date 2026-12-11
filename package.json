@@ -49,6 +49,9 @@
     "real-time",
     "monorepo"
   ],
+  "overrides": {
+    "ws": "^8.23.2"
+  },
   "author": "heyshreee",
   "license": "MIT"
 }
