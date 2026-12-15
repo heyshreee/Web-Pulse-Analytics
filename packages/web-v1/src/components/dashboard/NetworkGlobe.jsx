@@ -579,6 +579,7 @@ const NetworkGlobe = ({
 
     const animate = () => {
       raf = requestAnimationFrame(animate);
+      if (document.hidden) return;
       const now = performance.now();
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;

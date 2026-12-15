@@ -5,7 +5,8 @@ import { apiRequest } from '../utils/api';
 import Modal from '../components/Modal';
 import ErrorBoundary from '../components/ErrorBoundary';
 import { useToast } from '../context/ToastContext';
-import NetworkGlobe from '../components/dashboard/NetworkGlobe';
+import { lazy, Suspense } from 'react';
+const NetworkGlobe = lazy(() => import('../components/dashboard/NetworkGlobe'));
 import { useTheme } from '../context/ThemeContext';
 import AnimatedNumber from '../components/AnimatedNumber';
 import {
@@ -833,7 +834,7 @@ export default function Dashboard() {
             ) : (
             <div className="w-full h-full relative min-h-[380px]">
               <ErrorBoundary scoped title="Live globe temporarily unavailable" message="Real-time map telemetry could not be loaded.">
-                <NetworkGlobe
+                <Suspense fallback={null}><NetworkGlobe
                   activityData={liveActivity}
                   loading={false}
                   error={globeError}
@@ -842,7 +843,7 @@ export default function Dashboard() {
                   selectedLocation={selectedLocation}
                   onSelectLocation={setSelectedLocation}
                   isDark={isDark}
-                />
+                /></Suspense>
               </ErrorBoundary>
 
               {/* Ready to stream snippet floating overlay when 0 visitors */}

@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate, useOutletContext } from 'react-router-dom';
 import { apiRequest, getApiUrl } from '../utils/api';
@@ -15,10 +16,10 @@ import ProjectHeader from '../components/project/ProjectHeader';
 import ProjectTabs from '../components/project/ProjectTabs';
 
 // Tabs
-import OverviewTab from '../components/project/tabs/OverviewTab';
-import AnalyticsTab from '../components/project/tabs/AnalyticsTab';
-import IntegrationTab from '../components/project/tabs/IntegrationTab';
-import SettingsTab from '../components/project/tabs/SettingsTab';
+const OverviewTab = lazy(() => import('../components/project/tabs/OverviewTab'));
+const AnalyticsTab = lazy(() => import('../components/project/tabs/AnalyticsTab'));
+const IntegrationTab = lazy(() => import('../components/project/tabs/IntegrationTab'));
+const SettingsTab = lazy(() => import('../components/project/tabs/SettingsTab'));
 
 // Modals
 import DeleteModal from '../components/project/modals/DeleteModal';
@@ -262,6 +263,7 @@ export default function ProjectDetail() {
         onTabChange={handleTabChange} 
       />
 
+      <Suspense fallback={<div role="status">Loading...</div>}>
       {activeTab === 'overview' && (
         <OverviewTab 
           stats={stats}
@@ -324,6 +326,8 @@ export default function ProjectDetail() {
           setEditing={setEditing}
         />
       )}
+
+      </Suspense>
 
       {/* Modals Orchestration */}
       <DeleteModal 

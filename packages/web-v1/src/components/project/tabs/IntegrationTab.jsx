@@ -6,9 +6,20 @@ import {
 } from 'lucide-react';
 import { apiRequest } from '../../../utils/api';
 import { useToast } from '../../../context/ToastContext';
-import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
+import SyntaxHighlighter from 'react-syntax-highlighter/dist/esm/prism-light';
+import markup from 'react-syntax-highlighter/dist/esm/languages/prism/markup';
+import javascript from 'react-syntax-highlighter/dist/esm/languages/prism/javascript';
+import php from 'react-syntax-highlighter/dist/esm/languages/prism/php';
+import python from 'react-syntax-highlighter/dist/esm/languages/prism/python';
+import powershell from 'react-syntax-highlighter/dist/esm/languages/prism/powershell';
 import { atomDark } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import CopyButton from '../../CopyButton';
+
+SyntaxHighlighter.registerLanguage('markup', markup);
+SyntaxHighlighter.registerLanguage('javascript', javascript);
+SyntaxHighlighter.registerLanguage('php', php);
+SyntaxHighlighter.registerLanguage('python', python);
+SyntaxHighlighter.registerLanguage('powershell', powershell);
 
 export default function IntegrationTab({
   snippetType, setSnippetType, activeSnippet, snippetLanguage,
