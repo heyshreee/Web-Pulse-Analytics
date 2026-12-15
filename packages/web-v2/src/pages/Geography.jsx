@@ -3,7 +3,8 @@ import { Button } from '../components/ui/Button';
 import { PageHead, PageToolbar } from '../components/ui/Page';
 import { Card, CardHead, CardTitle, CardSub, CardBody } from '../components/ui/Card';
 import { Bars } from '../components/ui/Blocks';
-import NetworkGlobe from '../components/dashboard/NetworkGlobe';
+import { lazy, Suspense } from 'react';
+const NetworkGlobe = lazy(() => import('../components/dashboard/NetworkGlobe'));
 import DataTable from '../components/ui/DataTable';
 import { BlockSkeleton } from '../components/ui/State';
 import { useProject } from '../context/ProjectContext';
@@ -170,7 +171,7 @@ export default function Geography() {
           </CardHead>
           <CardBody>
             <div className="h-[360px]">
-              <NetworkGlobe
+              <Suspense fallback={null}><NetworkGlobe
                 activityData={globeData}
                 loading={loading}
                 isDark={theme === 'dark'}
@@ -180,7 +181,7 @@ export default function Geography() {
                 loadingLabel="Loading geography"
                 emptyTitle="No location data yet"
                 emptyText="We'll plot countries here as soon as visitors arrive."
-              />
+              /></Suspense>
             </div>
           </CardBody>
         </Card>
