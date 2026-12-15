@@ -1,3 +1,4 @@
+import { applyPayment } from '../services/paymentVerification.js';
 import razorpay from '../config/razorpay.js';
 import { env } from '../config/env.js';
 import crypto from 'crypto';
@@ -65,12 +66,13 @@ export const verifyPayment = asyncHandler(async (req, res) => {
     const {
         razorpay_order_id,
         razorpay_payment_id,
-        razorpay_signature,
-        planId: rawPlanId
+        razorpay_signature
     } = req.body;
     const userId = req.user.id;
 
-    if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
+    if (typeof razorpay_order_id !== 'string' || !/^order_[a-zA-Z0-9]+$/.test(razorpay_order_id) ||
+        typeof razorpay_payment_id !== 'string' || !/^pay_[a-zA-Z0-9]+$/.test(razorpay_payment_id) ||
+        typeof razorpay_signature !== 'string' || !/^[a-f0-9]{64}$/.test(razorpay_signature)) {
         throw AppError.badRequest('Missing payment verification fields');
     }
 
@@ -91,60 +93,10 @@ export const verifyPayment = asyncHandler(async (req, res) => {
         throw AppError.badRequest('Invalid signature');
     }
 
-    let order = null;
-    if (razorpay?.orders?.fetch) {
-        try {
-            order = await razorpay.orders.fetch(razorpay_order_id);
-        } catch (err) {
-            console.warn('[Payment] Could not fetch Razorpay order metadata:', err?.message || err);
-        }
-    }
-
-    if (order?.notes?.userId && order.notes.userId !== userId) {
-        throw AppError.forbidden('Order does not belong to the authenticated user');
-    }
-
-    const authoritativePlan = order?.notes?.planId || rawPlanId;
-    if (!authoritativePlan) {
-        throw AppError.badRequest('Unable to determine plan for this payment');
-    }
-    const planId = normalizePlanId(authoritativePlan);
-    const planLimits = getPlanLimits(planId);
-    if (!planLimits || planLimits.amount === 0 || planLimits.amount === 'custom') {
-        throw AppError.badRequest('Invalid paid plan for verification');
-    }
-
-    // Payment verified - Update user plan
-    const { error: updateError } = await supabase
-        .from('users')
-        .update({
-            plan: planId
-        })
-        .eq('id', userId);
-
-    if (updateError) throw updateError;
-
-    // Store payment record
-    const amount = planLimits.amount;
-
-    const { error: paymentError } = await supabase
-        .from('payments')
-        .insert({
-            user_id: userId,
-            amount: amount,
-            currency: order?.currency || 'INR',
-            status: 'paid',
-            method: 'razorpay',
-            plan_id: planId,
-            provider_payment_id: razorpay_payment_id,
-            provider_order_id: razorpay_order_id,
-            metadata: {
-                plan: planId,
-                order_id: razorpay_order_id
-            }
-        });
-
-    if (paymentError) console.error('Failed to store payment record:', paymentError);
+    const { planId, amount, applied } = await applyPayment(
+        razorpay, supabase, userId, razorpay_order_id, razorpay_payment_id
+    );
+    if (!applied) return res.json({ success: true, message: 'Payment already processed', plan: req.user.plan });
 
     // Log activity
     await ActivityLogService.log(
@@ -163,14 +115,14 @@ export const verifyPayment = asyncHandler(async (req, res) => {
 
     // Send Payment Receipt Email
     if (req.user && req.user.email) {
-        await EmailService.sendPaymentSuccessEmail(
+        void EmailService.sendPaymentSuccessEmail(
             req.user.email,
             planId,
             amount, // Amount is already in currency unit (e.g., 299), not paise
             razorpay_payment_id,
             new Date().toLocaleDateString(),
             req.user.name || 'User'
-        );
+        ).catch(() => console.warn('Payment email delivery failed'));
     }
 
     res.json({ success: true, message: 'Payment verified and plan updated', plan: planId });
@@ -182,7 +134,7 @@ export const getPaymentHistory = asyncHandler(async (req, res) => {
     // Fetch payments from payments table
     const { data: payments, error } = await supabase
         .from('payments')
-        .select('*')
+        .select('id,provider_payment_id,created_at,amount,plan_id,status')
         .eq('user_id', userId)
         .order('created_at', { ascending: false });
 

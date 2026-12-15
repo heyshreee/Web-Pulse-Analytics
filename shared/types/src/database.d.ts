@@ -1662,6 +1662,10 @@ export interface Database {
     };
     Views: Record<string, never>;
     Functions: {
+      apply_captured_payment: {
+        Args: { p_user: string; p_plan: string; p_amount: number; p_payment: string; p_order: string };
+        Returns: boolean;
+      };
       has_project_access: {
         Args: { p_id: string };
         Returns: boolean;
