@@ -137,6 +137,7 @@ const createApp = () => {
       'Content-Type',
       'Authorization',
       'X-Requested-With',
+      'X-WebPulse-App',
       'Accept',
       'Cache-Control',
       'Pragma',
