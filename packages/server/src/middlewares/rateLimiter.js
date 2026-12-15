@@ -1,3 +1,4 @@
+import { sharedLimit } from '../services/sharedLimits.js';
 import { rateLimit, ipKeyGenerator } from 'express-rate-limit';
 import ActivityLogService from '../services/activity.service.js';
 import { getPlanConfig, normalizePlanId } from '../config/plans.js';
@@ -111,6 +112,18 @@ const verificationLimiter = rateLimit({
 const apiWindowStore = new Map();
 const ingestionBuckets = new Map();
 
+// All configured buckets refill fully within a minute of inactivity.
+export function pruneIdleLimits(now = Date.now()) {
+    for (const [key, timestamps] of apiWindowStore) {
+        if (now - timestamps.at(-1) >= 60000) apiWindowStore.delete(key);
+    }
+    for (const [key, bucket] of ingestionBuckets) {
+        if (now - bucket.lastRefillMs >= 60000) ingestionBuckets.delete(key);
+    }
+    return apiWindowStore.size + ingestionBuckets.size;
+}
+setInterval(pruneIdleLimits, 60000).unref();
+
 export function __resetPlanRateLimiters() {
     apiWindowStore.clear();
     ingestionBuckets.clear();
@@ -119,7 +132,7 @@ export function __resetPlanRateLimiters() {
 /**
  * Enforces plan-configured API requests per minute (e.g. 30/min on Nano).
  */
-export const apiPlanLimiter = (req, res, next) => {
+export const apiPlanLimiter = async (req, res, next) => {
     const userId = req.user?.id;
     const key = userId ? `user:${userId}` : `ip:${ipKey(req)}`;
     const plan = normalizePlanId(req.user?.plan || 'nano');
@@ -131,11 +144,12 @@ export const apiPlanLimiter = (req, res, next) => {
 
     const now = Date.now();
     const windowMs = 60 * 1000;
+    const remote = await sharedLimit(key, maxPerMinute);
     const timestamps = (apiWindowStore.get(key) || []).filter((ts) => now - ts < windowMs);
 
-    if (timestamps.length >= maxPerMinute) {
+    if (remote ? !remote.allowed : timestamps.length >= maxPerMinute) {
         const oldest = timestamps[0] || now;
-        const retryAfterSec = Math.max(1, Math.ceil((oldest + windowMs - now) / 1000));
+        const retryAfterSec = remote?.retryAfterSec ?? Math.max(1, Math.ceil((oldest + windowMs - now) / 1000));
         res.setHeader('X-RateLimit-Limit', String(maxPerMinute));
         res.setHeader('X-RateLimit-Remaining', '0');
         res.setHeader('Retry-After', String(retryAfterSec));
@@ -147,11 +161,13 @@ export const apiPlanLimiter = (req, res, next) => {
         });
     }
 
-    timestamps.push(now);
-    apiWindowStore.set(key, timestamps);
+    if (!remote) {
+        timestamps.push(now);
+        apiWindowStore.set(key, timestamps);
+    }
 
     res.setHeader('X-RateLimit-Limit', String(maxPerMinute));
-    res.setHeader('X-RateLimit-Remaining', String(Math.max(0, maxPerMinute - timestamps.length)));
+    res.setHeader('X-RateLimit-Remaining', String(remote?.remaining ?? Math.max(0, maxPerMinute - timestamps.length)));
     return next();
 };
 
@@ -166,6 +182,8 @@ export function consumeIngestionToken({ bucketKey, projectId, planId = 'nano', n
     const rate = Math.max(1, limits.ingestion_events_per_second);
     const burst = Math.max(rate, limits.ingestion_burst);
 
+    const remote = sharedLimit(resolvedKey, rate, burst);
+    if (remote) return remote;
     const existing = ingestionBuckets.get(resolvedKey) || { tokens: burst, lastRefillMs: now };
     const elapsedSec = Math.max(0, (now - existing.lastRefillMs) / 1000);
     const refilled = Math.min(burst, existing.tokens + elapsedSec * rate);

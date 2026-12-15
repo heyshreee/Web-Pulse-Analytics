@@ -2,7 +2,7 @@ import { CANONICAL_DOMAINS } from '@webpulse/constants';
 import { renderTrackerScript, isValidTrackingId } from '@webpulse/tracker';
 import { isSafeApiKey } from '@webpulse/utilities';
 import supabase from '../config/supabase.js';
-import geoip from 'geoip-lite';
+import { getHighAccuracyGeo } from '../services/geo.service.js';
 import { UAParser } from 'ua-parser-js';
 import { isUuid } from '../utils/uuid.js';
 import usageService from '../services/usage.service.js';
@@ -116,16 +116,17 @@ async function isIpAnonymizationEnabled(projectId) {
 }
 
 async function enforceIngestionGuards({ project, req, res, hasSecretApiKey = false }) {
-    const rateResult = consumeIngestionToken({
+    const rateResult = await consumeIngestionToken({
         bucketKey: `project:${project.id}`,
         planId: project.plan || 'nano'
     });
     if (!rateResult.allowed) {
+        res?.setHeader('Retry-After', String(rateResult.retryAfterSec));
         throw new AppError(
             429,
             'Ingestion rate limit exceeded',
             'INGESTION_RATE_LIMITED',
-            { retryAfterSeconds: rateResult.retryAfterSeconds }
+            { retryAfterSeconds: rateResult.retryAfterSec }
         );
     }
 
@@ -164,137 +165,6 @@ async function enforceIngestionGuards({ project, req, res, hasSecretApiKey = fal
         quotaResult
     };
 }
-
-/**
- * Fallback coordinates for local testing (localhost / 127.0.0.1)
- * This ensures markers appear on the map during development.
- */
-/**
- * Geo lookup
- * ----------
- * Visitor IP addresses are resolved to an approximate location. The lookup
- * runs over HTTPS — the previous provider was queried over plain HTTP, which
- * sent visitor IP addresses across the network unencrypted. An offline
- * database is used when the provider cannot be reached.
- */
-const GEO_LOOKUP_URL = 'https://ipwho.is';
-const GEO_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
-const GEO_CACHE_MAX_ENTRIES = 5000;
-const geoCache = new Map();
-
-const isLocalAddress = (ip) =>
-    ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1';
-
-const getCachedGeo = (ip) => {
-    const hit = geoCache.get(ip);
-    if (!hit) return null;
-    if (Date.now() - hit.at > GEO_CACHE_TTL_MS) {
-        geoCache.delete(ip);
-        return null;
-    }
-    return hit.value;
-};
-
-const setCachedGeo = (ip, value) => {
-    if (geoCache.size >= GEO_CACHE_MAX_ENTRIES) {
-        const oldest = geoCache.keys().next().value;
-        if (oldest !== undefined) geoCache.delete(oldest);
-    }
-    geoCache.set(ip, { at: Date.now(), value });
-};
-
-const withTimeout = async (fn, ms = 3000) => {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), ms);
-    try {
-        return await fn(controller.signal);
-    } finally {
-        clearTimeout(timer);
-    }
-};
-
-const fetchPublicIp = async () => {
-    try {
-        const response = await withTimeout((signal) =>
-            fetch('https://api.ipify.org?format=json', { signal })
-        );
-        if (!response.ok) return null;
-        const data = await response.json();
-        return data?.ip || null;
-    } catch {
-        return null;
-    }
-};
-
-const lookupRemoteGeo = async (ip) => {
-    try {
-        const response = await withTimeout((signal) =>
-            fetch(`${GEO_LOOKUP_URL}/${encodeURIComponent(ip)}`, {
-                signal,
-                headers: { Accept: 'application/json' }
-            })
-        );
-        if (!response.ok) return null;
-
-        const data = await response.json();
-        if (!data?.success) return null;
-
-        return {
-            country: data.country || 'Unknown',
-            countryCode: data.country_code || (data.country && data.country.length === 2 ? data.country : 'XX'),
-            region: data.region || null,
-            city: data.city || 'Unknown',
-            lat: typeof data.latitude === 'number' ? data.latitude : null,
-            lng: typeof data.longitude === 'number' ? data.longitude : null
-        };
-    } catch (err) {
-        if (err.name !== 'AbortError') {
-            console.warn('[GeoIP] Provider lookup failed:', err.message);
-        }
-        return null;
-    }
-};
-
-const getHighAccuracyGeo = async (ip) => {
-    const cached = getCachedGeo(ip);
-    if (cached) return cached;
-
-    let targetIp = ip;
-    try {
-        if (isLocalAddress(ip)) {
-            const publicIp = await fetchPublicIp();
-            if (publicIp) targetIp = publicIp;
-        }
-
-        const remote = await lookupRemoteGeo(targetIp);
-        if (remote) {
-            setCachedGeo(ip, remote);
-            return remote;
-        }
-    } catch (err) {
-        console.warn('[GeoIP] Lookup failed:', err.message);
-    }
-
-    try {
-        const geo = geoip.lookup(targetIp);
-        if (geo) {
-            const result = {
-                country: geo.country || 'Unknown',
-                countryCode: geo.country || 'XX',
-                region: geo.region || null,
-                city: geo.city || 'Unknown',
-                lat: geo.ll ? geo.ll[0] : null,
-                lng: geo.ll ? geo.ll[1] : null
-            };
-            setCachedGeo(ip, result);
-            return result;
-        }
-    } catch (fallbackErr) {
-        console.error('[GeoIP] Fallback failed:', fallbackErr.message);
-    }
-
-    return { country: 'Unknown', countryCode: 'XX', region: null, city: 'Unknown', lat: null, lng: null };
-};
 
 // Simple in-memory cache for deduplication (rolling TTL)
 const requestCache = new Map();
