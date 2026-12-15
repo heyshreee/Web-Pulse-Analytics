@@ -6,13 +6,7 @@ import { randomUUID } from 'crypto';
  * -------------
  * Server-side record of every issued session and password-reset token.
  * Sessions are keyed on the JWT `jti`, which is what allows a token to be
- * revoked server-side (sign-out, "revoke this device", password reset).
- *
- * The table lives in `public.user_sessions` and is created by the migration
- * in `supabase/migrations/`. Migrations are applied by a human, so the store
- * may be missing on a deployment that has not run it yet. Every helper
- * therefore degrades gracefully: when the table is absent the API falls back
- * to stateless JWT validation instead of locking every user out.
+ * revoked server-side. Authentication requires an active stored session.
  */
 
 const TABLE = 'user_sessions';
@@ -55,10 +49,8 @@ const isStoreAvailable = async () => {
         storeState = false;
         return false;
     }
-    // Any other error (network, permissions) is treated as "unavailable" for
-    // this request; availability wins over revocation for infrastructure faults.
     console.error('[sessions] session store probe failed:', error.message);
-    storeState = false;
+    storeState = null;
     return false;
 };
 
@@ -87,7 +79,7 @@ export const createSession = async ({
             ip,
             expires_at: expiresAt || new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString()
         })
-        .select()
+        .select('id,user_id,purpose,expires_at,revoked_at')
         .single();
 
     if (error) {
@@ -104,7 +96,7 @@ export const getSession = async (tokenId) => {
 
     const { data, error } = await supabase
         .from(TABLE)
-        .select('*')
+        .select('id,user_id,purpose,expires_at,revoked_at')
         .eq('token_id', tokenId)
         .maybeSingle();
 
@@ -117,8 +109,7 @@ export const getSession = async (tokenId) => {
 
 /**
  * Whether a token id may still be used.
- * `true` / `false` when the store answers, `null` when it cannot — callers
- * treat `null` as "allow" so an unavailable store never breaks sign-in.
+ * Returns null if the session store cannot confirm the session.
  */
 export const isSessionActive = async (tokenId) => {
     if (!tokenId) return null;

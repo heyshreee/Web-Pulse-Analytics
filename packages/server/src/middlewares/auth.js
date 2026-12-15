@@ -15,16 +15,16 @@ export async function resolveSession(req) {
 
         // Only session tokens authenticate requests. A password-reset token
         // is never accepted here.
-        if (decoded.purpose && decoded.purpose !== TOKEN_PURPOSE.SESSION) {
+        if (decoded.purpose !== TOKEN_PURPOSE.SESSION) {
             return { authenticated: false, status: 401, error: 'Invalid token' };
         }
 
         const tokenId = decoded.jti || null;
 
-        // Server-side revocation check. `null` means the session store could
-        // not answer (missing migration, transient failure) — the request is
-        // allowed through so an infrastructure fault never locks users out.
         const active = await isSessionActive(tokenId);
+        if (active == null) {
+            return { authenticated: false, status: 503, error: 'Authentication service temporarily unavailable' };
+        }
         if (active === false) {
             return { authenticated: false, status: 401, error: 'Session has been revoked' };
         }

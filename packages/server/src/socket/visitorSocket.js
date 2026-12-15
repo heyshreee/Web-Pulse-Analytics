@@ -18,13 +18,13 @@ export const authenticateSocket = async (socket) => {
         if (!token) return null;
 
         const decoded = verifyToken(token);
-        if (decoded.purpose && decoded.purpose !== TOKEN_PURPOSE.SESSION) {
+        if (decoded.purpose !== TOKEN_PURPOSE.SESSION) {
             return null;
         }
 
         // Validate server-side session revocation
         const active = await isSessionActive(decoded.jti);
-        if (active === false) {
+        if (active !== true) {
             return null;
         }
 

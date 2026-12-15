@@ -1,3 +1,4 @@
+import './provider-fixtures.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -243,7 +244,24 @@ test('CSRF protection requires X-Requested-With for cookie requests but exempts 
   assert.notEqual(authBody.error, 'CSRF_PROTECTION');
 });
 
-test('Socket.IO authentication validates session purpose and accepts both cookie and auth token', async () => {
+test('Socket.IO authentication validates session purpose and accepts both cookie and auth token', async (t) => {
+  const { default: db } = await import('../src/config/supabase.js');
+  let unavailable = false;
+  t.mock.method(db, 'from', table => {
+    assert.equal(table, 'user_sessions');
+    return {
+      select() { return this; },
+      limit() { return { error: null }; },
+      eq(key, id) {
+        assert.equal(key, 'token_id');
+        assert.equal(id, verifyToken(sessionToken).jti);
+        return this;
+      },
+      maybeSingle() {
+        return unavailable ? { error: Error('offline') } : { data: { user_id: 'user-socket', revoked_at: null } };
+      },
+    };
+  });
   // 1. Missing token -> rejected
   const emptySocket = { request: { headers: {} }, handshake: {} };
   assert.equal(await authenticateSocket(emptySocket), null);
@@ -275,6 +293,10 @@ test('Socket.IO authentication validates session purpose and accepts both cookie
   const userFromAuth = await authenticateSocket(validAuthSocket);
   assert.ok(userFromAuth);
   assert.equal(userFromAuth.id, 'user-socket');
+  unavailable = true;
+  assert.equal(await authenticateSocket(validAuthSocket), null);
+  const { resolveSession } = await import('../src/middlewares/auth.js');
+  assert.equal((await resolveSession({ cookies: { token: sessionToken }, headers: {} })).status, 503);
 });
 
 test('Socket.IO join_project denies access if user does not own the project', async () => {
@@ -567,6 +589,12 @@ test('CSRF protection rejects state-changing routes without custom headers acros
 test('authLimiter blocks excessive requests with HTTP 429', async (t) => {
   const base = await startServer(t);
   const testIp = '198.51.100.42';
+  const { default: db } = await import('../src/config/supabase.js');
+  t.mock.method(db, 'from', () => ({
+    select() { return this; },
+    eq() { return this; },
+    async maybeSingle() { return { data: null, error: null }; }
+  }));
 
   // Send requests up to limit (20) with a dedicated test IP
   for (let i = 0; i < 20; i++) {
@@ -580,7 +608,7 @@ test('authLimiter blocks excessive requests with HTTP 429', async (t) => {
       },
       body: JSON.stringify({ email: `test-${i}@example.com` }),
     });
-    assert.notEqual(res.status, 429, `Request ${i + 1} within window should not be rate-limited`);
+    assert.equal(res.status, 200, `Request ${i + 1} within window should not be rate-limited`);
   }
 
   // 21st request from same IP exceeds authLimiter (max: 20 per 15 min) -> 429

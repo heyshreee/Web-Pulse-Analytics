@@ -1,3 +1,4 @@
+import { createCode, consumeCode } from '../services/verificationCode.js';
 import supabase from '../config/supabase.js';
 import bcrypt from 'bcryptjs';
 import { OAuth2Client } from 'google-auth-library';
@@ -24,7 +25,7 @@ const issueSession = async (user, req) => {
     const tokenId = randomUUID();
     const token = generateToken(user.id, { tokenId });
 
-    await sessionService.createSession({
+    const stored = await sessionService.createSession({
         userId: user.id,
         tokenId,
         purpose: sessionService.SESSION_PURPOSE.SESSION,
@@ -33,6 +34,7 @@ const issueSession = async (user, req) => {
         expiresAt: new Date(Date.now() + SESSION_MAX_AGE_MS).toISOString()
     });
 
+    if (!stored) throw new AppError(503, 'Session storage unavailable', 'SESSION_UNAVAILABLE');
     return token;
 };
 
@@ -90,34 +92,23 @@ export const register = asyncHandler(async (req, res) => {
 
     const passwordHash = await bcrypt.hash(password, 10);
 
+    const { code: otpCode, fields } = createCode(email);
     const { data: newUser, error } = await supabase
         .from('users')
         .insert({
             email,
             password_hash: passwordHash,
             plan: 'nano',
+            ...fields,
+            is_verified: false,
             name: name
         })
-        .select()
+        .select('id,email')
         .single();
 
     if (error) {
         throw error;
     }
-
-    // Generate OTP
-    const otpCode = Math.floor(100000 + Math.random() * 900000).toString();
-    const otpExpiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
-
-    // Update user with OTP
-    await supabase
-        .from('users')
-        .update({
-            otp_code: otpCode,
-            otp_expires_at: otpExpiresAt,
-            is_verified: false
-        })
-        .eq('id', newUser.id);
 
     // Send Verification Email
     await EmailService.sendVerificationEmail(newUser.email, otpCode);
@@ -134,7 +125,7 @@ export const login = asyncHandler(async (req, res) => {
 
     const { data: user } = await supabase
         .from('users')
-        .select('*')
+        .select('id,email,name,plan,avatar_url,is_verified,password_hash')
         .eq('email', email)
         .single();
 
@@ -247,52 +238,15 @@ export const getSurfaceAccess = async (req, res) => {
 export const verifyEmail = asyncHandler(async (req, res) => {
     const { code, email } = req.body;
 
-    if (!code || code.length !== 6) {
-        throw AppError.badRequest('Invalid code format');
-    }
-
-    if (!email) {
-        throw AppError.badRequest('Email is required');
-    }
-
-    const { data: user } = await supabase
-        .from('users')
-        .select('*')
-        .eq('email', email)
-        .single();
-
-    // A single generic failure for "no such account" and "wrong code" — the
-    // endpoint must not be usable to discover which addresses are registered.
-    if (!user) {
+    if (typeof code !== 'string' || !/^\d{6}$/.test(code) || !validateEmail(email)) {
         throw AppError.badRequest('Invalid or expired verification code');
     }
-
-    if (user.is_verified) {
-        return res.json({ success: true, message: 'Email verified successfully' });
-    }
-
-    if (user.otp_code !== code) {
-        throw AppError.badRequest('Invalid or expired verification code');
-    }
-
-    if (new Date(user.otp_expires_at) < new Date()) {
-        throw AppError.badRequest('Invalid or expired verification code');
-    }
-
-    // Verify User
-    await supabase
-        .from('users')
-        .update({
-            is_verified: true,
-            otp_code: null,
-            otp_expires_at: null
-        })
-        .eq('id', user.id);
-
+    const user = await consumeCode(supabase, email, code);
     const token = await issueSession(user, req);
 
     // Send Welcome Email
-    await EmailService.sendWelcomeEmail(user.email, user.name || 'User');
+    void EmailService.sendWelcomeEmail(user.email, user.name || 'User')
+        .catch(() => console.warn('Welcome email delivery failed'));
 
     setSessionCookie(res, token);
 
@@ -311,31 +265,13 @@ export const resendVerification = asyncHandler(async (req, res) => {
         throw AppError.badRequest('Email is required');
     }
 
-    const { data: user } = await supabase
-        .from('users')
-        .select('*')
-        .eq('email', email)
-        .single();
-
-    // Generic response if account not found or already verified, preventing user enumeration
-    if (!user || user.is_verified) {
-        return res.json({ success: true, message: 'If an unverified account exists, a verification code was sent.' });
-    }
-
-    // Generate OTP
-    const otpCode = Math.floor(100000 + Math.random() * 900000).toString();
-    const otpExpiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
-
-    // Update user with OTP
-    const { error } = await supabase
-        .from('users')
-        .update({
-            otp_code: otpCode,
-            otp_expires_at: otpExpiresAt
-        })
-        .eq('id', user.id);
-
+    if (!validateEmail(email)) throw AppError.badRequest('Invalid email');
+    const { code: otpCode, fields } = createCode(email);
+    const { data: user, error } = await supabase.from('users')
+        .update(fields).eq('email', email).eq('is_verified', false)
+        .select('email').maybeSingle();
     if (error) throw error;
+    if (!user) return res.json({ success: true, message: 'Verification code sent' });
 
     // Send Verification Email
     await EmailService.sendVerificationEmail(user.email, otpCode);
@@ -359,7 +295,7 @@ export const forgotPassword = asyncHandler(async (req, res) => {
     const resetTokenId = randomUUID();
     const resetToken = generateResetToken(user.id, { tokenId: resetTokenId });
 
-    await sessionService.createSession({
+    const stored = await sessionService.createSession({
         userId: user.id,
         tokenId: resetTokenId,
         purpose: sessionService.SESSION_PURPOSE.PASSWORD_RESET,
@@ -372,6 +308,7 @@ export const forgotPassword = asyncHandler(async (req, res) => {
         process.env.FRONTEND_URL ||
         (process.env.NODE_ENV === 'production' ? 'https://app.webpulseanalytics.tech' : 'http://localhost:5173')
     ).replace(/\/$/, '');
+    if (!stored) throw new AppError(503, 'Session storage unavailable', 'SESSION_UNAVAILABLE');
     const resetLink = `${frontendUrl}/reset-password?token=${resetToken}`;
 
     await EmailService.sendPasswordResetEmail(user.email, resetLink, user.name || 'User');
@@ -514,7 +451,8 @@ export const googleLogin = asyncHandler(async (req, res) => {
         // Access token: verify audience cryptographically against Google's tokeninfo endpoint
         try {
             const tokeninfoRes = await fetch(
-                `https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(candidateToken)}`
+                `https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(candidateToken)}`,
+                { signal: AbortSignal.timeout(5000) }
             );
             if (!tokeninfoRes.ok) {
                 throw AppError.unauthorized('Invalid Google access token');
@@ -530,6 +468,7 @@ export const googleLogin = asyncHandler(async (req, res) => {
 
             // Fetch profile
             const profileRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+                signal: AbortSignal.timeout(5000),
                 headers: { Authorization: `Bearer ${candidateToken}` }
             });
             if (!profileRes.ok) {
@@ -566,13 +505,16 @@ export const googleLogin = asyncHandler(async (req, res) => {
     // Check if user exists
     let { data: user } = await supabase
         .from('users')
-        .select('*')
+        .select('id,email,name,plan,avatar_url,google_id')
         .or(`email.eq.${email},google_id.eq.${googleId}`)
         .single();
 
     if (user) {
         if (!user.google_id) {
-            await supabase.from('users').update({ google_id: googleId, is_verified: true }).eq('id', user.id);
+            const { error } = await supabase.from('users')
+                .update({ google_id: googleId, is_verified: true, otp_code: null, otp_expires_at: null })
+                .eq('id', user.id).select('id').single();
+            if (error) throw error;
         }
 
         const loginDetails = {
@@ -594,13 +536,14 @@ export const googleLogin = asyncHandler(async (req, res) => {
                 plan: 'nano',
                 password_hash: 'google_auth'
             })
-            .select()
+            .select('id,email,name,plan,avatar_url')
             .single();
 
         if (error) throw error;
         user = newUser;
 
-        await EmailService.sendWelcomeEmail(user.email, user.name || 'User');
+        void EmailService.sendWelcomeEmail(user.email, user.name || 'User')
+            .catch(() => console.warn('Welcome email delivery failed'));
     }
 
     const jwtToken = await issueSession(user, req);
