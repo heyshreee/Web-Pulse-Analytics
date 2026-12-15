@@ -26,14 +26,7 @@ export default function Layout() {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
-  const [usageStats, setUsageStats] = useState({
-    totalViews: 0,
-    monthlyLimit: 1000,
-    storageUsed: 0,
-    storageLimit: 1024 * 1024 * 1024,
-    plan: 'free',
-    projectLimit: 5
-  });
+  const [usageStats, setUsageStats] = useState({});
 
   const [isMobile, setIsMobile] = useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
