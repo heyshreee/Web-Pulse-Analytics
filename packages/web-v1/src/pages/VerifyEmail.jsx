@@ -13,20 +13,11 @@ export default function VerifyEmail() {
     const navigate = useNavigate();
     const location = useLocation();
     const { showToast } = useToast();
-    const email = location.state?.email;
+    const [email, setEmail] = useState(location.state?.email || '');
 
     useEffect(() => {
-        if (!email) {
-            showToast('Email not found, please login again', 'error');
-            navigate('/login');
-        }
-    }, [email, navigate, showToast]);
-
-    useEffect(() => {
-        if (inputRefs.current[0]) {
-            inputRefs.current[0].focus();
-        }
-    }, []);
+        if (email) inputRefs.current[0]?.focus();
+    }, [email]);
 
     const handleChange = (index, value) => {
         if (!/^\d*$/.test(value)) return;
@@ -103,6 +94,24 @@ export default function VerifyEmail() {
             showToast(error.message || 'Failed to resend code', 'error');
         }
     };
+
+    if (!email) {
+        return (
+            <AuthShell legal={false} eyebrow="01 // VERIFY EMAIL" headline="Confirm your account address."
+                description="Enter the email you used to register, then enter the code from your inbox.">
+                <form className="mkt-panel space-y-5 p-6 sm:p-8" onSubmit={(event) => {
+                    event.preventDefault();
+                    setEmail(event.currentTarget.elements.namedItem('email').value.trim());
+                }}>
+                    <h1 className="text-xl font-semibold text-white">Verify your email</h1>
+                    <label className="block text-sm" htmlFor="verification-email">Email address</label>
+                    <input className="mkt-field" id="verification-email" name="email" type="email" autoComplete="email" required />
+                    <button type="submit" className="mkt-btn mkt-btn-primary w-full">Continue</button>
+                    <Link to="/login" className="block text-center text-sm underline">Back to sign in</Link>
+                </form>
+            </AuthShell>
+        );
+    }
 
     return (
         <AuthShell

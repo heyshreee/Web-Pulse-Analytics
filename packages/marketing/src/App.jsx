@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useEffect } from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import ErrorBoundary from './components/ErrorBoundary';
 import Spinner from './components/Spinner';
 import ScrollToTop from './components/ScrollToTop';
@@ -32,13 +32,12 @@ const NotFound = lazy(() => import('./pages/NotFound'));
  * Uses window.location.replace so that history is not polluted with redirect stubs,
  * allowing browser 'Back' to return directly to the marketing page.
  */
-function V1Redirect({ target = '/dashboard' }) {
+function V1Redirect({ target }) {
+    const { pathname, search, hash } = useLocation();
     useEffect(() => {
         const v1Url = getCanonicalAppUrl('v1');
-        const search = window.location.search || '';
-        const cleanTarget = target.startsWith('/') ? target : `/${target}`;
-        window.location.replace(`${v1Url}${cleanTarget}${search}`);
-    }, [target]);
+        window.location.replace(`${v1Url}${target ?? pathname}${search}${hash}`);
+    }, [target, pathname, search, hash]);
     return null;
 }
 
@@ -104,8 +103,10 @@ function App() {
                             {/* Primary Stable (V1) Console & Authentication Redirects */}
                             <Route path="/login" element={<V1Redirect target="/login" />} />
                             <Route path="/register" element={<V1Redirect target="/register" />} />
-                            <Route path="/dashboard" element={<V1Redirect target="/dashboard" />} />
-                            <Route path="/dashboard/*" element={<V1Redirect target="/dashboard" />} />
+                            <Route path="/verify-email" element={<V1Redirect />} />
+                            <Route path="/forgot-password" element={<V1Redirect />} />
+                            <Route path="/reset-password" element={<V1Redirect />} />
+                            <Route path="/dashboard/*" element={<V1Redirect />} />
 
                             {/* Explicit V1 Route Aliases */}
                             <Route path="/v1/login" element={<V1Redirect target="/login" />} />
