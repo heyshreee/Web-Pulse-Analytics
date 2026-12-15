@@ -342,7 +342,47 @@ export function installTracker(win, doc, nav, bootstrapConfig) {
     }
   }
 
-  function dispatchTransport(targetUrl, bodyText, siteId) {
+  // Keep retries in memory only and preserve the original event ID.
+  var pendingRetries = 0;
+  var offlineEvents = [];
+  var deliveryEnabled = true;
+  var deliveryGeneration = 0;
+
+  function flushOffline() {
+    if (!deliveryEnabled || isUnloading || (nav && nav.onLine === false)) return;
+    var queued = offlineEvents;
+    offlineEvents = [];
+    queued.forEach(function (item) {
+      if (item.expires > Date.now()) dispatchTransport(item.url, item.body, item.site, item.attempt);
+    });
+  }
+  function retryHttp(res, targetUrl, bodyText, siteId, attempt) {
+    if (isUnloading || attempt >= 2 || pendingRetries >= 20 ||
+        !win || typeof win.setTimeout !== 'function' ||
+        [408, 429, 500, 502, 503, 504].indexOf(res.status) < 0) return;
+    var delay = 1000 * Math.pow(2, attempt) + Math.floor(Math.random() * 250);
+    var header = res.headers && res.headers.get && res.headers.get('Retry-After');
+    if (header) {
+      var wait = /^\d+$/.test(header) ? Number(header) * 1000 : Date.parse(header) - Date.now();
+      if (wait > 60000) return;
+      if (wait > delay) delay = wait;
+    }
+    var generation = deliveryGeneration;
+    pendingRetries++;
+    win.setTimeout(function () {
+      pendingRetries--;
+      if (!isUnloading && generation === deliveryGeneration) dispatchTransport(targetUrl, bodyText, siteId, attempt + 1);
+    }, delay);
+  }
+
+  function dispatchTransport(targetUrl, bodyText, siteId, attempt) {
+    if (!deliveryEnabled) return false;
+    var generation = deliveryGeneration;
+    if (nav && nav.onLine === false && !isUnloading) {
+      if (offlineEvents.length >= 20) offlineEvents.shift();
+      offlineEvents.push({ url: targetUrl, body: bodyText, site: siteId, attempt: attempt, expires: Date.now() + 60000 });
+      return true;
+    }
     var fetchFn = (win && typeof win.fetch === 'function')
       ? win.fetch
       : (typeof fetch === 'function' ? fetch : null);
@@ -368,11 +408,14 @@ export function installTracker(win, doc, nav, bootstrapConfig) {
         if (reqPromise && typeof reqPromise.then === 'function') {
           reqPromise.then(
             function (res) {
+              if (generation !== deliveryGeneration) return;
               if (res && res.ok === false) {
+                retryHttp(res, targetUrl, bodyText, siteId, attempt || 0);
                 warn('http_' + res.status, 'Tracking request failed with status: ' + res.status);
               }
             },
             function (err) {
+              if (generation !== deliveryGeneration) return;
               if (!sendWithBeacon(targetUrl, bodyText)) {
                 warn('fetch_reject', 'Tracking request error: ' + (err && err.message ? err.message : String(err || 'network error')));
               }
@@ -396,6 +439,7 @@ export function installTracker(win, doc, nav, bootstrapConfig) {
     if (sendDepth > 0) {
       return false;
     }
+    if (!deliveryEnabled) return false;
     if (!apiKey) {
       warn('uninitialized_track', "tracker('track', ...) called before site ID initialization.");
       return false;
@@ -470,6 +514,15 @@ export function installTracker(win, doc, nav, bootstrapConfig) {
   function handleCall(action) {
     try {
       var args = Array.prototype.slice.call(arguments, 1);
+      if (action === 'consent') {
+        if (typeof args[0] !== 'boolean') return false;
+        deliveryEnabled = args[0];
+        if (!deliveryEnabled) {
+          deliveryGeneration++;
+          offlineEvents = [];
+        }
+        return true;
+      }
       if (action === 'init') {
         var rawId = typeof args[0] === 'string' ? args[0].trim() : '';
         if (!isValidSiteId(rawId)) {
@@ -606,6 +659,8 @@ export function installTracker(win, doc, nav, bootstrapConfig) {
         var markUnloading = function () {
           isUnloading = true;
         };
+        win.addEventListener('online', flushOffline);
+        win.addEventListener('pageshow', function () { isUnloading = false; flushOffline(); });
         win.addEventListener('pagehide', markUnloading);
         win.addEventListener('beforeunload', markUnloading);
       } catch (_err) {

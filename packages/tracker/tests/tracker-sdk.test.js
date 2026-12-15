@@ -614,3 +614,58 @@ test('12. Browser bundle isolation: zero React, Supabase, or Node-only dependenc
     assert.doesNotMatch(bundle, /\bBuffer\b/);
   }
 });
+
+test('HTTP retries respect Retry-After, preserve identity and stop at two retries', async () => {
+  for (const status of [429, 503, 403]) {
+    const pending = [];
+    const bodies = [];
+    const env = createBrowserEnv({
+      windowExtras: { setTimeout(fn, ms) { pending.push({ fn, ms }); } },
+      fetch: async (_, options) => {
+        bodies.push(options.body);
+        return { ok: false, status, headers: { get: () => '4' } };
+      }
+    });
+    env.run(readFileSync(DIST_TRACKER_PATH, 'utf8'));
+    env.window.tracker('init', 'trk_719084467c49');
+    env.window.tracker('track', 'page_view');
+    await new Promise(resolve => setImmediate(resolve));
+    for (let i = 0; i < 2 && status !== 403; i++) {
+      const timer = pending.shift();
+      assert.equal(timer.ms, 4000);
+      timer.fn();
+      await new Promise(resolve => setImmediate(resolve));
+    }
+    assert.equal(pending.length, 0);
+    assert.equal(bodies.length, status === 403 ? 1 : 3);
+    assert.equal(new Set(bodies).size, 1);
+  }
+});
+
+test('offline queue caps retained events, expires stale data and respects consent withdrawal', () => {
+  let now = 100000;
+  const env = createBrowserEnv({ Date: class extends Date { static now() { return now; } } });
+  env.navigator.onLine = false;
+  env.run(readFileSync(DIST_TRACKER_PATH, 'utf8'));
+  const track = env.window.tracker;
+  track('init', 'trk_719084467c49');
+  const online = () => {
+    env.navigator.onLine = true;
+    env.window.dispatchEvent('online');
+    env.navigator.onLine = false;
+  };
+  track('track', 'stale');
+  now += 61000;
+  online();
+  assert.equal(env.fetchCalls.length, 0);
+  track('track', 'pending');
+  track('consent', false);
+  assert.equal(track('track', 'blocked'), false);
+  track('consent', true);
+  online();
+  assert.equal(env.fetchCalls.length, 0);
+  for (let i = 0; i < 23; i++) track('track', 'event', { event_id: 'evt_' + i });
+  online();
+  assert.equal(env.fetchCalls.length, 20);
+  assert.equal(JSON.parse(env.fetchCalls[0].opts.body).event_id, 'evt_3');
+});
