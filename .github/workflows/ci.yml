@@ -17,6 +17,19 @@ jobs:
   repo-checks:
     name: Workspace, Env, Syntax & Migrations
     runs-on: ubuntu-latest
+    services:
+      limitsdb:
+        image: redis:7-alpine
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      billingdb:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: disposable
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - name: Checkout
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -44,6 +57,18 @@ jobs:
 
       - name: Validate migration files (static checks only)
         run: npm run check:migrations
+
+      - name: Test atomic rate limits against disposable Redis
+        run: node scripts/check-redis-limits.mjs "${{ job.services.limitsdb.id }}"
+
+      - name: Exercise payment transaction in disposable PostgreSQL
+        run: |
+          {
+            echo 'CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;'
+            sed -nE '/^CREATE TABLE IF NOT EXISTS public[.](users|payments) [(]$/,/^[)];$/p' supabase/development_full_schema.sql
+            cat supabase/migrations/20261215000100_apply_captured_payment.sql
+            cat supabase/tests/apply_captured_payment.sql
+          } | docker exec -i "${{ job.services.billingdb.id }}" psql -X -U postgres -v ON_ERROR_STOP=1
 
   tracker:
     name: Tracker SDK (@webpulse/tracker)
@@ -189,6 +214,12 @@ jobs:
       - name: Build webpulse-marketing (production)
         run: npm --workspace=webpulse-marketing run build
 
+      - name: Check JavaScript chunk sizes
+        run: node scripts/check-bundle-size.mjs marketing
+
+      - name: Render desktop and mobile pages in Chrome
+        run: node scripts/browser-smoke.mjs marketing
+
       - name: Upload build artifact
         uses: actions/upload-artifact@4cec3d8aa04e39d1a68397de0c4cd6fb9dce8ec1 # v4.6.1
         with:
@@ -228,6 +259,12 @@ jobs:
       - name: Build webpulse-v1 (production)
         run: npm --workspace=webpulse-v1 run build
 
+      - name: Check JavaScript chunk sizes
+        run: node scripts/check-bundle-size.mjs web-v1
+
+      - name: Render desktop and mobile pages in Chrome
+        run: node scripts/browser-smoke.mjs web-v1
+
       - name: Upload build artifact
         uses: actions/upload-artifact@4cec3d8aa04e39d1a68397de0c4cd6fb9dce8ec1 # v4.6.1
         with:
@@ -266,6 +303,12 @@ jobs:
 
       - name: Build webpulse-v2 (production)
         run: npm --workspace=webpulse-v2 run build
+
+      - name: Check JavaScript chunk sizes
+        run: node scripts/check-bundle-size.mjs web-v2
+
+      - name: Render desktop and mobile pages in Chrome
+        run: node scripts/browser-smoke.mjs web-v2
 
       - name: Upload build artifact
         uses: actions/upload-artifact@4cec3d8aa04e39d1a68397de0c4cd6fb9dce8ec1 # v4.6.1
