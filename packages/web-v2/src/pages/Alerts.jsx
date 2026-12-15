@@ -16,59 +16,41 @@ export default function Alerts() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [condition, setCondition] = useState('Visitors spike above');
   const [threshold, setThreshold] = useState('200%');
-  const [emailNotify, setEmailNotify] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [alerts, setAlerts] = useState([]);
   const [loading, setLoading] = useState(true);
 
   const loadAlerts = useCallback(async () => {
     setLoading(true);
     try {
-      const data = await getAlerts({ projectId: selectedProjectId !== 'all' ? selectedProjectId : null });
-      if (data && data.length > 0) {
-        setAlerts(data.map(a => ({
-          id: a.id,
-          title: a.name,
-          condition: `${a.metric} ${a.condition} ${a.threshold || ''}`,
-          status: a.enabled ? 'active' : 'disabled',
-          notify: 'In-app & Email',
-          lastTriggered: a.last_triggered_at ? new Date(a.last_triggered_at).toLocaleString() : 'Never'
-        })));
-      } else {
-        setAlerts([
-          {
-            id: 'alt_1',
-            title: 'Traffic spike trigger',
-            condition: 'Visitors spike above 150% in 1 hour',
-            status: 'active',
-            notify: 'In-app & Email',
-            lastTriggered: '2 hours ago'
-          },
-          {
-            id: 'alt_2',
-            title: 'Monthly event limit warning',
-            condition: 'Usage exceeds 80% of monthly plan limit',
-            status: 'active',
-            notify: 'In-app',
-            lastTriggered: '1 day ago'
-          }
-        ]);
-      }
-    } catch (e) {
-      console.warn('Could not load alerts from Supabase:', e);
+      const visible = projects.filter(p => selectedProjectId === 'all' || selectedProjectId === p.id);
+      const data = await getAlerts(visible.map(p => p.id));
+      setAlerts(data.map(a => ({
+        id: a.id,
+        title: a.name,
+        project: visible.find(p => p.id === a.project_id)?.name
+      })));
+      setLoadError(false);
+    } catch {
+      setAlerts([]);
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
-  }, [selectedProjectId]);
+  }, [selectedProjectId, projects]);
 
   useEffect(() => {
     loadAlerts();
   }, [loadAlerts]);
 
   const handleCreateAlert = async () => {
-    const targetProjId = selectedProjectId && selectedProjectId !== 'all'
-      ? selectedProjectId
-      : projects[0]?.id;
+    const targetProjId = projects.length === 1 ? projects[0].id
+      : projects.find(p => p.id === selectedProjectId)?.id;
 
+    if (!threshold.trim()) {
+      showToast('Enter a threshold', 'error');
+      return;
+    }
     if (!targetProjId) {
       showToast('Please select or create a project first', 'error');
       return;
@@ -78,39 +60,24 @@ export default function Alerts() {
       await createAlert({
         projectId: targetProjId,
         name: `${condition} ${threshold}`,
-        metric: 'visitors',
-        condition: condition,
-        threshold: parseFloat(threshold) || 100,
-        enabled: true
+        condition,
+        threshold: threshold.trim()
       });
-      showToast('Alert created', 'You will be notified when conditions are met.');
+      showToast('Draft saved in this browser', 'success');
       setDialogOpen(false);
       loadAlerts();
     } catch {
-      setAlerts((prev) => [
-        {
-          id: `alt_${Date.now()}`,
-          title: `${condition} ${threshold}`,
-          condition: `${condition} ${threshold}`,
-          status: 'active',
-          notify: emailNotify ? 'In-app & Email' : 'In-app',
-          lastTriggered: 'Just now'
-        },
-        ...prev
-      ]);
-      setDialogOpen(false);
-      showToast('Alert created', 'You will be notified when conditions are met.');
+      showToast('Could not save this draft', 'error');
     }
   };
 
   const handleDelete = async (id) => {
     try {
       await deleteAlert(id);
-      showToast('Alert removed');
+      showToast('Draft removed');
       loadAlerts();
     } catch {
-      setAlerts((prev) => prev.filter((a) => a.id !== id));
-      showToast('Alert removed');
+      showToast('Could not remove this draft', 'error');
     }
   };
 
@@ -118,10 +85,10 @@ export default function Alerts() {
     <div className="page animate-fade-in">
       <PageHead
         title="Alerts"
-        desc="Thresholds WebPulse watches for you, and everything they caught."
+        desc="Draft alert rules for your projects."
         actions={
           <Button icon="plus" onClick={() => setDialogOpen(true)}>
-            Add alert
+            Add draft
           </Button>
         }
       />
@@ -130,8 +97,8 @@ export default function Alerts() {
         <Card>
           <CardHead>
             <div>
-              <CardTitle>Configured monitoring thresholds</CardTitle>
-              <CardSub>WebPulse continuously scans incoming traffic against these rules</CardSub>
+              <CardTitle>Saved drafts</CardTitle>
+              <CardSub>Drafts stay in this browser. Monitoring and notifications are unavailable.</CardSub>
             </div>
           </CardHead>
           <CardBody className="p-0">
@@ -154,11 +121,11 @@ export default function Alerts() {
             ) : alerts.length === 0 ? (
               <EmptyState
                 icon="flag"
-                title="No alerts configured"
-                text="Create thresholds to get notified when traffic spikes, conversions drop, or errors increase."
+                title={loadError ? 'Could not load drafts' : 'No saved drafts'}
+                text="Select a project and save a threshold in this browser."
                 actions={
                   <Button icon="plus" onClick={() => setDialogOpen(true)}>
-                    Add alert
+                    Add draft
                   </Button>
                 }
               />
@@ -172,22 +139,17 @@ export default function Alerts() {
                       </span>
                       <div>
                         <div className="font-semibold text-foreground text-sm">{a.title}</div>
-                        <div className="text-xs text-muted-foreground mt-0.5">{a.condition}</div>
-                        <div className="flex items-center gap-3 mt-2 text-xs text-muted-foreground">
-                          <span>Notify: {a.notify}</span>
-                          <span>·</span>
-                          <span>Last triggered: {a.lastTriggered}</span>
-                        </div>
+                        <div className="text-xs text-muted-foreground mt-0.5">{a.project}</div>
                       </div>
                     </div>
 
                     <div className="flex items-center gap-2 self-end sm:self-center">
-                      <Badge variant="success">Active</Badge>
+                      <Badge>Draft</Badge>
                       <button
                         type="button"
                         className="btn btn--ghost btn--sm"
                         onClick={() => handleDelete(a.id)}
-                        title="Delete alert"
+                        title="Delete draft"
                       >
                         <Icon name="trash" size={14} />
                       </button>
@@ -203,21 +165,21 @@ export default function Alerts() {
       <Dialog
         open={dialogOpen}
         onClose={() => setDialogOpen(false)}
-        title="Create an alert"
-        description="Get notified when a metric moves outside its normal range."
+        title="New alert draft"
+        description="This draft will not send notifications."
         footer={
           <div className="flex w-full items-center justify-between">
             <button type="button" className="btn btn--ghost" onClick={() => setDialogOpen(false)}>
               Cancel
             </button>
-            <Button onClick={handleCreateAlert}>Create alert</Button>
+            <Button onClick={handleCreateAlert}>Save draft</Button>
           </div>
         }
       >
         <div className="space-y-4">
           <div className="field">
-            <label className="label">Condition</label>
-            <select
+            <label htmlFor="alert-condition" className="label">Condition</label>
+            <select id="alert-condition"
               className="select"
               value={condition}
               onChange={(e) => setCondition(e.target.value)}
@@ -242,23 +204,6 @@ export default function Alerts() {
             />
           </div>
 
-          <div className="field">
-            <span className="label">Notify via</span>
-            <div className="space-y-2 mt-1">
-              <label className="checkbox">
-                <input type="checkbox" checked readOnly />
-                In-app notification
-              </label>
-              <label className="checkbox">
-                <input
-                  type="checkbox"
-                  checked={emailNotify}
-                  onChange={(e) => setEmailNotify(e.target.checked)}
-                />
-                Email notification
-              </label>
-            </div>
-          </div>
         </div>
       </Dialog>
     </div>
