@@ -1,4 +1,4 @@
-import { applyPayment } from '../services/paymentVerification.js';
+import { applyPayment, getReceiptPayment } from '../services/paymentVerification.js';
 import razorpay from '../config/razorpay.js';
 import { env } from '../config/env.js';
 import crypto from 'crypto';
@@ -154,32 +154,7 @@ export const getPaymentHistory = asyncHandler(async (req, res) => {
 
 export const getReceipt = asyncHandler(async (req, res) => {
     const { id } = req.params;
-    const userId = req.user.id;
-
-    if (!razorpay) {
-        throw new AppError(503, 'Razorpay payment gateway is not configured', 'PAYMENT_NOT_CONFIGURED');
-    }
-
-    // Fetch payment details from Razorpay
-    const payment = await razorpay.payments.fetch(id);
-
-    if (!payment) {
-        throw AppError.notFound('Payment not found');
-    }
-
-    // Verify ownership via email (Razorpay stores email) or check if it exists in user's activity logs
-    // For stricter security, check if this payment_id exists in user's activity logs
-    const { data: log } = await supabase
-        .from('activity_logs')
-        .select('id')
-        .eq('user_id', userId)
-        .eq('action', 'subscription.upgraded')
-        .contains('metadata', { payment_id: id })
-        .single();
-
-    if (!log) {
-        throw AppError.forbidden('Access denied to this receipt');
-    }
+    const payment = await getReceiptPayment(razorpay, supabase, req.user.id, id);
 
     const user = {
         name: req.user.name,
@@ -237,31 +212,7 @@ export const downgradePlan = asyncHandler(async (req, res) => {
 
 export const emailReceipt = asyncHandler(async (req, res) => {
     const { id } = req.params;
-    const userId = req.user.id;
-
-    if (!razorpay) {
-        throw new AppError(503, 'Razorpay payment gateway is not configured', 'PAYMENT_NOT_CONFIGURED');
-    }
-
-    // Fetch payment details from Razorpay
-    const payment = await razorpay.payments.fetch(id);
-
-    if (!payment) {
-        throw AppError.notFound('Payment not found');
-    }
-
-    // Verify ownership
-    const { data: log } = await supabase
-        .from('activity_logs')
-        .select('id')
-        .eq('user_id', userId)
-        .eq('action', 'subscription.upgraded')
-        .contains('metadata', { payment_id: id })
-        .single();
-
-    if (!log) {
-        throw AppError.forbidden('Access denied to this receipt');
-    }
+    const payment = await getReceiptPayment(razorpay, supabase, req.user.id, id);
 
     const user = {
         name: req.user.name,
@@ -270,13 +221,15 @@ export const emailReceipt = asyncHandler(async (req, res) => {
 
     const pdfBuffer = await ReceiptService.generatePDFBuffer(payment, user);
 
-    await EmailService.sendReceiptEmail(
+    if (!env.resendApiKey) throw new AppError(503, 'Email delivery is not configured', 'EMAIL_NOT_CONFIGURED');
+    const delivery = await EmailService.sendReceiptEmail(
         user.email,
         pdfBuffer,
         id,
         user.name || 'User'
     );
 
+    if (!delivery?.id) throw new AppError(502, 'Receipt delivery failed', 'EMAIL_DELIVERY_FAILED');
     res.json({ success: true, message: 'Receipt sent to email' });
 });
 

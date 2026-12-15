@@ -27,9 +27,6 @@ class ReceiptService {
         doc.fillColor('#444444')
             .fontSize(20)
             .text('WebPulse Analytics', 50, 57)
-            .fontSize(10)
-            .text('123 Tech Street', 200, 65, { align: 'right' })
-            .text('San Francisco, CA, 94103', 200, 80, { align: 'right' })
             .moveDown();
 
         // Receipt Title
@@ -62,19 +59,19 @@ class ReceiptService {
         // Table Row
         const itemCode = payment.notes?.planId || 'Subscription';
         const description = `WebPulse Analytics ${itemCode.charAt(0).toUpperCase() + itemCode.slice(1)} Plan`;
-        const amount = (payment.amount / 100).toFixed(2);
+        const amount = `${payment.currency} ${(payment.amount / 100).toFixed(2)}`;
 
         const position = tableTop + 30;
-        generateTableRow(doc, position, itemCode, description, `$${amount}`, 1, `$${amount}`);
+        generateTableRow(doc, position, itemCode, description, amount, 1, amount);
         generateHr(doc, position + 20);
 
         // Total
         const subtotalPosition = position + 40;
-        generateTableRow(doc, subtotalPosition, '', '', 'Subtotal', '', `$${amount}`);
+        generateTableRow(doc, subtotalPosition, '', '', 'Subtotal', '', amount);
 
         const totalPosition = subtotalPosition + 25;
         doc.font('Helvetica-Bold');
-        generateTableRow(doc, totalPosition, '', '', 'Total', '', `$${amount}`);
+        generateTableRow(doc, totalPosition, '', '', 'Total', '', amount);
         doc.font('Helvetica');
 
         // Footer
@@ -91,7 +88,7 @@ class ReceiptService {
 function generateTableRow(doc, y, item, description, unitCost, quantity, lineTotal) {
     doc.fontSize(10)
         .text(item, 50, y)
-        .text(description, 150, y)
+        .text(description, 130, y, { width: 155 })
         .text(unitCost, 280, y, { width: 90, align: 'right' })
         .text(quantity, 370, y, { width: 90, align: 'right' })
         .text(lineTotal, 0, y, { align: 'right' });

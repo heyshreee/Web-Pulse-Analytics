@@ -155,7 +155,7 @@ class EmailService {
                     <h3 style="margin-top: 0; color: #374151;">Transaction Details:</h3>
                     <ul style="list-style: none; padding: 0; margin: 0;">
                         <li style="padding: 5px 0;"><strong>Product/Service:</strong> ${plan}</li>
-                        <li style="padding: 5px 0;"><strong>Amount Paid:</strong> $${amount}</li>
+                        <li style="padding: 5px 0;"><strong>Amount Paid:</strong> INR ${Number(amount).toFixed(2)}</li>
                         <li style="padding: 5px 0;"><strong>Transaction ID:</strong> ${transactionId}</li>
                         <li style="padding: 5px 0;"><strong>Date:</strong> ${date}</li>
                     </ul>
