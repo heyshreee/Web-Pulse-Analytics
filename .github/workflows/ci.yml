@@ -67,6 +67,7 @@ jobs:
             echo 'CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;'
             sed -nE '/^CREATE TABLE IF NOT EXISTS public[.](users|payments) [(]$/,/^[)];$/p' supabase/development_full_schema.sql
             cat supabase/migrations/20261215000100_apply_captured_payment.sql
+            cat supabase/migrations/20261215230000_payments_rls.sql
             cat supabase/tests/apply_captured_payment.sql
           } | docker exec -i "${{ job.services.billingdb.id }}" psql -X -U postgres -v ON_ERROR_STOP=1
 

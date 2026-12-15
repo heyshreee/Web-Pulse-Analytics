@@ -1,7 +1,7 @@
 # WebPulse Analytics — Database Schema Reference
 
-**Database Engine:** PostgreSQL 17 (Supabase `17.6.1.063`, project `brjltpxgthgjiaufycvc`)  
-**Source of Truth:** [`supabase/migrations/`](../../supabase/migrations/) (13 forward-only SQL migrations) and [`supabase/development_full_schema.sql`](../../supabase/development_full_schema.sql) (fresh local PostgreSQL 17 bootstrap).
+**Database Engine:** PostgreSQL 17 (Supabase `17.6.1.063`, project `brjltpxgthgjiaufycvc`)\
+**Source of Truth:** [`supabase/migrations/`](../../supabase/migrations/) (15 forward-only SQL migrations) and [`supabase/development_full_schema.sql`](../../supabase/development_full_schema.sql) (fresh local PostgreSQL 17 bootstrap).
 
 ---
 
