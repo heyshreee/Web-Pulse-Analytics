@@ -121,3 +121,10 @@ test('getCanonicalAppUrl resolves dev defaults, production domains, and env over
     'https://custom-mkt.example.com'
   );
 });
+
+test('origin normalization removes only terminal slash runs', () => {
+  const origin = 'https://app.example.com';
+  const run = '/'.repeat(100000);
+  assert.equal(normalizeOrigin(origin + run), origin);
+  assert.equal(normalizeOrigin(origin + run + 'path'), origin + run + 'path');
+});
