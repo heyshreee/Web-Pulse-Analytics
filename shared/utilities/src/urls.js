@@ -49,6 +49,12 @@ function hasHostInCollection(collection, hostname) {
   return false;
 }
 
+export function stripTrailingSlashes(value) {
+  let end = value.length;
+  while (end && value[end - 1] === '/') end--;
+  return value.slice(0, end);
+}
+
 /**
  * Normalizes a browser Origin string by trimming whitespace and trailing slashes,
  * and canonicalizing pure HTTP(S) origins (lowercase scheme/host, default port stripped).
@@ -56,7 +62,7 @@ function hasHostInCollection(collection, hostname) {
  */
 export function normalizeOrigin(origin) {
   if (typeof origin !== 'string') return '';
-  const trimmed = origin.trim().replace(/\/+$/, '');
+  const trimmed = stripTrailingSlashes(origin.trim());
   if (!trimmed) return '';
 
   if (/^https?:\/\//i.test(trimmed) && !trimmed.includes('?') && !trimmed.includes('#')) {
@@ -244,5 +250,5 @@ export function getCanonicalAppUrl(type = 'v1', options = {}) {
       (isProdDomain ? CANONICAL_DOMAINS.APP_V1 : DEFAULT_DEV_URLS.APP_V1);
   }
 
-  return resolved.replace(/\/+$/, '');
+  return stripTrailingSlashes(resolved);
 }

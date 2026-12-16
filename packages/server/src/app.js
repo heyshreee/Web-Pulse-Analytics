@@ -1,7 +1,6 @@
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
-import cookieParser from 'cookie-parser';
 
 import { PUBLIC_TRACKING_PATH_PREFIXES } from '@webpulse/constants';
 import { env } from './config/env.js';
@@ -114,8 +113,6 @@ const createApp = () => {
     PUBLIC_TRACKING_PATH_PREFIXES.some(
       (prefix) => path === prefix || path.startsWith(`${prefix}/`)
     );
-
-  app.use(cookieParser());
 
   // CSRF protection for cookie-authenticated state-changing requests
   app.use((req, res, next) => {

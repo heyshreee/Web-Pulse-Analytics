@@ -1,3 +1,4 @@
+import { parse } from 'cookie';
 import { verifyToken, TOKEN_PURPOSE } from '../utils/jwt.js';
 import { isSessionActive, touchSession } from '../services/session.service.js';
 import { getPlanConfig, normalizePlanId } from '../config/plans.js';
@@ -5,7 +6,11 @@ import supabase from '../config/supabase.js';
 
 export async function resolveSession(req) {
     try {
-        const token = req.cookies?.token || req.headers.authorization?.split(' ')[1];
+        // An explicit Authorization header must never fall back to an ambient cookie.
+        const authorization = req.headers.authorization;
+        const token = authorization !== undefined
+            ? /^Bearer ([^\s]+)$/i.exec(authorization)?.[1]
+            : parse(req.headers.cookie || '').token;
 
         if (!token) {
             return { authenticated: false, status: 401, error: 'Authentication required' };

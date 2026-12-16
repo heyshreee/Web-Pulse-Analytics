@@ -6,7 +6,7 @@ import {
   SECRET_API_KEY_REGEX,
   TRACKING_ID_REGEX,
 } from '@webpulse/constants';
-import { isValidHttpOrigin } from './urls.js';
+import { isValidHttpOrigin, stripTrailingSlashes } from './urls.js';
 
 export { isValidHttpOrigin };
 
@@ -67,7 +67,7 @@ function sanitizeSnippetUrl(rawUrl, fieldName) {
   if (typeof rawUrl !== 'string') {
     throw new TypeError(`${fieldName} must be a string`);
   }
-  const trimmed = rawUrl.trim().replace(/\/+$/, '');
+  const trimmed = stripTrailingSlashes(rawUrl.trim());
   if (
     !trimmed ||
     UNSAFE_SNIPPET_CHAR_REGEX.test(trimmed) ||

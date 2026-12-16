@@ -5,7 +5,7 @@ import visitorController from '../../controllers/visitor.controller.js';
 import analyticsController from '../../controllers/analytics.controller.js';
 import trackingCors from '../../middlewares/trackingCors.js';
 import auth from '../../middlewares/auth.js';
-import rateLimiter, { apiPlanLimiter } from '../../middlewares/rateLimiter.js';
+import rateLimiter, { apiPlanLimiter, dashboardIpLimiter } from '../../middlewares/rateLimiter.js';
 import { requireFeature, requireSurfaceAccess } from '../../middlewares/entitlements.js';
 
 // Public Analytics (Standard SaaS API). Customer sites call this with an
@@ -13,6 +13,7 @@ import { requireFeature, requireSurfaceAccess } from '../../middlewares/entitlem
 router.options('/count', trackingCors);
 router.get('/count', trackingCors, rateLimiter, visitorController.getEventCount);
 
+router.use(dashboardIpLimiter);
 router.use(auth);
 router.use(apiPlanLimiter);
 router.use(requireSurfaceAccess());

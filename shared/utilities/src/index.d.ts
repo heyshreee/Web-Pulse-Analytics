@@ -69,6 +69,7 @@ export interface TrackingSnippets {
   curl: string;
 }
 
+export declare function stripTrailingSlashes(value: string): string;
 export declare function normalizeOrigin(origin: string): string;
 export declare function isValidHttpOrigin(value: string): boolean;
 export declare function isTrustedOrigin(

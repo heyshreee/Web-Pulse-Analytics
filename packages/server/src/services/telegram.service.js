@@ -2,6 +2,10 @@
  * Telegram Notification Service
  * Handles sending messages to Telegram via Bot API
  */
+export function isTelegramBotToken(token) {
+    return typeof token === 'string' && /^[1-9][0-9]{0,19}:[A-Za-z0-9_-]{30,64}$/.test(token);
+}
+
 class TelegramService {
     /**
      * Send a Telegram message
@@ -18,7 +22,13 @@ class TelegramService {
                 return { success: false, error: 'Configuration Error: No Bot Token' };
             }
 
-            const response = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+            if (!isTelegramBotToken(botToken)) {
+                throw new Error('Invalid Telegram configuration');
+            }
+            const endpoint = new URL('https://api.telegram.org/');
+            endpoint.pathname = '/bot' + botToken + '/sendMessage';
+            const response = await fetch(endpoint, {
+                redirect: 'error',
                 method: 'POST',
                 signal: AbortSignal.timeout(5000),
                 headers: { 'Content-Type': 'application/json' },
@@ -31,17 +41,13 @@ class TelegramService {
 
             const data = await response.json();
 
-            if (!data.ok) {
-                console.error(`[Telegram] API Error: ${data.description}`);
-                throw new Error(data.description || 'Telegram API Error');
+            if (!response.ok || !data.ok || !data.result?.message_id) {
+                throw new Error('Telegram rejected the message');
             }
-
-            console.log(`[Telegram] Sent message to ${chatId} using ${token ? 'custom' : 'default'} token.`);
             return { success: true, messageId: data.result.message_id };
-        } catch (error) {
-            console.error('[Telegram] Failed to send message:', error.message);
-            // Re-throw to let controller handle it (e.g. return 500)
-            throw error;
+        } catch {
+            // Transport errors and Telegram responses can include the credential-bearing URL.
+            throw new Error('Telegram delivery failed');
         }
     }
 
@@ -51,7 +57,7 @@ class TelegramService {
      */
     static async sendVerificationCode(chatId, code) {
         const message = `Your WebPulse Analytics verification code is: ${code}`;
-        return this.send(chatId, message);
+        return TelegramService.send(chatId, message);
     }
 }
 

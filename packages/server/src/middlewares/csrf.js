@@ -20,14 +20,14 @@ export default (req, res, next) => {
     }
 
     // An explicit Authorization header is not an ambient credential.
-    if (req.headers.authorization) {
+    if (/^Bearer [^\s]+$/i.test(req.headers.authorization || '')) {
         return next();
     }
 
     // Check for custom header
     const csrfHeader = req.headers['x-requested-with'];
 
-    if (!csrfHeader) {
+    if (typeof csrfHeader !== 'string' || !csrfHeader.trim()) {
         return res.status(403).json({
             error: 'CSRF_PROTECTION',
             message: 'Missing required security header (X-Requested-With)'
