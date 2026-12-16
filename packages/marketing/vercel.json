@@ -1,5 +1,34 @@
 {
+    "framework": "vite",
+    "installCommand": "cd ../.. && npm ci",
+    "buildCommand": "npm run build",
+    "outputDirectory": "dist",
     "headers": [
+        {
+            "source": "/tracker.js",
+            "headers": [
+                {
+                    "key": "Content-Type",
+                    "value": "application/javascript; charset=utf-8"
+                },
+                {
+                    "key": "Cross-Origin-Resource-Policy",
+                    "value": "cross-origin"
+                },
+                {
+                    "key": "Access-Control-Allow-Origin",
+                    "value": "*"
+                },
+                {
+                    "key": "X-Content-Type-Options",
+                    "value": "nosniff"
+                },
+                {
+                    "key": "Cache-Control",
+                    "value": "public, max-age=300, must-revalidate"
+                }
+            ]
+        },
         {
             "source": "/(.*)",
             "headers": [
