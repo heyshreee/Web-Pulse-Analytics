@@ -15,7 +15,6 @@ export default function Projects() {
   const {
     projects,
     loadingProjects,
-    selectedProjectId,
     setSelectedProjectId,
     refreshProjects,
     openAddProject,
@@ -95,41 +94,37 @@ export default function Projects() {
           ))}
         </div>
       ) : projects.length === 0 ? (
-        <Card className="mt-4">
-          <div className="state p-12">
-            <span className="state-icon" aria-hidden="true">
-              <Icon name="folder" size={24} />
-            </span>
-            <h3 className="state-title">No projects yet</h3>
-            <p className="state-text">
-              Connect your first website to start measuring visitors and page views.
-            </p>
-            <div className="state-actions mt-4">
-              <Button icon="plus" onClick={openAddProject}>
-                Create project
-              </Button>
+        <div className="project-grid mt-4">
+          <Card className="project-card">
+            <div className="state p-12">
+              <span className="state-icon" aria-hidden="true">
+                <Icon name="folder" size={24} />
+              </span>
+              <h3 className="state-title">No projects yet</h3>
+              <p className="state-text">
+                Connect your first website to start measuring visitors and page views.
+              </p>
+              <div className="state-actions mt-4">
+                <Button icon="plus" onClick={openAddProject}>
+                  Create project
+                </Button>
+              </div>
             </div>
-          </div>
-        </Card>
+          </Card>
+        </div>
       ) : (
         <div className="project-grid mt-4">
           {projects.map((p) => {
-            const isSelected = p.id === selectedProjectId;
             const overview = statsMap[p.id];
             const views = overview?.current_month_views || overview?.total_views || p.views || 0;
             const hasData = views > 0 || p.installed;
 
-            const domain = p.allowed_origins || p.url || `${p.name.toLowerCase()}.com`;
+            const domain = p.allowed_origins || p.domain || p.url || 'No domain configured';
 
             return (
               <section
                 key={p.id}
                 className="card project-card"
-                style={
-                  isSelected
-                    ? { borderColor: 'color-mix(in srgb, var(--ring) 65%, var(--border))' }
-                    : undefined
-                }
               >
                 <div className="project-card-head">
                   <span className="project-mark" aria-hidden="true">
