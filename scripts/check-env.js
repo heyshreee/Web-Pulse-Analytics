@@ -46,6 +46,11 @@ const TARGET_MANIFEST = {
       'CLOUDINARY_API_KEY',
       'CLOUDINARY_API_SECRET',
       'TELEGRAM_BOT_TOKEN',
+      'WP_ENVIRONMENT',
+      'WP_CLEANUP_MODE',
+      'WP_REDIS_REST_URL',
+      'WP_REDIS_REST_TOKEN',
+      'WP_SOCKET_REDIS_URL',
     ],
   },
   v1: {
@@ -56,6 +61,7 @@ const TARGET_MANIFEST = {
     requiredInProd: [],
     optional: [
       'VITE_SOCKET_URL',
+      'VITE_CDN_URL',
       'VITE_ENABLE_SOCKET',
       'VITE_APP_URL',
       'VITE_V1_APP_URL',
@@ -72,6 +78,7 @@ const TARGET_MANIFEST = {
     requiredInProd: [],
     optional: [
       'VITE_SOCKET_URL',
+      'VITE_CDN_URL',
       'VITE_ENABLE_SOCKET',
       'VITE_APP_URL',
       'VITE_V2_APP_URL',
@@ -93,6 +100,7 @@ const TARGET_MANIFEST = {
     requiredInProd: [],
     optional: [
       'VITE_SOCKET_URL',
+      'VITE_CDN_URL',
       'VITE_ENABLE_SOCKET',
       'VITE_GOOGLE_CLIENT_ID',
       'BACKEND_URL',
@@ -101,6 +109,8 @@ const TARGET_MANIFEST = {
 };
 
 const SERVER_ONLY_SECRETS = new Set([
+  'WP_SOCKET_REDIS_URL',
+  'WP_REDIS_REST_TOKEN',
   'JWT_SECRET',
   'CSRF_SECRET',
   'SUPABASE_SERVICE_KEY',

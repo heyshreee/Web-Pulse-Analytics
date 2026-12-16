@@ -1,3 +1,5 @@
+import { deploymentGuard } from '../../scripts/frontend-environment.mjs'
+import { trackerAsset } from './scripts/tracker-asset.mjs'
 import { defineConfig } from 'vite'
 import { fileURLToPath, URL } from 'node:url'
 import react from '@vitejs/plugin-react'
@@ -6,7 +8,7 @@ const backendTarget = process.env.BACKEND_URL || 'http://localhost:3000';
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react()],
+  plugins: [deploymentGuard(), trackerAsset(), react()],
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),

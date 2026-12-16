@@ -31,7 +31,7 @@ export async function cleanupExpiredData({ now = new Date() } = {}) {
     .select('id, user_id, owner_id');
 
   if (projErr || !Array.isArray(projects)) {
-    return { source: 'fallback', projectsProcessed: 0, pageViewsDeleted: 0, eventsDeleted: 0, visitorsDeleted: 0, sessionsDeleted: 0 };
+    throw new Error('Unable to read projects for retention');
   }
 
   let pageViewsDeleted = 0;
@@ -42,23 +42,23 @@ export async function cleanupExpiredData({ now = new Date() } = {}) {
 
   for (const project of projects) {
     const ownerId = project.owner_id || project.user_id;
-    let plan = 'nano';
-    if (ownerId) {
-      const { data: owner } = await supabase
-        .from('users')
-        .select('plan')
-        .eq('id', ownerId)
-        .maybeSingle();
-      plan = normalizePlanId(owner?.plan || 'nano');
-    }
+    if (!ownerId) throw new Error('Cannot verify retention owner');
+    const { data: owner, error: ownerError } = await supabase
+      .from('users')
+      .select('plan')
+      .eq('id', ownerId)
+      .maybeSingle();
+    if (ownerError || !owner?.plan) throw new Error('Cannot verify retention plan');
+    const plan = normalizePlanId(owner.plan);
 
     const planRetention = getPlanConfig(plan).limits.retention_days;
-    const { data: settings } = await supabase
+    const { data: settings, error: settingsError } = await supabase
       .from('project_settings')
       .select('retention_days')
       .eq('project_id', project.id)
       .maybeSingle();
 
+    if (settingsError) throw new Error('Cannot read retention settings');
     const effectiveDays = Math.max(
       1,
       Math.min(
@@ -69,44 +69,49 @@ export async function cleanupExpiredData({ now = new Date() } = {}) {
 
     const cutoffIso = new Date(nowDate.getTime() - effectiveDays * 24 * 60 * 60 * 1000).toISOString();
 
-    const { data: delViews } = await supabase
+    const { data: delViews, error: delViewsError } = await supabase
       .from('page_views')
       .delete()
       .eq('project_id', project.id)
       .lt('created_at', cutoffIso)
       .select('id');
+    if (delViewsError) throw new Error('Retention deletion failed');
     pageViewsDeleted += delViews?.length || 0;
 
-    const { data: delEvents } = await supabase
+    const { data: delEvents, error: delEventsError } = await supabase
       .from('events')
       .delete()
       .eq('project_id', project.id)
       .lt('occurred_at', cutoffIso)
       .select('id');
+    if (delEventsError) throw new Error('Retention deletion failed');
     eventsDeleted += delEvents?.length || 0;
 
-    const { data: delSessions } = await supabase
+    const { data: delSessions, error: delSessionsError } = await supabase
       .from('sessions')
       .delete()
       .eq('project_id', project.id)
       .lt('last_activity_at', cutoffIso)
       .select('id');
+    if (delSessionsError) throw new Error('Retention deletion failed');
     sessionsDeleted += delSessions?.length || 0;
 
-    const { data: delVisitors } = await supabase
+    const { data: delVisitors, error: delVisitorsError } = await supabase
       .from('visitors')
       .delete()
       .eq('project_id', project.id)
       .lt('last_seen_at', cutoffIso)
       .select('id');
+    if (delVisitorsError) throw new Error('Retention deletion failed');
     visitorsDeleted += delVisitors?.length || 0;
 
-    const { data: delDedup } = await supabase
+    const { data: delDedup, error: delDedupError } = await supabase
       .from('ingested_events')
       .delete()
       .eq('project_id', project.id)
       .lt('created_at', cutoffIso)
       .select('id');
+    if (delDedupError) throw new Error('Retention deletion failed');
     dedupDeleted += delDedup?.length || 0;
   }
 

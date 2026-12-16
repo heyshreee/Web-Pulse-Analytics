@@ -1,3 +1,4 @@
+import { trackerScriptUrl } from '../utils/snippetGenerator';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useOutletContext, useNavigate, Link } from 'react-router-dom';
 import { Plus, ArrowUpRight, Loader2, Copy, X, Lock, AlertTriangle } from 'lucide-react';
@@ -869,12 +870,12 @@ export default function Dashboard() {
                       <div className="text-left bg-[var(--wp-bg-subtle)] border border-[var(--wp-border-subtle)] rounded p-2 relative group">
                         <div className="text-[9.5px] font-mono text-[var(--wp-text-muted)] uppercase mb-0.5">Snippet</div>
                         <pre className="text-[10px] font-mono text-[var(--wp-text-secondary)] overflow-x-auto whitespace-pre p-0 m-0">
-                          {`<script defer src="https://cdn.webpulseanalytics.tech/tracker.js" data-site="auto"></script>`}
+                          {`<script defer src="${trackerScriptUrl()}" data-site="auto"></script>`}
                         </pre>
                         <button
                           type="button"
                           onClick={() => {
-                            navigator.clipboard.writeText('<script defer src="https://cdn.webpulseanalytics.tech/tracker.js" data-site="auto"></script>');
+                            navigator.clipboard.writeText(`<script defer src="${trackerScriptUrl()}" data-site="auto"></script>`);
                             setCopiedSnippet(true);
                             setTimeout(() => setCopiedSnippet(false), 2000);
                           }}

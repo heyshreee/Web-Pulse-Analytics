@@ -3,11 +3,13 @@ import { Server } from 'socket.io';
 
 import createApp from './app.js';
 import setupVisitorSocket from './socket/visitorSocket.js';
-import NotificationService from './services/notification.service.js';
-import RetentionService from './services/retention.service.js';
+import { scheduleCleanup } from './services/cleanup.js';
+import { configureAdapter } from './socket/adapter.js';
+import { runtimeConfig } from './config/runtime.js';
 import { env } from './config/env.js';
 import { isAllowedOrigin } from './config/origins.js';
 
+const runtime = runtimeConfig(process.env);
 const app = createApp();
 const server = http.createServer(app);
 
@@ -24,7 +26,7 @@ const io = new Server(server, {
     if (!origin || isAllowedOrigin(origin)) return callback(null, true);
     return callback(null, false);
   },
-  transports: ['websocket', 'polling'],
+  transports: runtime.socketUrl ? ['websocket'] : ['websocket', 'polling'],
   pingTimeout: 30000,
   pingInterval: 25000,
 });
@@ -35,21 +37,32 @@ io.engine.on('connection_error', (err) => {
   }
 });
 
+const closeAdapter = await configureAdapter(io, runtime);
+
 // Expose io globally so controllers/services can push real-time updates
 global.io = io;
 
 // Socket.io real-time visitor updates
 setupVisitorSocket(io);
 
-const PORT = env.port;
-server.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
-
-  // Cleanup old notifications and expired analytics data every hour (UTC)
-  setInterval(() => {
-    NotificationService.cleanup();
-    RetentionService.cleanupExpiredData().catch((err) => {
-      console.error('[Retention] Scheduled cleanup failed:', err);
-    });
-  }, 60 * 60 * 1000);
+let stopCleanup;
+server.listen(env.port, () => {
+  console.log('Server running on port %d', env.port);
+  if (runtime.cleanup === 'inline') stopCleanup = scheduleCleanup();
 });
+
+let closing = false;
+async function shutdown() {
+  if (closing) return;
+  closing = true;
+  const deadline = setTimeout(() => process.exit(1), 15000);
+  deadline.unref();
+  try {
+    await Promise.all([stopCleanup?.(), io.close()]);
+  } finally {
+    closeAdapter();
+    delete global.io;
+  }
+}
+process.once('SIGTERM', shutdown);
+process.once('SIGINT', shutdown);

@@ -13,8 +13,8 @@ export default function useProjectSocket(projectId, onUpdate) {
     if (isSocketEnabled()) {
       socket = io(SOCKET_URL, {
         withCredentials: true,
-        transports: ['websocket', 'polling'],
-        reconnectionAttempts: 5,
+        transports: ['websocket'],
+        reconnectionDelayMax: 10000,
         reconnectionDelay: 2000,
         timeout: 10000,
       });
