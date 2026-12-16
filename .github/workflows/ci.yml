@@ -54,6 +54,9 @@ jobs:
       - name: Validate root .env.example completeness
         run: node scripts/check-env.js --mode=example
 
+      - name: Verify frontend CSS from the monorepo root
+        run: node scripts/check-workspace-css.mjs
+
       - name: Check backend JS syntax
         run: npm run check:syntax
 
