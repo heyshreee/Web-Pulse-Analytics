@@ -7,6 +7,7 @@
   "scripts": {
     "test": "node --test --test-concurrency=1 tests/*.test.js",
     "start": "node src/server.js",
+    "cleanup": "node scripts/cleanup.mjs",
     "dev": "nodemon ./src/server.js",
     "lint": "eslint src tests scripts",
     "typecheck": "node ../../scripts/check-syntax.mjs src && node scripts/verify-server.mjs",
@@ -16,6 +17,7 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "@socket.io/redis-adapter": "^8.3.0",
     "@supabase/supabase-js": "^2.90.1",
     "@webpulse/constants": "*",
     "@webpulse/tracker": "*",
@@ -31,6 +33,7 @@
     "geoip-lite": "^2.0.3",
     "google-auth-library": "^10.5.0",
     "helmet": "^8.1.0",
+    "ioredis": "^5.11.1",
     "jsonwebtoken": "^9.0.3",
     "multer": "^2.0.2",
     "pdfkit": "^0.17.2",

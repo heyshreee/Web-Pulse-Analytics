@@ -107,8 +107,8 @@ export default function Layout() {
         if (isSocketEnabled()) {
             const newSocket = io(getSocketUrl(), {
                 withCredentials: true,
-                transports: ['websocket', 'polling'],
-                reconnectionAttempts: 5,
+                transports: ['websocket'],
+                reconnectionDelayMax: 10000,
                 reconnectionDelay: 2000,
                 timeout: 10000,
             });

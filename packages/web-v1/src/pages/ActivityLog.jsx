@@ -23,8 +23,14 @@ export default function ActivityLog() {
         if (project?.id && socket && usageStats?.liveLogs) {
             loadLogs();
 
-            // Join project room
-            socket.emit('join_project', project.id);
+            // The server rechecks membership on every new connection.
+            const join = () => socket.emit('join_project', project.id);
+            const resubscribe = () => {
+                join();
+                loadLogs();
+            };
+            if (socket.connected) join();
+            socket.on('connect', resubscribe);
 
             // Listen for new activity logs
             const handleNewLog = (newLog) => {
@@ -41,7 +47,8 @@ export default function ActivityLog() {
             socket.on('activity_new', handleNewLog);
 
             return () => {
-                socket.emit('leave_project', project.id);
+                socket.off('connect', resubscribe);
+                if (socket.connected) socket.emit('leave_project', project.id);
                 socket.off('activity_new', handleNewLog);
             };
         } else if (project?.id) {

@@ -20,6 +20,8 @@ jobs:
     services:
       limitsdb:
         image: redis:7-alpine
+        ports:
+          - 6379
         options: >-
           --health-cmd "redis-cli ping"
           --health-interval 5s --health-timeout 5s --health-retries 10
@@ -36,10 +38,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Setup Node 22
+      - name: Setup Node 24
         uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
           cache-dependency-path: package-lock.json
 
@@ -61,6 +63,9 @@ jobs:
       - name: Test atomic rate limits against disposable Redis
         run: node scripts/check-redis-limits.mjs "${{ job.services.limitsdb.id }}"
 
+      - name: Verify Socket.IO delivery across API instances
+        run: node scripts/check-socket-fanout.mjs "${{ job.services.limitsdb.ports[6379] }}"
+
       - name: Exercise payment transaction in disposable PostgreSQL
         run: |
           {
@@ -80,10 +85,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Setup Node 22
+      - name: Setup Node 24
         uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
           cache-dependency-path: package-lock.json
 
@@ -111,10 +116,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Setup Node 22
+      - name: Setup Node 24
         uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
           cache-dependency-path: package-lock.json
 
@@ -162,10 +167,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Setup Node 22
+      - name: Setup Node 24
         uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
           cache-dependency-path: package-lock.json
 
@@ -193,10 +198,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Setup Node 22
+      - name: Setup Node 24
         uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
           cache-dependency-path: package-lock.json
 
@@ -238,10 +243,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Setup Node 22
+      - name: Setup Node 24
         uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
           cache-dependency-path: package-lock.json
 
@@ -283,10 +288,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Setup Node 22
+      - name: Setup Node 24
         uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
           cache-dependency-path: package-lock.json
 

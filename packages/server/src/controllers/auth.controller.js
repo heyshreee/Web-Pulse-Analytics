@@ -304,10 +304,7 @@ export const forgotPassword = asyncHandler(async (req, res) => {
         expiresAt: new Date(Date.now() + 15 * 60 * 1000).toISOString()
     });
 
-    const frontendUrl = (
-        process.env.FRONTEND_URL ||
-        (process.env.NODE_ENV === 'production' ? 'https://app.webpulseanalytics.tech' : 'http://localhost:5173')
-    ).replace(/\/$/, '');
+    const frontendUrl = env.frontendUrl;
     if (!stored) throw new AppError(503, 'Session storage unavailable', 'SESSION_UNAVAILABLE');
     const resetLink = `${frontendUrl}/reset-password?token=${resetToken}`;
 
