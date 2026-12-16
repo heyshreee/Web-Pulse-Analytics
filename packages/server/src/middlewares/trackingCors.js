@@ -4,7 +4,7 @@ import ActivityLogService from '../services/activity.service.js';
 import NotificationService from '../services/notification.service.js';
 import originService from '../services/origin.service.js';
 import supabase from '../config/supabase.js';
-import { isAllowedOrigin, normalizeOrigin } from '../config/origins.js';
+import { allowedOrigins } from '../config/origins.js';
 import { extractExactOriginFromHeaders } from '../utils/origin.js';
 import { getClientIp } from '../utils/ip.js';
 
@@ -38,17 +38,28 @@ const trackingCors = async (req, res, next) => {
       return next();
     }
 
-    const requestOrigin = normalizeOrigin(origin);
+    // Browser origins are serialized HTTP(S) origins, never a URL with a path.
+    let requestOrigin;
+    try {
+      const parsed = new URL(origin);
+      if (['http:', 'https:'].includes(parsed.protocol)) requestOrigin = parsed.origin;
+    } catch {
+      // Reject malformed origins without granting access.
+    }
+    if (!requestOrigin || requestOrigin !== origin) {
+      return res.status(403).json({ success: false, error: 'Invalid tracking origin' });
+    }
+    const dashboardOrigin = allowedOrigins.find(value => value === requestOrigin);
 
-    if (isAllowedOrigin(requestOrigin)) {
-      res.header('Access-Control-Allow-Origin', origin);
+    if (dashboardOrigin) {
+      res.header('Access-Control-Allow-Origin', dashboardOrigin);
       res.header('Access-Control-Allow-Credentials', 'true');
       if (req.method === 'OPTIONS') return res.status(204).end();
       return next();
     }
 
     if (!projectId) {
-      res.header('Access-Control-Allow-Origin', origin);
+      res.header('Access-Control-Allow-Origin', requestOrigin);
       if (req.method === 'OPTIONS') return res.status(204).end();
       return next();
     }
@@ -71,7 +82,7 @@ const trackingCors = async (req, res, next) => {
 
     const { data: project, error: dbError } = await query.maybeSingle();
     if (dbError) {
-      console.error('[CORS] Supabase error:', dbError);
+      throw dbError;
     }
 
     if (!project) {
@@ -111,14 +122,14 @@ const trackingCors = async (req, res, next) => {
     const origins = await originService.listOrigins(project.id);
 
     if (origins.length === 0) {
-      res.header('Access-Control-Allow-Origin', origin);
+      res.header('Access-Control-Allow-Origin', requestOrigin);
       if (req.method === 'OPTIONS') return res.status(204).end();
       return next();
     }
 
     const matched = exactOrigin ? origins.find((o) => o.origin === exactOrigin) : null;
-    if (matched && matched.status === 'verified') {
-      res.header('Access-Control-Allow-Origin', origin);
+    if (matched?.status === 'verified' && matched.origin === requestOrigin) {
+      res.header('Access-Control-Allow-Origin', requestOrigin);
       if (req.method === 'OPTIONS') return res.status(204).end();
       return next();
     }
@@ -156,8 +167,7 @@ const trackingCors = async (req, res, next) => {
     }
     return res.status(204).end();
   } catch (err) {
-    console.error('[CORS] Middleware fatal error:', err);
-    next();
+    next(err);
   }
 };
 

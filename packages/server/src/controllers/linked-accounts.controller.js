@@ -1,6 +1,6 @@
 import supabase from '../config/supabase.js';
 import usageService from '../services/usage.service.js';
-import TelegramService from '../services/telegram.service.js';
+import TelegramService, { isTelegramBotToken } from '../services/telegram.service.js';
 import { PLAN_ORDER, normalizePlanId } from '../config/plans.js';
 import asyncHandler from '../utils/asyncHandler.js';
 import AppError from '../errors/AppError.js';
@@ -33,6 +33,10 @@ export const linkTelegram = asyncHandler(async (req, res) => {
 
     if (!chat_id) {
         throw AppError.badRequest('Chat ID is required');
+    }
+
+    if (bot_token != null && bot_token !== '' && !isTelegramBotToken(bot_token)) {
+        throw AppError.badRequest('Invalid Telegram bot token');
     }
 
     // Check Plan - Telegram is Pro and above

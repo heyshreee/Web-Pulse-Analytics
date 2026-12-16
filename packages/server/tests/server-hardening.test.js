@@ -501,6 +501,16 @@ test('sendBeacon text/plain JSON ingestion works and strict/unapproved origins r
   const dbVerified = createMemoryDb({ verifiedOrigin: 'https://allowed.example.com' });
   const baseVerified = await startServer(t, dbVerified);
 
+  const preflight = origin => fetch(baseVerified + '/api/v1/track/trk_safe123', {
+    method: 'OPTIONS', headers: { Origin: origin, 'Access-Control-Request-Method': 'POST' },
+  });
+  const allowed = await preflight('https://allowed.example.com');
+  assert.equal(allowed.status, 204);
+  assert.equal(allowed.headers.get('access-control-allow-origin'), 'https://allowed.example.com');
+  assert.equal(allowed.headers.get('access-control-allow-credentials'), null);
+  const denied = await preflight('https://other.example.com');
+  assert.equal(denied.headers.get('access-control-allow-origin'), null);
+
   const okBeacon = await fetch(`${baseVerified}/api/v1/track/events`, {
     method: 'POST',
     headers: {
@@ -636,7 +646,7 @@ test('Linked accounts Telegram enforces canonical plan rank (nano/lite=403, pro/
     const res = await fetch(`${baseUrl}/api/v1/user/linked-accounts/telegram`, {
       method: 'POST',
       headers,
-      body: JSON.stringify({ chat_id: '123456', username: 'alice', bot_token: 'secret-bot-tok' }),
+      body: JSON.stringify({ chat_id: '123456', username: 'alice', bot_token: '123456:' + 'a'.repeat(35) }),
     });
     assert.equal(res.status, expectedStatus, `plan ${plan} expected ${expectedStatus}`);
     if (expectedStatus === 200) {
@@ -753,4 +763,22 @@ test('getClientIp prefers req.ip over spoofed x-forwarded-for and analytics UTM 
   );
   assert.equal(resMiss.status, 200);
   assert.equal((await resMiss.json()).totalPageViews, 0);
+});
+
+test('cookie sessions require the CSRF header and never replace a rejected bearer credential', async (t) => {
+  const db = createMemoryDb({ plan: 'pro' });
+  const base = await startServer(t, db);
+  const credentials = makeAuthHeaders(db);
+  const cookie = 'token=' + credentials.Authorization.slice(7);
+  const url = base + '/api/v1/user/linked-accounts';
+  assert.equal((await fetch(url, { headers: { cookie } })).status, 200);
+  assert.equal((await fetch(url, { headers: { cookie, Authorization: 'Bearer invalid' } })).status, 401);
+  const post = headers => fetch(url + '/telegram', {
+    method: 'POST', headers: { cookie, 'Content-Type': 'application/json', ...headers },
+    body: JSON.stringify({ chat_id: '123456', bot_token: 'invalid' }),
+  });
+  assert.equal((await post({})).status, 403);
+  assert.equal((await post({ Authorization: 'Bearer invalid' })).status, 401);
+  assert.equal((await post({ 'X-Requested-With': 'XMLHttpRequest' })).status, 400);
+  assert.equal(db.tables.users.find(user => user.id === OWNER_ID).linked_accounts?.telegram, undefined);
 });

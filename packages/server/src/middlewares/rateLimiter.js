@@ -40,6 +40,16 @@ const logRateLimitHit = async (req) => {
     );
 };
 
+// Shared pre-authentication ceiling for both dashboard routers. Leave room for
+// multiple clients behind one address; the per-user plan limiter still applies.
+export const dashboardIpLimiter = rateLimit({
+    windowMs: 60_000,
+    limit: 2 * getPlanConfig('enterprise').limits.api_requests_per_minute,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    message: { success: false, error: 'Too many dashboard requests', code: 'RATE_LIMITED' }
+});
+
 /**
  * Public tracking fallback IP limiter — protects abusive floods per IP.
  */

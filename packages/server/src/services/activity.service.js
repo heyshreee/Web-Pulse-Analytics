@@ -133,7 +133,7 @@ class ActivityLogService {
                 }
             }
         } catch (error) {
-            console.error(`[ActivityLog] Error enforcing log limit for project ${projectId}:`, error.message);
+            console.error('[ActivityLog] Error enforcing log limit for project %s: %s', projectId, error.message);
         }
     }
 

@@ -34,7 +34,7 @@ const startServer = async (t) => {
 };
 
 test('origin allowlist normalizes trailing slashes and rejects unknown origins', () => {
-  assert.ok(allowedOrigins.includes('https://app.example.com'));
+  assert.ok(allowedOrigins.some(origin => origin === 'https://app.example.com'));
   assert.equal(isAllowedOrigin('https://app.example.com'), true);
   assert.equal(isAllowedOrigin('https://app.example.com/'), true);
   assert.equal(isAllowedOrigin('https://evil.example'), false);
@@ -297,7 +297,7 @@ test('Socket.IO authentication validates session purpose and accepts both cookie
   unavailable = true;
   assert.equal(await authenticateSocket(validAuthSocket), null);
   const { resolveSession } = await import('../src/middlewares/auth.js');
-  assert.equal((await resolveSession({ cookies: { token: sessionToken }, headers: {} })).status, 503);
+  assert.equal((await resolveSession({ headers: { cookie: 'token=' + sessionToken } })).status, 503);
 });
 
 test('Socket.IO join_project denies access if user does not own the project', async () => {
@@ -645,11 +645,11 @@ test('Content-Security-Policy header tightens connect-src, removes bare ws, and 
 
   // Dynamic Supabase host from SUPABASE_URL must be included
   assert.ok(
-    csp.includes('https://example.supabase.co'),
+    csp.split(/[;\s]+/).some(source => source === 'https://example.supabase.co'),
     'Dynamic Supabase HTTPS host must be in CSP'
   );
   assert.ok(
-    csp.includes('wss://example.supabase.co'),
+    csp.split(/[;\s]+/).some(source => source === 'wss://example.supabase.co'),
     'Dynamic Supabase WSS host must be in CSP'
   );
 
@@ -723,4 +723,66 @@ test('GET /api/v1/auth/session returns 200 without 401 noise when unauthenticate
     headers: { Origin: 'https://app.example.com' },
   });
   assert.equal(meRes.status, 401);
+});
+
+test('email validation handles long and malformed input without ambiguous matching', async () => {
+  const { validateEmail } = await import('../src/utils/validators.js');
+  assert.equal(validateEmail('tester+tag@example.co.uk'), true);
+  for (const value of [undefined, ['a@example.org'], 'a@b', 'a@b..c', 'a b@example.org',
+    'a@@example.org', 'a@' + '.'.repeat(100000), 'a'.repeat(255) + '@example.org']) {
+    assert.equal(validateEmail(value), false);
+  }
+});
+
+test('Telegram uses the fixed HTTPS endpoint and never returns provider secrets on errors', async (t) => {
+  const { default: telegram } = await import('../src/services/telegram.service.js');
+  const token = '123456:' + 'a'.repeat(35);
+  const requests = [];
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    requests.push({ url, options });
+    if (requests.length > 1) throw new Error('Transport failure ' + token);
+    return Response.json({ ok: true, result: { message_id: 42 } });
+  });
+  for (const invalid of ['invalid', token + '/', token + '?', token + '#', [token]]) {
+    await assert.rejects(telegram.send('1', 'test', invalid), { message: 'Telegram delivery failed' });
+  }
+  assert.equal(requests.length, 0);
+  assert.deepEqual(await telegram.send('1', 'test', token), { success: true, messageId: 42 });
+  const [{ url, options }] = requests;
+  assert.equal(url.origin, 'https://api.telegram.org');
+  assert.equal(url.pathname, '/bot' + token + '/sendMessage');
+  assert.equal(options.redirect, 'error');
+  assert.equal(options.method, 'POST');
+  await assert.rejects(telegram.send('1', 'test', token), { message: 'Telegram delivery failed' });
+});
+
+test('tracking credentials are restricted to exact dashboard origins', async (t) => {
+  const base = await startServer(t);
+  const request = origin => fetch(base + '/api/v1/track/events', {
+    method: 'OPTIONS', headers: { Origin: origin, 'Access-Control-Request-Method': 'POST' },
+  });
+  const dashboard = await request('https://app.example.com');
+  assert.equal(dashboard.headers.get('access-control-allow-credentials'), 'true');
+  assert.equal(dashboard.headers.get('access-control-allow-origin'), 'https://app.example.com');
+  const customer = await request('https://another.example');
+  assert.equal(customer.headers.get('access-control-allow-credentials'), null);
+  for (const invalid of ['null', 'https://app.example.com/path']) {
+    const response = await request(invalid);
+    assert.equal(response.status, 403);
+    assert.equal(response.headers.get('access-control-allow-origin'), null);
+    assert.equal(response.headers.get('access-control-allow-credentials'), null);
+  }
+});
+
+test('dashboard routers share an IP limit before authentication', async (t) => {
+  const base = await startServer(t);
+  const remaining = [];
+  for (const path of ['/api/v1/projects', '/api/v1/analytics/overview']) {
+    const response = await fetch(base + path);
+    assert.equal(response.status, 401);
+    const header = response.headers.get('ratelimit');
+    assert.match(header, /r=\d+/);
+    remaining.push(Number(header.match(/r=(\d+)/)[1]));
+  }
+  assert.equal(remaining[1], remaining[0] - 1);
 });

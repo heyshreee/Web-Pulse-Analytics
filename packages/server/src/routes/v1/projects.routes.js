@@ -8,12 +8,13 @@ import analyticsController from '../../controllers/analytics.controller.js';
 import apiKeyController from '../../controllers/apiKey.controller.js';
 import webhookController from '../../controllers/webhook.controller.js';
 import auth from '../../middlewares/auth.js';
-import { apiPlanLimiter } from '../../middlewares/rateLimiter.js';
+import { apiPlanLimiter, dashboardIpLimiter } from '../../middlewares/rateLimiter.js';
 import { requireFeature, requireSurfaceAccess } from '../../middlewares/entitlements.js';
 
 // Public routes
 router.get('/share/:shareToken', shareController.getPublicSharedReport);
 
+router.use(dashboardIpLimiter);
 router.use(auth);
 router.use(apiPlanLimiter);
 router.use(requireSurfaceAccess());
