@@ -1,0 +1,49 @@
+/**
+ * Runtime entry and JSDoc contract anchors for `@webpulse/types`.
+ *
+ * TypeScript consumers receive full static types from `./index.d.ts` and
+ * `./database.d.ts`; pure JS consumers may import `SUPABASE_TABLE_NAMES` or
+ * reference JSDoc `@typedef` types from `@webpulse/types`.
+ */
+
+/** @typedef {import('./index.d.ts').Database} Database */
+/** @typedef {import('./index.d.ts').PlanId} PlanId */
+/** @typedef {import('./index.d.ts').PlanCatalogEntry} PlanCatalogEntry */
+/** @typedef {import('./index.d.ts').ApiSuccess} ApiSuccess */
+/** @typedef {import('./index.d.ts').ApiError} ApiError */
+/** @typedef {import('./index.d.ts').TrackingEventPayload} TrackingEventPayload */
+
+export const TYPES_PACKAGE_NAME = '@webpulse/types';
+
+export const SUPABASE_TABLE_NAMES = Object.freeze([
+  'activity_logs',
+  'alert_events',
+  'alerts',
+  'alpha_feature_usage',
+  'analytics_daily',
+  'api_keys',
+  'audit_logs',
+  'counters',
+  'custom_dashboards',
+  'events',
+  'ingested_events',
+  'notifications',
+  'page_views',
+  'payments',
+  'plans',
+  'profiles',
+  'project_invitations',
+  'project_members',
+  'project_origins',
+  'project_settings',
+  'projects',
+  'scheduled_reports',
+  'sessions',
+  'shared_reports',
+  'usages',
+  'user_sessions',
+  'users',
+  'visitors',
+  'webhook_deliveries',
+  'webhooks',
+]);

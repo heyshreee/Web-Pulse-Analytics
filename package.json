@@ -2,29 +2,46 @@
   "name": "webpulse-analytics-monorepo",
   "version": "1.0.0",
   "private": true,
-  "description": "WebPulse Analytics Monorepo (Marketing, V1 Dashboard, V2 Dashboard, and Backend API)",
+  "description": "WebPulse Analytics Monorepo (Marketing, V1 Dashboard, V2 Dashboard, Server API, Tracker SDK, and Shared Packages)",
+  "workspaces": [
+    "packages/*",
+    "shared/*"
+  ],
+  "engines": {
+    "node": ">=24.0.0",
+    "npm": ">=10.0.0"
+  },
   "scripts": {
-    "dev:marketing": "npm --prefix apps/marketing run dev",
-    "build:marketing": "npm --prefix apps/marketing run build",
-    "lint:marketing": "npm --prefix apps/marketing run lint",
-    "preview:marketing": "npm --prefix apps/marketing run preview",
-    "dev:v1": "npm --prefix apps/v1 run dev",
-    "build:v1": "npm --prefix apps/v1 run build",
-    "lint:v1": "npm --prefix apps/v1 run lint",
-    "test:v1": "npm --prefix apps/v1 test",
-    "preview:v1": "npm --prefix apps/v1 run preview",
-    "dev:v2": "npm --prefix apps/v2 run dev -- --port 5175",
-    "build:v2": "npm --prefix apps/v2 run build",
-    "lint:v2": "npm --prefix apps/v2 run lint",
-    "test:v2": "npm --prefix apps/v2 test",
-    "preview:v2": "npm --prefix apps/v2 run preview -- --port 4175",
-    "dev:backend": "npm --prefix backend run dev",
-    "start:backend": "npm --prefix backend run start",
-    "test:backend": "npm --prefix backend test",
-    "test:all": "npm run test:backend && npm run test:v1 && npm run test:v2",
-    "build:all": "npm run build:marketing && npm run build:v1 && npm run build:v2",
-    "lint:all": "npm run lint:marketing && npm run lint:v1 && npm run lint:v2",
-    "check:backend": "node scripts/check-syntax.mjs backend/src"
+    "dev:v1": "npm --workspace=webpulse-v1 run dev",
+    "dev:v2": "npm --workspace=webpulse-v2 run dev -- --port 5175",
+    "dev:marketing": "npm --workspace=webpulse-marketing run dev",
+    "dev:server": "npm --workspace=@webpulse/server run dev",
+    "dev:backend": "npm run dev:server",
+    "start:server": "npm --workspace=@webpulse/server run start",
+    "start:backend": "npm run start:server",
+    "build": "npm --workspaces --if-present run build",
+    "build:v1": "npm --workspace=webpulse-v1 run build",
+    "build:v2": "npm --workspace=webpulse-v2 run build",
+    "build:marketing": "npm --workspace=webpulse-marketing run build",
+    "build:all": "npm run build",
+    "lint": "npm --workspaces --if-present run lint",
+    "lint:v1": "npm --workspace=webpulse-v1 run lint",
+    "lint:v2": "npm --workspace=webpulse-v2 run lint",
+    "lint:marketing": "npm --workspace=webpulse-marketing run lint",
+    "lint:all": "npm run lint",
+    "test": "npm --workspaces --if-present run test",
+    "test:v1": "npm --workspace=webpulse-v1 test",
+    "test:v2": "npm --workspace=webpulse-v2 test",
+    "test:server": "npm --workspace=@webpulse/server test",
+    "test:backend": "npm run test:server",
+    "test:all": "npm run test",
+    "typecheck": "npm --workspaces --if-present run typecheck",
+    "preview:v1": "npm --workspace=webpulse-v1 run preview",
+    "preview:v2": "npm --workspace=webpulse-v2 run preview -- --port 4175",
+    "preview:marketing": "npm --workspace=webpulse-marketing run preview",
+    "check:syntax": "node scripts/check-syntax.mjs packages/server/src",
+    "check:backend": "npm run check:syntax",
+    "check:migrations": "node scripts/check-migrations.mjs"
   },
   "keywords": [
     "analytics",
@@ -32,6 +49,9 @@
     "real-time",
     "monorepo"
   ],
+  "overrides": {
+    "ws": "^8.23.2"
+  },
   "author": "heyshreee",
   "license": "MIT"
 }

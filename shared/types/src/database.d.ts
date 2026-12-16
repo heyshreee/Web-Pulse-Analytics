@@ -1,0 +1,1765 @@
+/**
+ * Supabase PostgreSQL Database schema definitions for WebPulse Analytics.
+ *
+ * Reconciles repository migrations (`supabase/migrations/*`), live production
+ * columns (e.g., `projects.is_pinned`, `projects.timezone`, `projects.notifications`,
+ * `notifications.is_read`, `usages.month`/`views`), and server controller/service
+ * column usage (`packages/server/src/*`).
+ */
+
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[];
+
+export interface GenericRelationship {
+  foreignKeyName: string;
+  columns: string[];
+  isOneToOne?: boolean;
+  referencedRelation: string;
+  referencedColumns: string[];
+}
+
+export interface Database {
+  public: {
+    Tables: {
+      activity_logs: {
+        Row: {
+          id: string;
+          user_id: string | null;
+          project_id: string | null;
+          action: string;
+          details: string | null;
+          status: string | null;
+          ip_address: string | null;
+          session_id: string | null;
+          resource: string | null;
+          user_agent: string | null;
+          entity_type: string | null;
+          entity_id: string | null;
+          metadata: Json | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id?: string | null;
+          project_id?: string | null;
+          action: string;
+          details?: string | null;
+          status?: string | null;
+          ip_address?: string | null;
+          session_id?: string | null;
+          resource?: string | null;
+          user_agent?: string | null;
+          entity_type?: string | null;
+          entity_id?: string | null;
+          metadata?: Json | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string | null;
+          project_id?: string | null;
+          action?: string;
+          details?: string | null;
+          status?: string | null;
+          ip_address?: string | null;
+          session_id?: string | null;
+          resource?: string | null;
+          user_agent?: string | null;
+          entity_type?: string | null;
+          entity_id?: string | null;
+          metadata?: Json | null;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'activity_logs_project_id_fkey';
+            columns: ['project_id'];
+            isOneToOne: false;
+            referencedRelation: 'projects';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'activity_logs_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'users';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      alert_events: {
+        Row: {
+          id: number;
+          alert_id: string;
+          triggered_at: string;
+          metric_value: number | null;
+          message: string | null;
+        };
+        Insert: {
+          id?: never;
+          alert_id: string;
+          triggered_at?: string;
+          metric_value?: number | null;
+          message?: string | null;
+        };
+        Update: {
+          id?: never;
+          alert_id?: string;
+          triggered_at?: string;
+          metric_value?: number | null;
+          message?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'alert_events_alert_id_fkey';
+            columns: ['alert_id'];
+            isOneToOne: false;
+            referencedRelation: 'alerts';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      alerts: {
+        Row: {
+          id: string;
+          project_id: string;
+          name: string;
+          metric: string;
+          condition: string;
+          threshold: number | null;
+          enabled: boolean;
+          last_triggered_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          project_id: string;
+          name: string;
+          metric: string;
+          condition: string;
+          threshold?: number | null;
+          enabled?: boolean;
+          last_triggered_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          project_id?: string;
+          name?: string;
+          metric?: string;
+          condition?: string;
+          threshold?: number | null;
+          enabled?: boolean;
+          last_triggered_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'alerts_project_id_fkey';
+            columns: ['project_id'];
+            isOneToOne: false;
+            referencedRelation: 'projects';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      alpha_feature_usage: {
+        Row: {
+          id: string;
+          user_id: string;
+          feature_key: string;
+          metadata: Json;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          feature_key: string;
+          metadata?: Json;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          feature_key?: string;
+          metadata?: Json;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'alpha_feature_usage_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'users';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      analytics_daily: {
+        Row: {
+          id: number;
+          project_id: string;
+          date: string;
+          visitors: number;
+          sessions: number;
+          page_views: number;
+          events: number;
+        };
+        Insert: {
+          id?: never;
+          project_id: string;
+          date: string;
+          visitors?: number;
+          sessions?: number;
+          page_views?: number;
+          events?: number;
+        };
+        Update: {
+          id?: never;
+          project_id?: string;
+          date?: string;
+          visitors?: number;
+          sessions?: number;
+          page_views?: number;
+          events?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'analytics_daily_project_id_fkey';
+            columns: ['project_id'];
+            isOneToOne: false;
+            referencedRelation: 'projects';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      api_keys: {
+        Row: {
+          id: string;
+          project_id: string;
+          name: string;
+          key_prefix: string;
+          key_hash: string;
+          last_used_at: string | null;
+          expires_at: string | null;
+          revoked_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          project_id: string;
+          name: string;
+          key_prefix: string;
+          key_hash: string;
+          last_used_at?: string | null;
+          expires_at?: string | null;
+          revoked_at?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          project_id?: string;
+          name?: string;
+          key_prefix?: string;
+          key_hash?: string;
+          last_used_at?: string | null;
+          expires_at?: string | null;
+          revoked_at?: string | null;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'api_keys_project_id_fkey';
+            columns: ['project_id'];
+            isOneToOne: false;
+            referencedRelation: 'projects';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      audit_logs: {
+        Row: {
+          id: string;
+          user_id: string | null;
+          action: string;
+          target: string | null;
+          details: Json | null;
+          metadata: Json | null;
+          ip_address: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id?: string | null;
+          action: string;
+          target?: string | null;
+          details?: Json | null;
+          metadata?: Json | null;
+          ip_address?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string | null;
+          action?: string;
+          target?: string | null;
+          details?: Json | null;
+          metadata?: Json | null;
+          ip_address?: string | null;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'audit_logs_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'users';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      counters: {
+        Row: {
+          id: string;
+          project_id: string;
+          key: string;
+          count: number;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          project_id: string;
+          key?: string;
+          count?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          project_id?: string;
+          key?: string;
+          count?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'counters_project_id_fkey';
+            columns: ['project_id'];
+            isOneToOne: false;
+            referencedRelation: 'projects';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      custom_dashboards: {
+        Row: {
+          id: string;
+          project_id: string | null;
+          user_id: string;
+          name: string;
+          layout: Json;
+          is_org_wide: boolean;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          project_id?: string | null;
+          user_id: string;
+          name: string;
+          layout?: Json;
+          is_org_wide?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          project_id?: string | null;
+          user_id?: string;
+          name?: string;
+          layout?: Json;
+          is_org_wide?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'custom_dashboards_project_id_fkey';
+            columns: ['project_id'];
+            isOneToOne: false;
+            referencedRelation: 'projects';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'custom_dashboards_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'users';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      events: {
+        Row: {
+          id: number;
+          project_id: string;
+          visitor_id: string | null;
+          session_id: string | null;
+          event_name: string;
+          event_category: string | null;
+          page_path: string | null;
+          properties: Json | null;
+          occurred_at: string;
+        };
+        Insert: {
+          id?: never;
+          project_id: string;
+          visitor_id?: string | null;
+          session_id?: string | null;
+          event_name: string;
+          event_category?: string | null;
+          page_path?: string | null;
+          properties?: Json | null;
+          occurred_at?: string;
+        };
+        Update: {
+          id?: never;
+          project_id?: string;
+          visitor_id?: string | null;
+          session_id?: string | null;
+          event_name?: string;
+          event_category?: string | null;
+          page_path?: string | null;
+          properties?: Json | null;
+          occurred_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'events_project_id_fkey';
+            columns: ['project_id'];
+            isOneToOne: false;
+            referencedRelation: 'projects';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'events_session_id_fkey';
+            columns: ['session_id'];
+            isOneToOne: false;
+            referencedRelation: 'sessions';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'events_visitor_id_fkey';
+            columns: ['visitor_id'];
+            isOneToOne: false;
+            referencedRelation: 'visitors';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      ingested_events: {
+        Row: {
+          id: number;
+          project_id: string;
+          event_id: string;
+          month: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: never;
+          project_id: string;
+          event_id: string;
+          month: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: never;
+          project_id?: string;
+          event_id?: string;
+          month?: string;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'ingested_events_project_id_fkey';
+            columns: ['project_id'];
+            isOneToOne: false;
+            referencedRelation: 'projects';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      notifications: {
+        Row: {
+          id: string;
+          user_id: string;
+          title: string;
+          message: string;
+          type: string;
+          is_read: boolean;
+          read: boolean | null;
+          action_url: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          title: string;
+          message: string;
+          type?: string;
+          is_read?: boolean;
+          read?: boolean | null;
+          action_url?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          title?: string;
+          message?: string;
+          type?: string;
+          is_read?: boolean;
+          read?: boolean | null;
+          action_url?: string | null;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      page_views: {
+        Row: {
+          id: string;
+          user_id: string | null;
+          project_id: string;
+          visitor_id: string | null;
+          session_id: string | null;
+          page_url: string | null;
+          path: string | null;
+          url: string | null;
+          title: string | null;
+          referrer: string | null;
+          viewed_at: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id?: string | null;
+          project_id: string;
+          visitor_id?: string | null;
+          session_id?: string | null;
+          page_url?: string | null;
+          path?: string | null;
+          url?: string | null;
+          title?: string | null;
+          referrer?: string | null;
+          viewed_at?: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string | null;
+          project_id?: string;
+          visitor_id?: string | null;
+          session_id?: string | null;
+          page_url?: string | null;
+          path?: string | null;
+          url?: string | null;
+          title?: string | null;
+          referrer?: string | null;
+          viewed_at?: string;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'page_views_project_id_fkey';
+            columns: ['project_id'];
+            isOneToOne: false;
+            referencedRelation: 'projects';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'page_views_session_id_fkey';
+            columns: ['session_id'];
+            isOneToOne: false;
+            referencedRelation: 'sessions';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'page_views_visitor_id_fkey';
+            columns: ['visitor_id'];
+            isOneToOne: false;
+            referencedRelation: 'visitors';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      payments: {
+        Row: {
+          id: string;
+          user_id: string | null;
+          amount: number;
+          currency: string;
+          status: string;
+          method: string;
+          plan_id: string | null;
+          provider_payment_id: string | null;
+          provider_order_id: string | null;
+          metadata: Json | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id?: string | null;
+          amount: number;
+          currency?: string;
+          status?: string;
+          method?: string;
+          plan_id?: string | null;
+          provider_payment_id?: string | null;
+          provider_order_id?: string | null;
+          metadata?: Json | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string | null;
+          amount?: number;
+          currency?: string;
+          status?: string;
+          method?: string;
+          plan_id?: string | null;
+          provider_payment_id?: string | null;
+          provider_order_id?: string | null;
+          metadata?: Json | null;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'payments_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'users';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      plans: {
+        Row: {
+          id: string;
+          name: string;
+          price: number | null;
+          price_usd: number | null;
+          price_inr: number | null;
+          interval: string | null;
+          monthly_events: number | null;
+          visitor_limit: number | null;
+          max_projects: number | null;
+          project_limit: number | null;
+          storage_limit: number | null;
+          retention_days: number | null;
+          allowed_origins: number | null;
+          allowed_origins_limit: number | null;
+          refresh_rate: number | null;
+          live_logs: boolean | null;
+          email_integrity: boolean | null;
+          share_report: number | null;
+          team_members_limit: number | null;
+          share_reports_limit: number | null;
+          share_link_expiry_days: number | null;
+          api_requests_per_minute: number | null;
+          ingestion_events_per_second: number | null;
+          ingestion_burst: number | null;
+          description: string | null;
+          features: Json;
+          limits: Json;
+          entitlements: Json;
+          access: Json;
+          created_at: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          id: string;
+          name: string;
+          price?: number | null;
+          price_usd?: number | null;
+          price_inr?: number | null;
+          interval?: string | null;
+          monthly_events?: number | null;
+          visitor_limit?: number | null;
+          max_projects?: number | null;
+          project_limit?: number | null;
+          storage_limit?: number | null;
+          retention_days?: number | null;
+          allowed_origins?: number | null;
+          allowed_origins_limit?: number | null;
+          refresh_rate?: number | null;
+          live_logs?: boolean | null;
+          email_integrity?: boolean | null;
+          share_report?: number | null;
+          team_members_limit?: number | null;
+          share_reports_limit?: number | null;
+          share_link_expiry_days?: number | null;
+          api_requests_per_minute?: number | null;
+          ingestion_events_per_second?: number | null;
+          ingestion_burst?: number | null;
+          description?: string | null;
+          features?: Json;
+          limits?: Json;
+          entitlements?: Json;
+          access?: Json;
+          created_at?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          name?: string;
+          price?: number | null;
+          price_usd?: number | null;
+          price_inr?: number | null;
+          interval?: string | null;
+          monthly_events?: number | null;
+          visitor_limit?: number | null;
+          max_projects?: number | null;
+          project_limit?: number | null;
+          storage_limit?: number | null;
+          retention_days?: number | null;
+          allowed_origins?: number | null;
+          allowed_origins_limit?: number | null;
+          refresh_rate?: number | null;
+          live_logs?: boolean | null;
+          email_integrity?: boolean | null;
+          share_report?: number | null;
+          team_members_limit?: number | null;
+          share_reports_limit?: number | null;
+          share_link_expiry_days?: number | null;
+          api_requests_per_minute?: number | null;
+          ingestion_events_per_second?: number | null;
+          ingestion_burst?: number | null;
+          description?: string | null;
+          features?: Json;
+          limits?: Json;
+          entitlements?: Json;
+          access?: Json;
+          created_at?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      profiles: {
+        Row: {
+          id: string;
+          full_name: string | null;
+          email: string | null;
+          avatar_url: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id: string;
+          full_name?: string | null;
+          email?: string | null;
+          avatar_url?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          full_name?: string | null;
+          email?: string | null;
+          avatar_url?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      project_invitations: {
+        Row: {
+          id: string;
+          project_id: string;
+          invited_by: string;
+          invited_email: string;
+          role: 'admin' | 'analyst' | 'viewer';
+          token_hash: string;
+          status: 'pending' | 'accepted' | 'rejected' | 'revoked' | 'expired';
+          expires_at: string;
+          responded_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          project_id: string;
+          invited_by: string;
+          invited_email: string;
+          role?: 'admin' | 'analyst' | 'viewer';
+          token_hash: string;
+          status?: 'pending' | 'accepted' | 'rejected' | 'revoked' | 'expired';
+          expires_at?: string;
+          responded_at?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          project_id?: string;
+          invited_by?: string;
+          invited_email?: string;
+          role?: 'admin' | 'analyst' | 'viewer';
+          token_hash?: string;
+          status?: 'pending' | 'accepted' | 'rejected' | 'revoked' | 'expired';
+          expires_at?: string;
+          responded_at?: string | null;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'project_invitations_invited_by_fkey';
+            columns: ['invited_by'];
+            isOneToOne: false;
+            referencedRelation: 'users';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'project_invitations_project_id_fkey';
+            columns: ['project_id'];
+            isOneToOne: false;
+            referencedRelation: 'projects';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      project_members: {
+        Row: {
+          id: string;
+          project_id: string;
+          user_id: string;
+          role: 'owner' | 'admin' | 'editor' | 'analyst' | 'viewer';
+          status: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          project_id: string;
+          user_id: string;
+          role?: 'owner' | 'admin' | 'editor' | 'analyst' | 'viewer';
+          status?: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          project_id?: string;
+          user_id?: string;
+          role?: 'owner' | 'admin' | 'editor' | 'analyst' | 'viewer';
+          status?: string;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'project_members_project_id_fkey';
+            columns: ['project_id'];
+            isOneToOne: false;
+            referencedRelation: 'projects';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      project_origins: {
+        Row: {
+          id: string;
+          project_id: string;
+          origin: string;
+          hostname: string;
+          status: 'pending' | 'verified' | 'blocked';
+          verification_method: 'dns_txt' | 'file' | 'legacy_migration' | null;
+          verification_token: string;
+          verified_at: string | null;
+          blocked_at: string | null;
+          last_checked_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          project_id: string;
+          origin: string;
+          hostname: string;
+          status?: 'pending' | 'verified' | 'blocked';
+          verification_method?: 'dns_txt' | 'file' | 'legacy_migration' | null;
+          verification_token: string;
+          verified_at?: string | null;
+          blocked_at?: string | null;
+          last_checked_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          project_id?: string;
+          origin?: string;
+          hostname?: string;
+          status?: 'pending' | 'verified' | 'blocked';
+          verification_method?: 'dns_txt' | 'file' | 'legacy_migration' | null;
+          verification_token?: string;
+          verified_at?: string | null;
+          blocked_at?: string | null;
+          last_checked_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'project_origins_project_id_fkey';
+            columns: ['project_id'];
+            isOneToOne: false;
+            referencedRelation: 'projects';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      project_settings: {
+        Row: {
+          project_id: string;
+          tracking_enabled: boolean;
+          anonymize_ip: boolean;
+          respect_dnt: boolean;
+          session_timeout_minutes: number;
+          retention_days: number;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          project_id: string;
+          tracking_enabled?: boolean;
+          anonymize_ip?: boolean;
+          respect_dnt?: boolean;
+          session_timeout_minutes?: number;
+          retention_days?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          project_id?: string;
+          tracking_enabled?: boolean;
+          anonymize_ip?: boolean;
+          respect_dnt?: boolean;
+          session_timeout_minutes?: number;
+          retention_days?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'project_settings_project_id_fkey';
+            columns: ['project_id'];
+            isOneToOne: true;
+            referencedRelation: 'projects';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      projects: {
+        Row: {
+          id: string;
+          name: string;
+          user_id: string | null;
+          owner_id: string | null;
+          tracking_id: string;
+          target_url: string | null;
+          allowed_origins: string | null;
+          is_active: boolean;
+          is_pinned: boolean | null;
+          timezone: string | null;
+          notifications: Json | null;
+          plan: string | null;
+          share_token: string | null;
+          is_public_shared: boolean;
+          slug: string | null;
+          domain: string | null;
+          environment: string;
+          description: string | null;
+          tracking_enabled: boolean;
+          archived_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          name: string;
+          user_id?: string | null;
+          owner_id?: string | null;
+          tracking_id: string;
+          target_url?: string | null;
+          allowed_origins?: string | null;
+          is_active?: boolean;
+          is_pinned?: boolean | null;
+          timezone?: string | null;
+          notifications?: Json | null;
+          plan?: string | null;
+          share_token?: string | null;
+          is_public_shared?: boolean;
+          slug?: string | null;
+          domain?: string | null;
+          environment?: string;
+          description?: string | null;
+          tracking_enabled?: boolean;
+          archived_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          name?: string;
+          user_id?: string | null;
+          owner_id?: string | null;
+          tracking_id?: string;
+          target_url?: string | null;
+          allowed_origins?: string | null;
+          is_active?: boolean;
+          is_pinned?: boolean | null;
+          timezone?: string | null;
+          notifications?: Json | null;
+          plan?: string | null;
+          share_token?: string | null;
+          is_public_shared?: boolean;
+          slug?: string | null;
+          domain?: string | null;
+          environment?: string;
+          description?: string | null;
+          tracking_enabled?: boolean;
+          archived_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      scheduled_reports: {
+        Row: {
+          id: string;
+          project_id: string;
+          user_id: string;
+          recipient_email: string;
+          cadence: 'daily' | 'weekly' | 'monthly';
+          format: 'csv' | 'pdf';
+          is_active: boolean;
+          last_sent_at: string | null;
+          last_status: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          project_id: string;
+          user_id: string;
+          recipient_email: string;
+          cadence?: 'daily' | 'weekly' | 'monthly';
+          format?: 'csv' | 'pdf';
+          is_active?: boolean;
+          last_sent_at?: string | null;
+          last_status?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          project_id?: string;
+          user_id?: string;
+          recipient_email?: string;
+          cadence?: 'daily' | 'weekly' | 'monthly';
+          format?: 'csv' | 'pdf';
+          is_active?: boolean;
+          last_sent_at?: string | null;
+          last_status?: string | null;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'scheduled_reports_project_id_fkey';
+            columns: ['project_id'];
+            isOneToOne: false;
+            referencedRelation: 'projects';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'scheduled_reports_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'users';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      sessions: {
+        Row: {
+          id: string;
+          project_id: string;
+          visitor_id: string | null;
+          session_id: string;
+          started_at: string;
+          ended_at: string | null;
+          last_activity_at: string;
+          duration_seconds: number | null;
+          page_views: number;
+          event_count: number;
+          entry_page: string | null;
+          exit_page: string | null;
+          referrer: string | null;
+          utm_source: string | null;
+          utm_medium: string | null;
+          utm_campaign: string | null;
+          device_type: string | null;
+          browser: string | null;
+          operating_system: string | null;
+          country_code: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          project_id: string;
+          visitor_id?: string | null;
+          session_id: string;
+          started_at?: string;
+          ended_at?: string | null;
+          last_activity_at?: string;
+          duration_seconds?: number | null;
+          page_views?: number;
+          event_count?: number;
+          entry_page?: string | null;
+          exit_page?: string | null;
+          referrer?: string | null;
+          utm_source?: string | null;
+          utm_medium?: string | null;
+          utm_campaign?: string | null;
+          device_type?: string | null;
+          browser?: string | null;
+          operating_system?: string | null;
+          country_code?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          project_id?: string;
+          visitor_id?: string | null;
+          session_id?: string;
+          started_at?: string;
+          ended_at?: string | null;
+          last_activity_at?: string;
+          duration_seconds?: number | null;
+          page_views?: number;
+          event_count?: number;
+          entry_page?: string | null;
+          exit_page?: string | null;
+          referrer?: string | null;
+          utm_source?: string | null;
+          utm_medium?: string | null;
+          utm_campaign?: string | null;
+          device_type?: string | null;
+          browser?: string | null;
+          operating_system?: string | null;
+          country_code?: string | null;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'sessions_project_id_fkey';
+            columns: ['project_id'];
+            isOneToOne: false;
+            referencedRelation: 'projects';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'sessions_visitor_id_fkey';
+            columns: ['visitor_id'];
+            isOneToOne: false;
+            referencedRelation: 'visitors';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      shared_reports: {
+        Row: {
+          id: string;
+          project_id: string;
+          user_id: string;
+          month: string;
+          token_hash: string;
+          report_title: string | null;
+          range_key: string;
+          snapshot_data: Json;
+          expires_at: string;
+          revoked_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          project_id: string;
+          user_id: string;
+          month: string;
+          token_hash: string;
+          report_title?: string | null;
+          range_key?: string;
+          snapshot_data?: Json;
+          expires_at: string;
+          revoked_at?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          project_id?: string;
+          user_id?: string;
+          month?: string;
+          token_hash?: string;
+          report_title?: string | null;
+          range_key?: string;
+          snapshot_data?: Json;
+          expires_at?: string;
+          revoked_at?: string | null;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'shared_reports_project_id_fkey';
+            columns: ['project_id'];
+            isOneToOne: false;
+            referencedRelation: 'projects';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'shared_reports_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'users';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      usages: {
+        Row: {
+          id: string;
+          user_id: string | null;
+          project_id: string | null;
+          month: string | null;
+          views: number | null;
+          event_type: string | null;
+          count: number | null;
+          period: string | null;
+          period_start: string | null;
+          period_end: string | null;
+          shared_reports_created: number;
+          alerts_sent: Json;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id?: string | null;
+          project_id?: string | null;
+          month?: string | null;
+          views?: number | null;
+          event_type?: string | null;
+          count?: number | null;
+          period?: string | null;
+          period_start?: string | null;
+          period_end?: string | null;
+          shared_reports_created?: number;
+          alerts_sent?: Json;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string | null;
+          project_id?: string | null;
+          month?: string | null;
+          views?: number | null;
+          event_type?: string | null;
+          count?: number | null;
+          period?: string | null;
+          period_start?: string | null;
+          period_end?: string | null;
+          shared_reports_created?: number;
+          alerts_sent?: Json;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'usages_project_id_fkey';
+            columns: ['project_id'];
+            isOneToOne: false;
+            referencedRelation: 'projects';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'usages_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'users';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      user_sessions: {
+        Row: {
+          id: string;
+          user_id: string;
+          token_id: string;
+          purpose: string;
+          user_agent: string | null;
+          ip: string | null;
+          created_at: string;
+          last_seen_at: string;
+          expires_at: string;
+          revoked_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          token_id: string;
+          purpose?: string;
+          user_agent?: string | null;
+          ip?: string | null;
+          created_at?: string;
+          last_seen_at?: string;
+          expires_at: string;
+          revoked_at?: string | null;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          token_id?: string;
+          purpose?: string;
+          user_agent?: string | null;
+          ip?: string | null;
+          created_at?: string;
+          last_seen_at?: string;
+          expires_at?: string;
+          revoked_at?: string | null;
+        };
+        Relationships: [];
+      };
+      users: {
+        Row: {
+          id: string;
+          email: string;
+          password_hash: string | null;
+          name: string | null;
+          role: string;
+          is_verified: boolean;
+          plan: string;
+          plan_id: string | null;
+          otp_code: string | null;
+          otp_expires_at: string | null;
+          reset_token: string | null;
+          reset_token_expires_at: string | null;
+          google_id: string | null;
+          avatar_url: string | null;
+          bio: string | null;
+          timezone: string | null;
+          language: string | null;
+          job_title: string | null;
+          notification_preferences: Json | null;
+          linked_accounts: Json | null;
+          storage_used: number | null;
+          storage_limit: number | null;
+          alpha_revoked: boolean;
+          alpha_flags: Json;
+          razorpay_customer_id: string | null;
+          razorpay_subscription_id: string | null;
+          telegram_chat_id: string | null;
+          telegram_bot_token: string | null;
+          telegram_notifications_enabled: boolean;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          email: string;
+          password_hash?: string | null;
+          name?: string | null;
+          role?: string;
+          is_verified?: boolean;
+          plan?: string;
+          plan_id?: string | null;
+          otp_code?: string | null;
+          otp_expires_at?: string | null;
+          reset_token?: string | null;
+          reset_token_expires_at?: string | null;
+          google_id?: string | null;
+          avatar_url?: string | null;
+          bio?: string | null;
+          timezone?: string | null;
+          language?: string | null;
+          job_title?: string | null;
+          notification_preferences?: Json | null;
+          linked_accounts?: Json | null;
+          storage_used?: number | null;
+          storage_limit?: number | null;
+          alpha_revoked?: boolean;
+          alpha_flags?: Json;
+          razorpay_customer_id?: string | null;
+          razorpay_subscription_id?: string | null;
+          telegram_chat_id?: string | null;
+          telegram_bot_token?: string | null;
+          telegram_notifications_enabled?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          email?: string;
+          password_hash?: string | null;
+          name?: string | null;
+          role?: string;
+          is_verified?: boolean;
+          plan?: string;
+          plan_id?: string | null;
+          otp_code?: string | null;
+          otp_expires_at?: string | null;
+          reset_token?: string | null;
+          reset_token_expires_at?: string | null;
+          google_id?: string | null;
+          avatar_url?: string | null;
+          bio?: string | null;
+          timezone?: string | null;
+          language?: string | null;
+          job_title?: string | null;
+          notification_preferences?: Json | null;
+          linked_accounts?: Json | null;
+          storage_used?: number | null;
+          storage_limit?: number | null;
+          alpha_revoked?: boolean;
+          alpha_flags?: Json;
+          razorpay_customer_id?: string | null;
+          razorpay_subscription_id?: string | null;
+          telegram_chat_id?: string | null;
+          telegram_bot_token?: string | null;
+          telegram_notifications_enabled?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      visitors: {
+        Row: {
+          id: string;
+          user_id: string | null;
+          project_id: string | null;
+          session_id: string | null;
+          ip_address: string | null;
+          user_agent: string | null;
+          page_url: string | null;
+          referrer: string | null;
+          device_type: string | null;
+          browser: string | null;
+          browser_version: string | null;
+          os: string | null;
+          operating_system: string | null;
+          operating_system_version: string | null;
+          country: string | null;
+          country_code: string | null;
+          country_name: string | null;
+          city: string | null;
+          region: string | null;
+          language: string | null;
+          visitor_hash: string | null;
+          utm_source: string | null;
+          utm_medium: string | null;
+          utm_campaign: string | null;
+          is_active: boolean;
+          first_seen_at: string;
+          last_seen_at: string;
+          last_seen: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id?: string | null;
+          project_id?: string | null;
+          session_id?: string | null;
+          ip_address?: string | null;
+          user_agent?: string | null;
+          page_url?: string | null;
+          referrer?: string | null;
+          device_type?: string | null;
+          browser?: string | null;
+          browser_version?: string | null;
+          os?: string | null;
+          operating_system?: string | null;
+          operating_system_version?: string | null;
+          country?: string | null;
+          country_code?: string | null;
+          country_name?: string | null;
+          city?: string | null;
+          region?: string | null;
+          language?: string | null;
+          visitor_hash?: string | null;
+          utm_source?: string | null;
+          utm_medium?: string | null;
+          utm_campaign?: string | null;
+          is_active?: boolean;
+          first_seen_at?: string;
+          last_seen_at?: string;
+          last_seen?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string | null;
+          project_id?: string | null;
+          session_id?: string | null;
+          ip_address?: string | null;
+          user_agent?: string | null;
+          page_url?: string | null;
+          referrer?: string | null;
+          device_type?: string | null;
+          browser?: string | null;
+          browser_version?: string | null;
+          os?: string | null;
+          operating_system?: string | null;
+          operating_system_version?: string | null;
+          country?: string | null;
+          country_code?: string | null;
+          country_name?: string | null;
+          city?: string | null;
+          region?: string | null;
+          language?: string | null;
+          visitor_hash?: string | null;
+          utm_source?: string | null;
+          utm_medium?: string | null;
+          utm_campaign?: string | null;
+          is_active?: boolean;
+          first_seen_at?: string;
+          last_seen_at?: string;
+          last_seen?: string | null;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'visitors_project_id_fkey';
+            columns: ['project_id'];
+            isOneToOne: false;
+            referencedRelation: 'projects';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      webhook_deliveries: {
+        Row: {
+          id: string;
+          webhook_id: string;
+          project_id: string;
+          event_type: string;
+          status: 'pending' | 'success' | 'failed';
+          attempt_count: number;
+          http_status: number | null;
+          error_message: string | null;
+          next_retry_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          webhook_id: string;
+          project_id: string;
+          event_type: string;
+          status?: 'pending' | 'success' | 'failed';
+          attempt_count?: number;
+          http_status?: number | null;
+          error_message?: string | null;
+          next_retry_at?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          webhook_id?: string;
+          project_id?: string;
+          event_type?: string;
+          status?: 'pending' | 'success' | 'failed';
+          attempt_count?: number;
+          http_status?: number | null;
+          error_message?: string | null;
+          next_retry_at?: string | null;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'webhook_deliveries_project_id_fkey';
+            columns: ['project_id'];
+            isOneToOne: false;
+            referencedRelation: 'projects';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'webhook_deliveries_webhook_id_fkey';
+            columns: ['webhook_id'];
+            isOneToOne: false;
+            referencedRelation: 'webhooks';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      webhooks: {
+        Row: {
+          id: string;
+          project_id: string;
+          user_id: string;
+          url: string;
+          events: string[];
+          secret_hash: string;
+          secret_prefix: string;
+          is_active: boolean;
+          last_triggered_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          project_id: string;
+          user_id: string;
+          url: string;
+          events?: string[];
+          secret_hash: string;
+          secret_prefix: string;
+          is_active?: boolean;
+          last_triggered_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          project_id?: string;
+          user_id?: string;
+          url?: string;
+          events?: string[];
+          secret_hash?: string;
+          secret_prefix?: string;
+          is_active?: boolean;
+          last_triggered_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'webhooks_project_id_fkey';
+            columns: ['project_id'];
+            isOneToOne: false;
+            referencedRelation: 'projects';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'webhooks_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'users';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+    };
+    Views: Record<string, never>;
+    Functions: {
+      apply_captured_payment: {
+        Args: { p_user: string; p_plan: string; p_amount: number; p_payment: string; p_order: string };
+        Returns: boolean;
+      };
+      has_project_access: {
+        Args: { p_id: string };
+        Returns: boolean;
+      };
+      increment_project_counter: {
+        Args: { p_id: string };
+        Returns: undefined;
+      };
+      consume_monthly_event_quota: {
+        Args: {
+          p_user_id: string;
+          p_project_id: string;
+          p_month: string;
+          p_limit: number;
+          p_event_id?: string | null;
+        };
+        Returns: Json;
+      };
+      check_shared_report_quota: {
+        Args: {
+          p_user_id: string;
+          p_month: string;
+          p_limit: number;
+        };
+        Returns: Json;
+      };
+      cleanup_expired_analytics: {
+        Args: { p_now?: string };
+        Returns: Json;
+      };
+      get_dashboard_summary: {
+        Args: { p_project_id: string | null; p_start: string; p_end: string };
+        Returns: Json;
+      };
+      get_dashboard_comparison: {
+        Args: { p_project_id: string | null; p_start: string; p_end: string };
+        Returns: Json;
+      };
+      get_visitors_timeseries: {
+        Args: {
+          p_project_id: string | null;
+          p_start: string;
+          p_end: string;
+          p_interval?: string;
+        };
+        Returns: Json;
+      };
+      get_live_visitors: {
+        Args: { p_project_id: string | null };
+        Returns: Json;
+      };
+      get_traffic_sources: {
+        Args: { p_project_id: string | null; p_start: string; p_end: string };
+        Returns: Json;
+      };
+      get_top_pages: {
+        Args: {
+          p_project_id: string | null;
+          p_start: string;
+          p_end: string;
+          p_limit?: number;
+        };
+        Returns: Json;
+      };
+      get_geography: {
+        Args: { p_project_id: string | null; p_start: string; p_end: string };
+        Returns: Json;
+      };
+      get_devices: {
+        Args: { p_project_id: string | null; p_start: string; p_end: string };
+        Returns: Json;
+      };
+      get_browsers: {
+        Args: { p_project_id: string | null; p_start: string; p_end: string };
+        Returns: Json;
+      };
+      get_operating_systems: {
+        Args: { p_project_id: string | null; p_start: string; p_end: string };
+        Returns: Json;
+      };
+      get_event_summary: {
+        Args: { p_project_id: string | null; p_start: string; p_end: string };
+        Returns: Json;
+      };
+    };
+    Enums: Record<string, never>;
+    CompositeTypes: Record<string, never>;
+  };
+}
+
+export type PublicSchema = Database['public'];
+export type TableName = keyof PublicSchema['Tables'];
+export type DbFunctions = PublicSchema['Functions'];
+
+export type Tables<T extends TableName> = PublicSchema['Tables'][T]['Row'];
+export type TablesInsert<T extends TableName> = PublicSchema['Tables'][T]['Insert'];
+export type TablesUpdate<T extends TableName> = PublicSchema['Tables'][T]['Update'];

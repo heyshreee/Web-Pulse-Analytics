@@ -1,19 +1,22 @@
 # Gitleaks configuration
 #
-# The default rules are extended, not replaced — only the exceptions below
-# are added on top of them.
+# The default rules are extended, not replaced — only explicit documentation
+# and test placeholders are allowlisted below. Never allowlist .env files or
+# source directories broadly.
 
 [extend]
 useDefault = true
 
 [allowlist]
-description = "Documentation placeholder for the public tracking ID"
+description = "Explicit documentation and test-suite placeholder literals"
 regexes = [
-  # The help centre and the API reference show copy-pasteable curl examples.
-  # The value in the `x-api-key` header is one of these literal
-  # placeholders, not a real key — the tracking ID is a public identifier by
-  # design. The default `curl-auth-header` rule cannot tell the two apart.
+  # Documentation curl examples use literal placeholders for the tracking ID / API key.
   '''YOUR_TRACKING_ID''',
   '''YOUR_API_KEY''',
+  # Documented placeholders in .env.example and test fixtures.
+  '''replace-with-a-strong-random-string''',
+  '''wpk_test_secret_1234567890abcdef1234567890''',
+  '''test-only-service-key''',
+  '''test-only-razorpay-secret''',
+  '''test-only-resend-key''',
 ]
-

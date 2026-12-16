@@ -82,10 +82,9 @@ jobs:
           echo "dry_run=$DRY_RUN" >> "$GITHUB_OUTPUT"
 
           # Determine application targets based on architecture rules:
-          # - Production: marketing, v1, backend (V2 is NEVER deployed to production; V1 is stable)
-          # - Beta: v2 only (marketing, v1, backend are NOT deployed to beta)
-          # - Development: all apps preview
-
+          # - Production: packages/marketing, packages/web-v1, packages/server (V2 is NEVER deployed to production)
+          # - Beta: packages/web-v2 only
+          # - Development: all workspace apps preview
           DEPLOY_MARKETING="false"
           DEPLOY_V1="false"
           DEPLOY_V2="false"
@@ -96,17 +95,16 @@ jobs:
             if [ "$INPUT_TARGET" = "all" ] || [ "$INPUT_TARGET" = "v1" ]; then DEPLOY_V1="true"; fi
             if [ "$INPUT_TARGET" = "all" ] || [ "$INPUT_TARGET" = "backend" ]; then DEPLOY_BACKEND="true"; fi
             if [ "$INPUT_TARGET" = "v2" ]; then
-              echo "::error::Target 'v2' cannot be deployed to 'production'! V2 is strictly beta. Production dashboard is V1."
+              echo "::error::Target 'v2' (packages/web-v2) cannot be deployed to 'production'! V2 is strictly beta. Production dashboard is V1."
               exit 1
             fi
           elif [ "$ENV" = "beta" ]; then
             if [ "$INPUT_TARGET" = "all" ] || [ "$INPUT_TARGET" = "v2" ]; then DEPLOY_V2="true"; fi
             if [ "$INPUT_TARGET" = "marketing" ] || [ "$INPUT_TARGET" = "v1" ] || [ "$INPUT_TARGET" = "backend" ]; then
-              echo "::error::Target '$INPUT_TARGET' cannot be deployed to 'beta'. Beta is reserved exclusively for the V2 Beta Dashboard."
+              echo "::error::Target '$INPUT_TARGET' cannot be deployed to 'beta'. Beta is reserved exclusively for packages/web-v2."
               exit 1
             fi
           else
-            # Development previews
             if [ "$INPUT_TARGET" = "all" ] || [ "$INPUT_TARGET" = "marketing" ]; then DEPLOY_MARKETING="true"; fi
             if [ "$INPUT_TARGET" = "all" ] || [ "$INPUT_TARGET" = "v1" ]; then DEPLOY_V1="true"; fi
             if [ "$INPUT_TARGET" = "all" ] || [ "$INPUT_TARGET" = "v2" ]; then DEPLOY_V2="true"; fi
@@ -177,11 +175,11 @@ jobs:
           ENV="${{ needs.resolve.outputs.environment }}"
           echo "## 📊 WebPulse Deployment Pipeline Status" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo "| Pipeline Component | Target Environment | Status |" >> "$GITHUB_STEP_SUMMARY"
-          echo "|---|---|---|" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **Marketing Site** | \`$ENV\` | \`${{ needs.marketing.result || 'Skipped' }}\` |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **V1 Stable Dashboard** | \`$ENV\` | \`${{ needs.v1.result || 'Skipped' }}\` |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **V2 Beta Dashboard** | \`$ENV\` | \`${{ needs.v2.result || 'Skipped' }}\` |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **Backend API** | \`$ENV\` | \`${{ needs.backend.result || 'Skipped' }}\` |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Pipeline Component | Package | Target Environment | Status |" >> "$GITHUB_STEP_SUMMARY"
+          echo "|---|---|---|---|" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Marketing Site** | \`packages/marketing\` | \`$ENV\` | \`${{ needs.marketing.result || 'Skipped' }}\` |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **V1 Stable Dashboard** | \`packages/web-v1\` | \`$ENV\` | \`${{ needs.v1.result || 'Skipped' }}\` |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **V2 Beta Dashboard** | \`packages/web-v2\` | \`$ENV\` | \`${{ needs.v2.result || 'Skipped' }}\` |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Backend API** | \`packages/server\` | \`$ENV\` | \`${{ needs.backend.result || 'Skipped' }}\` |" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           echo "Commit: \`${{ github.sha }}\` on ref \`${{ github.ref }}\` (Triggered via \`${{ github.event_name }}\`)" >> "$GITHUB_STEP_SUMMARY"

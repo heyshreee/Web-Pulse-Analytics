@@ -1,32 +1,44 @@
 # CODEOWNERS
 #
-# Reviewers are required for sensitive areas. Replace the placeholder handle
-# (@heyshreee) with the actual maintainers for each area as the team grows.
+# Reviewers are required for sensitive areas across the WebPulse Analytics monorepo.
+# Replace @heyshreee with team handles as maintainers are added.
 #
 # Syntax: <path pattern> <@owner> ...
 
 # Default owner for everything not matched below
-*                                   @heyshreee
+*                                                   @heyshreee
 
 # ---- Security-sensitive areas (explicit review required) ----
 
-# Backend authorization, auth flows, and middleware
-/backend/src/middleware/            @heyshreee
-/backend/src/controllers/auth.controller.js   @heyshreee
-/backend/src/utils/jwt.js           @heyshreee
+# Backend authorization, auth flows, and middlewares
+/packages/server/src/middlewares/                   @heyshreee
+/packages/server/src/controllers/auth.controller.js @heyshreee
+/packages/server/src/utils/jwt.js                   @heyshreee
 
-# Tracking ingestion (untrusted public input)
-/backend/src/controllers/visitor.controller.js   @heyshreee
-/backend/src/routes/v1/track.routes.js           @heyshreee
-/backend/src/middleware/trackingCors.js          @heyshreee
+# Tracking ingestion & browser SDK (untrusted public input)
+/packages/server/src/controllers/visitor.controller.js @heyshreee
+/packages/server/src/routes/v1/track.routes.js         @heyshreee
+/packages/server/src/middlewares/trackingCors.js       @heyshreee
+/packages/tracker/                                     @heyshreee
 
-# Database schema, policies, and migrations
-/supabase/                          @heyshreee
+# Shared contracts, types, and security utilities
+/shared/                                            @heyshreee
 
-# CI, release, and security workflows
-/.github/workflows/                 @heyshreee
-/.github/CODEOWNERS                 @heyshreee
-/SECURITY.md                        @heyshreee
+# Frontend applications (preserve V1 vs V2 isolation)
+/packages/web-v1/                                   @heyshreee
+/packages/web-v2/                                   @heyshreee
+/packages/marketing/                                @heyshreee
 
-# Deployment and environment templates
-/.env.example                       @heyshreee
+# Database schema, RLS policies, seed, and migrations
+/supabase/                                          @heyshreee
+
+# CI/CD, Docker, automation scripts, and security templates
+/.github/                                           @heyshreee
+/scripts/                                           @heyshreee
+/packages/server/Dockerfile                         @heyshreee
+/docker-compose.yml                                 @heyshreee
+/SECURITY.md                                        @heyshreee
+/.env.example                                       @heyshreee
+/.gitleaks.toml                                     @heyshreee
+/package.json                                       @heyshreee
+/package-lock.json                                  @heyshreee

@@ -29,8 +29,9 @@ jobs:
           stale-pr-message: >
             This pull request has been inactive for 30 days and is now marked as stale.
             Add a comment if it is still in progress.
-          # Never auto-close security reports or active roadmap work.
-          exempt-issue-labels: 'security,good first issue,help wanted,roadmap,v1-stabilization,v2-ui,pinned'
-          exempt-pr-labels: 'security,pinned,work-in-progress'
+          # Never auto-close security reports, breaking changes, or pinned work.
+          # All labels listed here must exist in .github/labels.yml.
+          exempt-issue-labels: 'security,good first issue,help wanted,breaking change,pinned'
+          exempt-pr-labels: 'security,breaking change,pinned,work-in-progress'
           exempt-all-milestones: true
           remove-stale-when-updated: true

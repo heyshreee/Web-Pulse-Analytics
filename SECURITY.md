@@ -1,83 +1,78 @@
 # Security Policy
 
-We take the security of Web Pulse Analytics and its users seriously. Thank you for
-helping keep the project and its users safe.
+We take the security of WebPulse Analytics and its users seriously. Thank you for helping keep the project and its users safe.
 
-## Reporting a vulnerability
+## Reporting a Vulnerability
 
-**Please do not report security vulnerabilities through public GitHub issues,
-pull requests, or discussions.**
+**Please do not report security vulnerabilities through public GitHub issues, pull requests, or discussions.**
 
 Report privately using one of these channels:
 
-1. **GitHub private vulnerability reporting** (preferred):
+1. **GitHub Private Vulnerability Reporting** (preferred):
    [Report a vulnerability](https://github.com/heyshreee/Web-Pulse-Analytics/security/advisories/new)
-2. If you cannot use the link above, contact the maintainer
-   [`@heyshreee`](https://github.com/heyshreee) privately and ask for a secure channel.
+2. If you cannot use the link above, contact the maintainer [`@heyshreee`](https://github.com/heyshreee) privately and ask for a secure channel.
 
-### What to include
+### What to Include
 
 - A description of the issue and its impact
-- Affected component and, if possible, the affected version/commit
+- Affected workspace package (`packages/*` / `shared/*`) and, if possible, the affected version or commit SHA
 - Step-by-step reproduction or a minimal proof of concept
-- Any conditions required to exploit it
+- Any preconditions required to exploit it
 
-Do **not** include real visitor data, credentials, or other users' private
-information.
+Do **not** include real visitor data, credentials, `.env` contents, or other users' private information.
 
-### What to expect
+### What to Expect
 
 - **Acknowledgement** within 3 business days
 - An initial assessment and severity estimate within 7 business days
-- Updates as we investigate, and coordination on disclosure timing
-- Credit in the release notes if you would like it
+- Updates as we investigate and coordination on disclosure timing
+- Credit in the release notes if desired
 
-Please give us reasonable time to release a fix before public disclosure. We will
-not pursue legal action against researchers who act in good faith and follow this
-policy.
+Please give us reasonable time to release a fix before public disclosure.
 
-## Supported versions
+---
 
-Security fixes are provided for the latest stable release on `main` and actively integrated on `development`.
+## Supported Versions
+
+Security fixes target the latest stable release on `main` and are actively integrated on `development`:
 
 | Branch / Track | Supported | Status & Description |
-| --- | :---: | --- |
-| `main` (`v1.0.0` / Latest release) | ✅ | Stable production release (`apps/v1` dashboard) |
-| `development` | ✅ | Active integration and pre-release branch |
-| `beta` | ℹ️ | Planned staging track for upcoming V2 beta testing |
-| Historical untagged commits | ❌ | Not supported; please upgrade to `main` |
+| :--- | :---: | :--- |
+| `main` (`v1.0.0` / Latest release) | ✅ | Stable production release (`packages/web-v1`, `packages/marketing`, `packages/server`) |
+| `development` | ✅ | Active monorepo integration branch (`packages/*`, `shared/*`) |
+| `beta` | ℹ️ | Planned / pre-configured staging track for `packages/web-v2` Beta Observatory |
+| Historical untagged commits | ❌ | Not supported; upgrade to `main` |
 
 > [!NOTE]
-> There are no independent `v1` or `v2` git branches. V1 and V2 exist as isolated workspace applications inside the monorepo under `apps/v1` and `apps/v2`.
+> There are no independent `v1` or `v2` git branches. V1 (`packages/web-v1`) and V2 (`packages/web-v2`) coexist as isolated npm workspace packages in the monorepo.
 
-If you depend on a specific commit, please state it in your report.
+---
 
-## How fixes are handled
+## How Fixes Are Handled
 
-1. We confirm the report and assign a severity.
-2. A fix is developed on a private branch and reviewed by a code owner.
-3. Where relevant, we add a regression test so the issue cannot silently return.
-4. A patched release is published and the advisory is disclosed, crediting the
-   reporter (unless they prefer to remain anonymous).
+1. Confirm the report and assign severity.
+2. Develop the fix privately and verify with regression tests across affected workspaces.
+3. Publish a patched release and advisory, crediting the reporter unless anonymity is requested.
 
-## Hardening already in place
+---
 
-- Authentication via JWT with CSRF protection on non-GET API routes
-- Rate limiting on tracking and other abuse-prone endpoints
-- Restricted CORS for tracking ingestion
-- Helmet security headers
-- **Row Level Security (RLS)** on Supabase tables that hold user/visitor data
-- Secrets supplied via environment variables only — never committed
+## Hardening Already in Place
 
-See [docs/security.md](docs/security.md) for the full posture and the areas we are
-still hardening.
+- **Authentication & Revocable Sessions:** `HttpOnly` JWTs (`SameSite=Lax`, `Secure` in production, optional `COOKIE_DOMAIN`) with `purpose` claim enforcement and server-side revocation in `public.user_sessions` (`jti`).
+- **CSRF & Origin Allowlisting:** `X-Requested-With` enforcement on cookie-authenticated non-GET `/api/v1/*` routes; explicit `apiCors` + Socket.IO `allowRequest` origin allowlist (`403 CORS_ORIGIN_DENIED`).
+- **Tracking & SDK XSS Protection:** `@webpulse/tracker` strict `isValidTrackingId` validation, `safeJsonLiteral` escaping, `resolveTrackerApiBaseUrl` host allowlist, isolated non-credentialed `trackingCors`, exact verified `project_origins`, and `STRICT_ORIGIN_VERIFICATION` support.
+- **Rate Limiting & SSRF Defense:** Account, credential, verification, plan RPM, and per-project token-bucket ingestion rate limits honoring `req.ip`; delivery-time DNS SSRF validation (`assertSafeWebhookTarget`) on webhooks.
+- **Database Isolation:** Row Level Security (`RLS`) enabled on all 30 `public.*` tables in Supabase; `SUPABASE_SERVICE_KEY` strictly server-side in `packages/server`.
+- **Automated Static & Secret Scanning:** CodeQL, Gitleaks (`.gitleaks.toml`), `npm audit`, Dependency Review, and `scripts/check-env.js` leak guards.
 
-## Repository security features
+See [docs/security/security-audit.md](docs/security/security-audit.md) for the complete 16-area security posture, fixed controls, and remaining operational risks.
 
-Maintainers should keep the following enabled in GitHub settings:
+---
+
+## Repository Security Features
+
+Maintainers should keep enabled in GitHub repository settings:
 
 - **Private vulnerability reporting**
 - **Dependabot alerts** and **Dependabot security updates**
 - **Secret scanning** and **push protection**
-
-These supplement — but do not replace — the workflows in `.github/workflows/`.

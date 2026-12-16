@@ -1,18 +1,7 @@
-# Standard repository labels for Web Pulse Analytics
+# Standard repository labels for WebPulse Analytics
 # Compatible with GitHub label management tools (e.g. github-label-sync)
 
-- name: 'bug'
-  color: 'd73a4a'
-  description: "Something isn't working as intended"
-
-- name: 'enhancement'
-  color: 'a2eeef'
-  description: 'New feature or request'
-
-- name: 'security'
-  color: 'b60205'
-  description: 'Security hardening or vulnerability fix'
-
+# Phase 7.5 core taxonomy
 - name: 'good first issue'
   color: '7057ff'
   description: 'Good for newcomers'
@@ -21,22 +10,71 @@
   color: '008672'
   description: 'Extra attention or community help is needed'
 
-- name: 'dependencies'
-  color: '0366d6'
-  description: 'Pull requests that update a dependency file'
+- name: 'bug'
+  color: 'd73a4a'
+  description: "Something isn't working as intended"
+
+- name: 'feature'
+  color: 'a2eeef'
+  description: 'New feature or enhancement request'
+
+- name: 'enhancement'
+  color: '84b6eb'
+  description: 'Improvement to an existing capability'
 
 - name: 'documentation'
   color: '0075ca'
   description: 'Improvements or additions to documentation'
 
+- name: 'security'
+  color: 'b60205'
+  description: 'Security hardening or vulnerability fix'
+
+- name: 'frontend'
+  color: '1d76db'
+  description: 'Changes affecting web-v1, web-v2, or marketing packages'
+
+- name: 'backend'
+  color: '5319e7'
+  description: 'Changes affecting packages/server or shared API contracts'
+
+- name: 'tracker'
+  color: 'fbca04'
+  description: 'Changes affecting @webpulse/tracker SDK or event ingestion'
+
+- name: 'database'
+  color: '0e8a16'
+  description: 'Supabase schema, migrations, or RLS policies'
+
+- name: 'breaking change'
+  color: 'b60205'
+  description: 'Introduces breaking API, SDK, or schema changes'
+
+# Workflow & triage labels
+- name: 'dependencies'
+  color: '0366d6'
+  description: 'Pull requests that update a dependency file'
+
 - name: 'ci'
   color: 'e99695'
-  description: 'CI/CD workflows and automated checks'
+  description: 'CI/CD workflows, Docker, and automation scripts'
 
 - name: 'refactor'
   color: 'cfd3d7'
-  description: 'Code refactoring without feature or bug changes'
+  description: 'Code refactoring without behavior changes'
 
 - name: 'needs-triage'
   color: 'ededed'
   description: 'Awaiting maintainer review'
+
+- name: 'stale'
+  color: 'cccccc'
+  description: 'Inactive issue or pull request marked by stale workflow'
+
+- name: 'pinned'
+  color: 'fef2c0'
+  description: 'Keep open; exempt from automated stale closure'
+
+- name: 'work-in-progress'
+  color: 'd4c5f9'
+  description: 'Active work in progress; exempt from stale closure'

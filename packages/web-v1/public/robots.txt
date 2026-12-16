@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://app.webpulseanalytics.tech/sitemap.xml

@@ -1,86 +1,25 @@
 version: 2
 updates:
-  # Marketing website (React + Vite)
+  # Root npm workspaces (packages/* and shared/* via root package-lock.json)
   - package-ecosystem: npm
-    directory: /apps/marketing
+    directory: /
     schedule:
       interval: weekly
       day: monday
     open-pull-requests-limit: 0
     labels:
       - dependencies
-      - marketing
     commit-message:
       prefix: 'chore(deps)'
     groups:
-      marketing-minor-patch:
+      workspace-minor-patch:
         patterns: ['*']
         update-types: ['minor', 'patch']
     ignore:
-      - dependency-name: "*"
-        update-types: ["version-update:semver-major"]
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
 
-  # V1 dashboard (React + Vite)
-  - package-ecosystem: npm
-    directory: /apps/v1
-    schedule:
-      interval: weekly
-      day: monday
-    open-pull-requests-limit: 0
-    labels:
-      - dependencies
-      - v1
-    commit-message:
-      prefix: 'chore(deps)'
-    groups:
-      v1-minor-patch:
-        patterns: ['*']
-        update-types: ['minor', 'patch']
-    ignore:
-      - dependency-name: "*"
-        update-types: ["version-update:semver-major"]
-
-  # V2 dashboard (React + Vite)
-  - package-ecosystem: npm
-    directory: /apps/v2
-    schedule:
-      interval: weekly
-      day: monday
-    open-pull-requests-limit: 0
-    labels:
-      - dependencies
-      - v2
-    commit-message:
-      prefix: 'chore(deps)'
-    groups:
-      v2-minor-patch:
-        patterns: ['*']
-        update-types: ['minor', 'patch']
-    ignore:
-      - dependency-name: "*"
-        update-types: ["version-update:semver-major"]
-
-  # Backend (Express + Socket.IO)
-  - package-ecosystem: npm
-    directory: /backend
-    schedule:
-      interval: weekly
-      day: monday
-    open-pull-requests-limit: 0
-    labels:
-      - dependencies
-      - backend
-    commit-message:
-      prefix: 'chore(deps)'
-    groups:
-      backend-minor-patch:
-        patterns: ['*']
-        update-types: ['minor', 'patch']
-    ignore:
-      - dependency-name: "*"
-        update-types: ["version-update:semver-major"]
-
-  # GitHub Actions
+  # GitHub Actions workflows
   - package-ecosystem: github-actions
     directory: /
     schedule:
@@ -97,5 +36,5 @@ updates:
         patterns: ['*']
         update-types: ['minor', 'patch']
     ignore:
-      - dependency-name: "*"
-        update-types: ["version-update:semver-major"]
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']

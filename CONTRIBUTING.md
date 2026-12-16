@@ -1,358 +1,235 @@
-# Contributing to Web Pulse Analytics
+# Contributing to WebPulse Analytics
 
-Thanks for your interest in improving Web Pulse Analytics! This guide explains how to
-set up the project, how we work, and what we expect from contributions.
+Thanks for contributing to WebPulse Analytics! This guide covers our <5 minute local setup, npm workspaces structure, credential requirements, quality checks, labels, and PR workflow.
 
-Web Pulse Analytics is an early-stage project. We take correctness, security, and
-reviewable history seriously, and we would rather merge a small, well-tested change
-than a large, unclear one.
+- [Quickstart (<5 Minutes)](#quickstart-5-minutes)
+- [Credential Requirements by Package](#credential-requirements-by-package)
+- [Workspace Commands & Local Ports](#workspace-commands--local-ports)
+- [Testing, Lint, Typecheck & Build](#testing-lint-typecheck--build)
+- [Local Database Setup](#local-database-setup)
+- [Branching & Pull Request Workflow](#branching--pull-request-workflow)
+- [Labels & Issue Hygiene (Phase 7.5 / Issue #121)](#labels--issue-hygiene-phase-75--issue-121)
+- [Dependencies & Dependabot Policy](#dependencies--dependabot-policy)
+- [Commit Conventions, Privacy & Signing](#commit-conventions-privacy--signing)
+- [Security-Sensitive Areas](#security-sensitive-areas)
+- [Getting Help](#getting-help)
 
-- [Ways to contribute](#ways-to-contribute)
-- [Code of Conduct](#code-of-conduct)
-- [Project layout](#project-layout)
-- [Local setup](#local-setup)
-- [Branching and release lines](#branching-and-release-lines)
-- [Making a change](#making-a-change)
-- [Testing and quality checks](#testing-and-quality-checks)
-- [Dependencies and Dependabot Policy](#dependencies-and-dependabot-policy)
-- [Commit and PR conventions](#commit-and-pr-conventions)
-- [Commit privacy and signing](#commit-privacy-and-signing)
-- [Security-sensitive areas](#security-sensitive-areas)
-- [Database changes](#database-changes)
-- [Getting help](#getting-help)
+---
 
-## Ways to contribute
-
-- **Report a bug** — use the [bug report form](https://github.com/heyshreee/Web-Pulse-Analytics/issues/new?template=bug_report.yml).
-- **Request a feature** — use the [feature request form](https://github.com/heyshreee/Web-Pulse-Analytics/issues/new?template=feature_request.yml).
-- **Report a vulnerability** — **privately**, per [SECURITY.md](./SECURITY.md). Never in a public issue.
-- **Improve docs** — docs live in [`docs/`](docs/) and alongside code in each package.
-- **Write code** — look for [`good first issue`](https://github.com/heyshreee/Web-Pulse-Analytics/labels/good%20first%20issue) or `help wanted` labels. See [docs/labels.md](docs/labels.md) for our full issue and label taxonomy.
-
-## Code of Conduct
-
-By participating, you agree to follow our [Code of Conduct](CODE_OF_CONDUCT.md).
-Please read it before interacting with the project.
-
-## Project layout
-
-```
-web-pulse/
-├── apps/
-│   ├── marketing/    # Public site: landing, pricing, features, blog, docs, legal
-│   ├── v1/           # Stable V1 dashboard (independent React/Vite app)
-│   └── v2/           # V2 dashboard (independent React/Vite app)
-├── backend/          # Express 5 API, Socket.IO, services, Supabase access
-├── assets/
-│   └── brand/        # Canonical brand logos, SVG marks, and favicons
-├── supabase/         # SQL migrations (schema, functions, RLS policies)
-├── scripts/          # Repository maintenance/check scripts
-├── docs/             # Project documentation
-└── .github/          # Workflows, issue/PR templates, CODEOWNERS, dependabot
-```
-
-Each application has its own `package.json` and lockfile. The root `package.json`
-provides convenience scripts only; it does **not** define npm workspaces. Install
-dependencies inside the app you are changing.
-
-The backend is a long-lived Node.js service (Socket.IO, scheduled cleanup,
-`geoip-lite` local database). It is not designed to run as a Vercel serverless
-function; see [docs/deployment.md](docs/deployment.md).
-
-## Local setup
+## Quickstart (<5 Minutes)
 
 ### Prerequisites
 
-- **Node.js 20+** (Node 22 LTS recommended) and npm
-- A **Supabase** project (Postgres) for the database
-- Optional integrations (only needed for the features that use them): Razorpay,
-  Google OAuth, Cloudinary, Resend, Telegram
+- **Node.js `>=20.0.0`** (**Node 22 LTS** used in CI and Docker)
+- **npm `>=10.0.0`**
+- **Git**
 
-### 1. Install dependencies
+### 1. Clone and Install
 
-Install only what you need:
-
-```bash
-# Backend
-cd backend && npm install
-
-# One or more frontends
-cd ../apps/marketing && npm install
-cd ../apps/v1 && npm install
-cd ../apps/v2 && npm install
-```
-
-### 2. Configure environment
+Install all 8 workspaces (`packages/*` and `shared/*`) once from the repository root:
 
 ```bash
-cp backend/.env.example backend/.env        # then fill in real values
-cp apps/marketing/.env.example apps/marketing/.env
-cp apps/v1/.env.example apps/v1/.env
-cp apps/v2/.env.example apps/v2/.env
+git clone https://github.com/heyshreee/Web-Pulse-Analytics.git
+cd Web-Pulse-Analytics
+npm install
 ```
-
-Use the `.env.example` files as the source of truth for variable **names**. Never commit
-real values. Backend variables are validated in `backend/src/config/env.js`.
-
-`VITE_API_URL` accepts a bare origin, an `/api` base, or an `/api/v1` base. The
-examples use `http://localhost:5000/api`.
-
-### 3. Run the apps
-
-```bash
-# Terminal 1
-npm run dev:backend       # http://localhost:5000
-
-# Terminal 2 — pick a dashboard
-npm run dev:v1            # http://localhost:5173
-# or
-npm run dev:v2            # http://localhost:5173
-
-# Optional, alongside either dashboard
-npm run dev:marketing     # http://localhost:5174
-```
-
-V1 and V2 both default to port `5173`. Run one at a time, or override the port:
-
-```bash
-npm --prefix apps/v1 run dev -- --port 5175
-```
-
-### 4. (Optional) Apply the database schema
-
-Database migrations live in `supabase/migrations/`. See
-[docs/database-schema.md](docs/database-schema.md) for how to apply them in your own
-Supabase project. Migrations are never applied automatically by CI or a release.
-
-## Branching and release lines
-
-We keep V1 and V2 source separate within the monorepo (`apps/v1` and `apps/v2`) so ongoing V2 work cannot destabilize the stable V1 production release.
-
-| Branch | Purpose | Status |
-| --- | --- | --- |
-| `main` | Latest reviewed, stable integrated release | Active (default production) |
-| `development` | Integration branch for day-to-day work | Active (integration base) |
-| `beta` | Dedicated staging & release track for `apps/v2` Beta Dashboard | Planned / Pre-configured in CI |
 
 > [!NOTE]
-> There are no separate `v1` or `v2` release branches in git. The V1 dashboard (`apps/v1`) and V2 dashboard (`apps/v2`) are maintained as independent workspace directories in the monorepo.
+> Never install dependencies inside individual `packages/*` or `shared/*` subdirectories; the single root `package-lock.json` manages all workspaces.
 
-Rules:
-
-- **Do not merge V1 and V2 source into each other.** Each app under `apps/` is the
-  source of truth for its release line.
-- Target all day-to-day feature and bugfix work via pull requests targeting `development`.
-- Never commit directly to `main`. Protection rules require all changes to merge via pull request after passing CI; see [docs/branch-protection.md](docs/branch-protection.md) for configuration and ruleset details.
-- Keep all existing branches; do not rewrite history or force-push.
-
-Create a branch from `development`:
+### 2. Validate Environment Templates
 
 ```bash
-git checkout development
-git pull origin development
-git checkout -b fix/tracking-origin-check
+node scripts/check-env.js --mode=example
 ```
 
-### Branch naming
-
-```
-feature/<short-name>       # new functionality
-fix/<short-name>           # bug fixes
-refactor/<short-name>      # internal changes, no behavior change
-docs/<short-name>          # documentation
-db/<short-name>            # migrations / schema
-security/<short-name>      # security hardening
-```
-
-## Making a change
-
-1. **Find or open an issue.** For anything non-trivial, discuss it first so we can agree
-   on scope and the target release line.
-2. **Branch** from the correct base (see above).
-3. **Keep it focused.** One logical change per PR; small PRs get reviewed faster.
-4. **Match existing style.** Follow the surrounding code and the ESLint config.
-5. **Add tests when the change is testable.** If a test framework is not configured for
-   the area you touched, describe how you verified the change instead (see below).
-6. **Run the checks** locally before pushing.
-7. **Open a pull request** using the template and link the issue (`Closes #123`).
-
-## Testing and quality checks
-
-Run the checks that exist for the package you changed. Do not skip them.
-
-### Frontends (`apps/marketing`, `apps/v1`, `apps/v2`)
+If you only work on frontend UI or `@webpulse/tracker`, you do not need to create `.env` files with production secrets. If you want to run `@webpulse/server` locally, copy its template:
 
 ```bash
-npm --prefix apps/marketing run lint
-npm --prefix apps/marketing run build
-
-npm --prefix apps/v1 run lint
-npm --prefix apps/v1 run build
-
-npm --prefix apps/v2 run lint
-npm --prefix apps/v2 run build
+cp packages/server/.env.example packages/server/.env
 ```
 
-From the repository root you can run all frontend checks and tests:
+### 3. Build `@webpulse/tracker` & Start Dev Servers
+
+Build the tracker bundle once (required by `@webpulse/server`), then start only the packages you need:
 
 ```bash
-npm run lint:all
-npm run build:all
-npm run test:v1       # Vitest runner in apps/v1
-npm run test:v2       # Vitest runner in apps/v2
-npm run test:all      # Backend + all frontend test suites
+# Build @webpulse/tracker SDK
+npm --workspace=@webpulse/tracker run build
+
+# Start Stable V1 Dashboard (http://localhost:5173)
+npm run dev:v1
+
+# Start Marketing Site (http://localhost:5174)
+npm run dev:marketing
+
+# Start Beta V2 Observatory (http://localhost:5175)
+npm run dev:v2
+
+# Start Express + Socket.IO API Server (http://localhost:3000)
+npm run dev:server
 ```
 
-Smoke tests run via Vitest in `apps/v1` and `apps/v2` and are integrated into the `CI` workflow.
+---
 
-### Backend (`backend/`)
+## Credential Requirements by Package
+
+- **No Production Secrets Needed for Frontend or Tracker Work:** Contributors working on `packages/web-v1`, `packages/web-v2`, `packages/marketing`, `@webpulse/tracker`, or `shared/*` do **not** need production Supabase, Google OAuth, Razorpay, Resend, Cloudinary, or Telegram credentials to run dev servers, lint, typecheck, run Vitest/`node --test`, or build Vite bundles.
+- **When Backend Credentials Are Required (`packages/server`):**
+  - `JWT_SECRET`, `SUPABASE_URL`, and `SUPABASE_SERVICE_KEY` are required when booting `@webpulse/server` against live persistence (use a personal dev Supabase project or local `npx supabase start`; never use production keys).
+  - Running `@webpulse/server` unit tests (`NODE_ENV=test`) works offline with safe mock/dummy env vars (see `.github/workflows/ci.yml`).
+  - Optional third-party integrations require credentials only if exercising those specific flows:
+    - **Google OAuth:** `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `VITE_GOOGLE_CLIENT_ID`
+    - **Billing / Checkout (V1):** `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `VITE_RAZORPAY_KEY_ID`
+    - **Transactional Emails:** `RESEND_API_KEY`, `RESEND_FROM_EMAIL`
+    - **Avatar Uploads:** `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`
+    - **Telegram Alerts:** `TELEGRAM_BOT_TOKEN`
+
+---
+
+## Workspace Commands & Local Ports
+
+| Workspace | Package Name | Local Dev Command | Port |
+| :--- | :--- | :--- | :---: |
+| `packages/web-v1` | `webpulse-v1` | `npm run dev:v1` | `5173` |
+| `packages/marketing` | `webpulse-marketing` | `npm run dev:marketing` | `5174` |
+| `packages/web-v2` | `webpulse-v2` | `npm run dev:v2` | `5175` |
+| `packages/server` | `@webpulse/server` | `npm run dev:server` | `3000` |
+| `packages/tracker` | `@webpulse/tracker` | `npm --workspace=@webpulse/tracker run build` | — |
+| `shared/types` | `@webpulse/types` | — | — |
+| `shared/constants` | `@webpulse/constants` | — | — |
+| `shared/utilities` | `@webpulse/utilities` | — | — |
+
+When editing `packages/tracker/src/`, rebuild with `npm --workspace=@webpulse/tracker run build` (or watch with `npx esbuild` / re-run build before testing `@webpulse/server`).
+
+---
+
+## Testing, Lint, Typecheck & Build
+
+Run all relevant checks before opening a pull request (never skip failing checks):
 
 ```bash
-npm run check:backend   # node --check across backend/src
-npm run test:backend    # node:test smoke tests (boot, health, 404)
+# Repository-wide workspace, env template, syntax & migration checks
+node scripts/verify-workspace.js
+node scripts/check-env.js --mode=example
+npm run check:syntax
+npm run check:migrations
+
+# Tracker SDK
+npm --workspace=@webpulse/tracker run build
+npm --workspace=@webpulse/tracker run lint
+npm --workspace=@webpulse/tracker run typecheck
+npm --workspace=@webpulse/tracker test
+
+# Shared packages
+npm --workspace=@webpulse/types run lint && npm --workspace=@webpulse/types run typecheck && npm --workspace=@webpulse/types test
+npm --workspace=@webpulse/constants run lint && npm --workspace=@webpulse/constants run typecheck && npm --workspace=@webpulse/constants test
+npm --workspace=@webpulse/utilities run lint && npm --workspace=@webpulse/utilities run typecheck && npm --workspace=@webpulse/utilities test
+
+# Server (set NODE_ENV=test with dummy URLs when running offline)
+npm --workspace=@webpulse/server run lint
+npm --workspace=@webpulse/server run typecheck
+npm --workspace=@webpulse/server test
+
+# Frontends (run sequentially on memory-constrained machines)
+npm --workspace=webpulse-v1 run lint && npm --workspace=webpulse-v1 run typecheck && npm --workspace=webpulse-v1 test && npm --workspace=webpulse-v1 run build
+npm --workspace=webpulse-v2 run lint && npm --workspace=webpulse-v2 run typecheck && npm --workspace=webpulse-v2 test && npm --workspace=webpulse-v2 run build
+npm --workspace=webpulse-marketing run lint && npm --workspace=webpulse-marketing run typecheck && npm --workspace=webpulse-marketing test && npm --workspace=webpulse-marketing run build
 ```
 
-The backend test suite is currently a small smoke test, not comprehensive coverage. If
-you change a route or service, also start the server and exercise the affected flow.
-The test takes longer on slow or network-mounted disks because `geoip-lite` loads its
-local database at import time.
+---
 
-If you introduce a broader test framework, update `backend/package.json` and CI in the
-same PR.
+## Local Database Setup
 
-### What CI checks
+1. Migrations live in [`supabase/migrations/`](supabase/migrations/) (`13` additive SQL files) and are **never** auto-executed by CI/CD or releases.
+2. For a local Supabase Postgres 17 instance:
+   ```bash
+   npx supabase start
+   ```
+   Apply [`supabase/development_full_schema.sql`](supabase/development_full_schema.sql) for base tables + reconciled schema, and optionally seed canonical plans locally using [`supabase/seed.sql`](supabase/seed.sql) (**never** run `seed.sql` on production).
+3. Any schema change requires a new timestamped forward-only migration with RLS enabled and policies defined in the same file. Never modify historical applied migrations (`20261001*`–`20261130*`). See [docs/database/migrations.md](docs/database/migrations.md) and [docs/database/rls-policies.md](docs/database/rls-policies.md).
 
-`.github/workflows/ci.yml` has four independent jobs: marketing, V1, V2, and backend.
-The frontend jobs run `npm ci`, lint, build, and upload `dist`; the backend job runs
-`npm ci`, the syntax checker, and `npm test`. Security workflows run `npm audit`,
-CodeQL, and gitleaks. A PR cannot merge while a required check is failing.
+---
 
-## Dependencies and Dependabot Policy
+## Branching & Pull Request Workflow
 
-We manage dependencies actively across our monorepo packages (`apps/marketing`, `apps/v1`, `apps/v2`, and `backend`):
+| Branch | Purpose | Status |
+| :--- | :--- | :--- |
+| `main` | Stable production release (`packages/web-v1`, `packages/marketing`, `packages/server`) | Active (protected; PRs only) |
+| `development` | Active integration base for day-to-day PRs | Active |
+| `beta` | Dedicated release track for `packages/web-v2` Beta Observatory | Planned / pre-configured in CI |
 
-- **Grouped minor and patch updates**: Dependabot is configured (`.github/dependabot.yml`) to group minor and patch version updates weekly per package, keeping PR volume manageable (`open-pull-requests-limit: 3`).
-- **Deliberate major migrations**: Major dependency upgrades (such as Tailwind CSS 4, ESLint 10, Vite major bumps, and framework updates) often include breaking syntax, deprecated configurations, and architectural changes. **Majors are migrated deliberately, not auto-merged**.
-- **Ignore rules**: Known major version jumps requiring dedicated engineering migrations are explicitly excluded in `.github/dependabot.yml` until a formal upgrade PR is scheduled.
-- **Verification standard**: Every dependency update must pass `npm ci`, lint (`npm run lint:all`), build (`npm run build:all`), and test suites (`npm run test:backend`) prior to review and merge.
+1. Branch from latest `development`:
+   ```bash
+   git checkout development
+   git pull origin development
+   git checkout -b feat/your-change
+   ```
+2. **Preserve V1 vs V2 isolation:** Never merge `packages/web-v1` and `packages/web-v2` source into each other.
+3. Follow all engineering and design system guidelines in [AGENTS.md](AGENTS.md) and [DESIGN.md](DESIGN.md).
+4. Open a Pull Request targeting `development` using [`.github/PULL_REQUEST_TEMPLATE.md`](.github/PULL_REQUEST_TEMPLATE.md), linking the related issue (`Closes #<id>`) and pasting exact verification command outputs.
+5. Never commit directly to `main`, never force-push shared history, and ensure the aggregate `CI` check in [`.github/workflows/ci.yml`](.github/workflows/ci.yml) passes (see [docs/deployment/branch-protection.md](docs/deployment/branch-protection.md)).
 
-## Commit and PR conventions
+---
 
-We use [Conventional Commits](https://www.conventionalcommits.org/):
+## Labels & Issue Hygiene (Phase 7.5 / Issue #121)
 
-```
+Core repository labels defined in [`.github/labels.yml`](.github/labels.yml) (see [docs/development/labels.md](docs/development/labels.md) for full descriptions and triage rules):
+
+- `good first issue` — Well-scoped starter tasks for newcomers
+- `help wanted` — Extra community help needed
+- `bug` — Defect or unexpected behavior
+- `feature` — New capability or enhancement request
+- `documentation` — Updates to `README.md`, `CONTRIBUTING.md`, `AGENTS.md`, or `docs/`
+- `security` — Security hardening or vulnerability fix
+- `frontend` — Changes in `packages/web-v1`, `packages/web-v2`, or `packages/marketing`
+- `backend` — Changes in `packages/server` or shared API contracts
+- `tracker` — Changes in `@webpulse/tracker` or tracking ingestion
+- `database` — Changes in `supabase/` schema, migrations, or RLS
+- `breaking change` — Breaking API, SDK, or schema change
+
+*(Workflow labels `enhancement`, `dependencies`, `ci`, `refactor`, `needs-triage`, `stale`, `pinned`, and `work-in-progress` are also maintained in `.github/labels.yml`.)*
+
+---
+
+## Dependencies & Dependabot Policy
+
+- [`.github/dependabot.yml`](.github/dependabot.yml) targets root npm workspaces (`/`) and `github-actions` weekly, grouping minor/patch updates.
+- **Major dependency upgrades are migrated deliberately, never auto-merged.** Every dependency update must pass `npm ci`, `verify-workspace.js`, lint, typecheck, tests, and Vite builds.
+
+---
+
+## Commit Conventions, Privacy & Signing
+
+Use [Conventional Commits](https://www.conventionalcommits.org/):
+
+```text
 <type>(<scope>): <summary>
 ```
 
 Common types: `feat`, `fix`, `refactor`, `docs`, `test`, `chore`, `perf`, `security`.
 
-Examples:
+- **Keep commit email private:** Use your GitHub `noreply` email (`git config user.email "<id>+<user>@users.noreply.github.com"`).
+- **Commit signing:** SSH or GPG commit signing is encouraged (`git config commit.gpgsign true`). Never rewrite or rebase existing shared history.
 
-```
-feat(analytics): add date-range filter to traffic aggregation
-fix(tracking): reject requests with a mismatched Origin
-docs(api-reference): document the /track ingest payload
-security(auth): enforce project ownership on stats endpoints
-```
+---
 
-In your PR description, always include:
+## Security-Sensitive Areas
 
-- **What** changed and **why**
-- **How** you tested it (commands and/or scenarios)
-- Whether **database migrations** are involved
-- Whether it targets **V1**, **V2**, the marketing site, or shared tooling
+Changes touching any of the following require explicit review per [`.github/CODEOWNERS`](.github/CODEOWNERS):
 
-## Commit privacy and signing
+- Auth, sessions, CSRF, CORS, rate limiters (`packages/server/src/middlewares/`, `auth.controller.js`, `utils/jwt.js`)
+- Public tracking & browser SDK (`packages/tracker/`, `visitor.controller.js`, `routes/v1/track.routes.js`, `trackingCors.js`)
+- Database schema, RLS & migrations (`supabase/`)
+- CI/CD, Docker & environment validation (`.github/`, `scripts/`, `packages/server/Dockerfile`, `docker-compose.yml`, `.env.example`)
 
-### Keeping your commit email private
+Never commit `.env*` secrets, real visitor PII, or CI bypasses (`|| true` / `continue-on-error: true`). Report security bugs privately per [SECURITY.md](SECURITY.md).
 
-To avoid exposing personal or corporate email addresses in public commit logs and git history, use GitHub's provided `noreply` email address:
+---
 
-1. In GitHub, go to **Settings → Emails**.
-2. Check **Keep my email addresses private** and **Block command line pushes that expose my email**.
-3. Copy your GitHub-provided email (e.g., `12345678+username@users.noreply.github.com`).
-4. Set it in your local repository or global git configuration:
+## Getting Help
 
-```bash
-# Repository-specific (recommended)
-git config user.email "12345678+username@users.noreply.github.com"
-
-# Or globally across all repositories
-git config --global user.email "12345678+username@users.noreply.github.com"
-```
-
-### Commit signing (SSH / GPG)
-
-We strongly encourage contributors to cryptographically sign commits so GitHub displays the **Verified** badge, preventing author impersonation.
-
-#### Option A: SSH signing (recommended)
-
-Modern git (2.34+) supports SSH key signing natively:
-
-```bash
-# 1. Configure git to use SSH for signing
-git config gpg.format ssh
-
-# 2. Point to your public SSH key (or create one with ssh-keygen -t ed25519)
-git config user.signingkey ~/.ssh/id_ed25519.pub
-
-# 3. Automatically sign every commit
-git config commit.gpgsign true
-```
-
-Add your public SSH key to GitHub under **Settings → SSH and GPG keys → New SSH key** with key type set to **Signing Key**.
-
-#### Option B: GPG signing
-
-```bash
-# 1. Tell git which GPG key ID to use
-git config user.signingkey <YOUR_GPG_KEY_ID>
-
-# 2. Automatically sign every commit
-git config commit.gpgsign true
-```
-
-Export your public GPG key (`gpg --armor --export <KEY_ID>`) and paste it into GitHub under **Settings → SSH and GPG keys → New GPG key**.
-
-> [!IMPORTANT]
-> **Do not rewrite existing history**: Never rewrite, rebase, or force-push historical commits to sign past contributions. Signing and email privacy configurations should be applied to future commits starting from your next feature branch.
-
-## Security-sensitive areas
-
-Changes touching any of the following require review from a code owner and must be
-called out explicitly in the PR:
-
-- Authentication and authorization (`backend/src/middleware/`, `auth.controller.js`)
-- Tracking ingestion (untrusted public input): `visitor.controller.js`,
-  `routes/v1/track.routes.js`, `trackingCors.js`
-- Database schema, RLS policies, and migrations (`supabase/`)
-- CI, release, and security workflows (`.github/workflows/`)
-
-Never:
-
-- Commit secrets, `.env` files, tokens, or credentials.
-- Include real visitor data or PII (redact logs and screenshots).
-- Loosen authentication, authorization, CORS, CSRF, or rate limiting without review.
-- Disable a failing check or add `continue-on-error` just to make CI green.
-
-See [SECURITY.md](SECURITY.md) and [docs/security.md](docs/security.md).
-
-## Database changes
-
-- Migrations are **additive by default** and live in `supabase/migrations/`.
-- Follow the existing timestamped naming convention.
-- **RLS is mandatory** for any table that stores user or visitor data; add policies in
-  the same migration as the table.
-- Never edit an already-applied migration; add a new one.
-- Migrations are **never** auto-deployed by CI or the release workflow.
-
-See [docs/database-schema.md](docs/database-schema.md).
-
-## Getting help
-
-- Usage questions → [SUPPORT.md](SUPPORT.md)
-- Bugs and features → GitHub issues
-- Security → private reporting only ([SECURITY.md](SECURITY.md))
-
-By contributing, you agree that your contributions are licensed under the project's
-[MIT License](LICENSE).
+- Local setup & troubleshooting: [docs/development/getting-started.md](docs/development/getting-started.md) · [docs/development/troubleshooting.md](docs/development/troubleshooting.md)
+- Usage questions: [SUPPORT.md](SUPPORT.md)
+- Code of conduct: [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
+- Security: [SECURITY.md](SECURITY.md)

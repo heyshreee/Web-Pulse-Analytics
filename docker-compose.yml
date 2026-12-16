@@ -1,0 +1,225 @@
+# =============================================================================
+# WebPulse Analytics — Docker Compose Self-Hosting & Local Development Stack
+# =============================================================================
+#
+# USAGE:
+#   Backend API + Socket.IO only (default):
+#     docker compose up -d --build server
+#
+#   Backend + local Tracker CDN preview (http://localhost:8080/tracker.min.js):
+#     docker compose --profile cdn up -d --build
+#
+#   Full local stack (server + tracker-cdn + web-v1 + web-v2 + marketing):
+#     docker compose --profile full up -d --build
+#
+# EXTERNAL / SEPARATELY MANAGED SERVICES REQUIRED:
+#   1. Supabase (PostgreSQL 17 + Auth/Storage):
+#      - Provide SUPABASE_URL and SUPABASE_SERVICE_KEY in your root `.env`
+#        (see `.env.example`), either from a hosted Supabase project or a local
+#        Supabase CLI stack started separately via `npx supabase start`.
+#      - Database migrations in `supabase/migrations/` are NEVER run
+#        automatically by Docker or server startup.
+#   2. Google OAuth (optional, required for Google Sign-In):
+#      - Set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, and VITE_GOOGLE_CLIENT_ID.
+#   3. Razorpay (optional, required for V1 paid plan checkout & receipts):
+#      - Set RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, and VITE_RAZORPAY_KEY_ID.
+#   4. Resend / Cloudinary / Telegram (optional):
+#      - Configure RESEND_API_KEY, CLOUDINARY_*, TELEGRAM_BOT_TOKEN as needed.
+#
+# SECURITY NOTE:
+#   Never bake or hardcode production secrets in this file. Populate `.env`
+#   locally from `.env.example` or inject secrets at runtime.
+# =============================================================================
+
+services:
+  server:
+    build:
+      context: .
+      dockerfile: packages/server/Dockerfile
+      target: runtime
+    restart: unless-stopped
+    ports:
+      - "${PORT:-3000}:3000"
+    environment:
+      NODE_ENV: ${NODE_ENV:-development}
+      PORT: "3000"
+      BACKEND_URL: ${BACKEND_URL:-http://localhost:3000}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
+      FRONTEND_URLS: ${FRONTEND_URLS:-http://localhost:5173,http://localhost:5174,http://localhost:5175}
+      V1_FRONTEND_URL: ${V1_FRONTEND_URL:-http://localhost:5173}
+      V2_FRONTEND_URL: ${V2_FRONTEND_URL:-http://localhost:5175}
+      MARKETING_FRONTEND_URL: ${MARKETING_FRONTEND_URL:-http://localhost:5174}
+      COOKIE_DOMAIN: ${COOKIE_DOMAIN:-}
+      JWT_SECRET: ${JWT_SECRET:-}
+      SUPABASE_URL: ${SUPABASE_URL:-}
+      SUPABASE_SERVICE_KEY: ${SUPABASE_SERVICE_KEY:-}
+      STRICT_ORIGIN_VERIFICATION: ${STRICT_ORIGIN_VERIFICATION:-false}
+      REQUIRE_API_KEY_FOR_ANALYTICS: ${REQUIRE_API_KEY_FOR_ANALYTICS:-false}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
+      RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      RESEND_FROM_EMAIL: ${RESEND_FROM_EMAIL:-}
+      SUPPORT_EMAIL: ${SUPPORT_EMAIL:-}
+      PRIVACY_EMAIL: ${PRIVACY_EMAIL:-}
+      CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME:-}
+      CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY:-}
+      CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET:-}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://localhost:3000/health').then((r) => { if (!r.ok) process.exit(1); }).catch(() => process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  # Optional local CDN simulator serving built @webpulse/tracker bundles
+  tracker-cdn:
+    profiles: ["cdn", "full"]
+    build:
+      context: .
+      dockerfile: packages/server/Dockerfile
+      target: builder
+    user: node
+    restart: unless-stopped
+    ports:
+      - "${TRACKER_CDN_PORT:-8080}:8080"
+    command:
+      - node
+      - -e
+      - |
+        const http = require('node:http');
+        const fs = require('node:fs');
+        const path = require('node:path');
+        const distDir = '/app/packages/tracker/dist';
+        const server = http.createServer((req, res) => {
+          const cleanPath = (req.url || '/').split('?')[0];
+          if (cleanPath === '/health') {
+            res.writeHead(200, { 'Content-Type': 'application/json' });
+            return res.end(JSON.stringify({ status: 'ok', service: 'tracker-cdn' }));
+          }
+          const fileName = cleanPath === '/tracker.js' ? 'tracker.js' : (cleanPath === '/tracker.min.js' ? 'tracker.min.js' : null);
+          if (!fileName) {
+            res.writeHead(404);
+            return res.end('Not Found');
+          }
+          res.writeHead(200, {
+            'Content-Type': 'application/javascript; charset=utf-8',
+            'Access-Control-Allow-Origin': '*',
+            'Cross-Origin-Resource-Policy': 'cross-origin',
+            'Cache-Control': 'public, max-age=3600',
+          });
+          fs.createReadStream(path.join(distDir, fileName)).pipe(res);
+        });
+        server.listen(8080, '0.0.0.0', () => console.log('Tracker CDN serving on :8080'));
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://localhost:8080/health').then((r) => { if (!r.ok) process.exit(1); }).catch(() => process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # One-shot workspace dependency installer for the optional `full` frontend dev profile
+  workspace-init:
+    profiles: ["full"]
+    image: node:22-alpine
+    working_dir: /app
+    restart: "no"
+    volumes:
+      - .:/app
+      - webpulse_node_modules:/app/node_modules
+    command: ["sh", "-c", "npm ci --no-audit --no-fund && npm --workspace=@webpulse/tracker run build"]
+
+  web-v1:
+    profiles: ["full"]
+    image: node:22-alpine
+    working_dir: /app
+    restart: unless-stopped
+    depends_on:
+      server:
+        condition: service_healthy
+      workspace-init:
+        condition: service_completed_successfully
+    ports:
+      - "5173:5173"
+    environment:
+      BACKEND_URL: http://server:3000
+      VITE_API_URL: ${VITE_API_URL:-http://localhost:3000/api}
+      VITE_SOCKET_URL: ${VITE_SOCKET_URL:-http://localhost:3000}
+      VITE_ENABLE_SOCKET: ${VITE_ENABLE_SOCKET:-true}
+      VITE_MARKETING_URL: ${VITE_MARKETING_URL:-http://localhost:5174}
+      VITE_V2_APP_URL: ${VITE_V2_APP_URL:-http://localhost:5175}
+      VITE_GOOGLE_CLIENT_ID: ${VITE_GOOGLE_CLIENT_ID:-}
+      VITE_RAZORPAY_KEY_ID: ${VITE_RAZORPAY_KEY_ID:-}
+    volumes:
+      - .:/app
+      - webpulse_node_modules:/app/node_modules
+    command: ["npm", "--workspace=webpulse-v1", "run", "dev", "--", "--host", "0.0.0.0"]
+
+  web-v2:
+    profiles: ["full"]
+    image: node:22-alpine
+    working_dir: /app
+    restart: unless-stopped
+    depends_on:
+      server:
+        condition: service_healthy
+      workspace-init:
+        condition: service_completed_successfully
+    ports:
+      - "5175:5175"
+    environment:
+      BACKEND_URL: http://server:3000
+      VITE_API_URL: ${VITE_API_URL:-http://localhost:3000/api}
+      VITE_SOCKET_URL: ${VITE_SOCKET_URL:-http://localhost:3000}
+      VITE_ENABLE_SOCKET: ${VITE_ENABLE_SOCKET:-true}
+      VITE_MARKETING_URL: ${VITE_MARKETING_URL:-http://localhost:5174}
+      VITE_V1_APP_URL: ${VITE_V1_APP_URL:-http://localhost:5173}
+      VITE_GOOGLE_CLIENT_ID: ${VITE_GOOGLE_CLIENT_ID:-}
+    volumes:
+      - .:/app
+      - webpulse_node_modules:/app/node_modules
+    command: ["npm", "--workspace=webpulse-v2", "run", "dev", "--", "--host", "0.0.0.0", "--port", "5175"]
+
+  marketing:
+    profiles: ["full"]
+    image: node:22-alpine
+    working_dir: /app
+    restart: unless-stopped
+    depends_on:
+      server:
+        condition: service_healthy
+      workspace-init:
+        condition: service_completed_successfully
+    ports:
+      - "5174:5174"
+    environment:
+      BACKEND_URL: http://server:3000
+      VITE_API_URL: ${VITE_API_URL:-http://localhost:3000/api}
+      VITE_SOCKET_URL: ${VITE_SOCKET_URL:-http://localhost:3000}
+      VITE_ENABLE_SOCKET: ${VITE_ENABLE_SOCKET:-true}
+      VITE_APP_URL: ${VITE_APP_URL:-http://localhost:5173}
+      VITE_V1_APP_URL: ${VITE_V1_APP_URL:-http://localhost:5173}
+      VITE_V2_APP_URL: ${VITE_V2_APP_URL:-http://localhost:5175}
+      VITE_MARKETING_URL: ${VITE_MARKETING_URL:-http://localhost:5174}
+      VITE_GOOGLE_CLIENT_ID: ${VITE_GOOGLE_CLIENT_ID:-}
+    volumes:
+      - .:/app
+      - webpulse_node_modules:/app/node_modules
+    command: ["npm", "--workspace=webpulse-marketing", "run", "dev", "--", "--host", "0.0.0.0"]
+
+volumes:
+  webpulse_node_modules:

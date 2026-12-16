@@ -1,0 +1,32 @@
+{
+  "name": "@webpulse/utilities",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Shared pure URL, origin, validation, and tracking snippet utilities for WebPulse Analytics",
+  "type": "module",
+  "main": "./src/index.js",
+  "types": "./src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "default": "./src/index.js"
+    },
+    "./urls": {
+      "types": "./src/index.d.ts",
+      "default": "./src/urls.js"
+    },
+    "./tracking": {
+      "types": "./src/index.d.ts",
+      "default": "./src/tracking.js"
+    }
+  },
+  "dependencies": {
+    "@webpulse/constants": "^1.0.0"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "lint": "node scripts/lint.mjs",
+    "typecheck": "node scripts/check-types.mjs"
+  },
+  "license": "MIT"
+}

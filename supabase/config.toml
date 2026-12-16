@@ -1,0 +1,64 @@
+# A string used to distinguish different Supabase projects on the same host.
+# Defaults to the working directory name when omitted.
+project_id = "webpulse-analytics"
+
+[api]
+enabled = true
+port = 54321
+# Schemas to expose in your API. Tables, views and stored procedures in this list will get API endpoints.
+# `public` and `graphql_public` are included by default.
+schemas = ["public", "graphql_public"]
+# Extra schemas to add to the search_path of every request. `public` and `extensions` are included
+# so extension functions such as pgcrypto.gen_random_bytes resolve cleanly.
+extra_search_path = ["public", "extensions"]
+# Maximum rows returns in a single response.
+max_rows = 1000
+
+[db]
+# Port to use for the local database URL.
+port = 54322
+# Port used by db diff command to initialize the shadow database.
+shadow_port = 54320
+# The database major version to use. Aligned with production Supabase PostgreSQL 17.
+major_version = 17
+
+[db.pooler]
+enabled = false
+port = 54329
+pool_mode = "transaction"
+default_pool_size = 20
+max_client_conn = 100
+
+[db.seed]
+enabled = true
+# Seed files executed on `supabase db reset` (never run by `supabase db push`).
+sql_paths = ["./seed.sql"]
+
+[realtime]
+enabled = true
+
+[studio]
+enabled = true
+port = 54323
+api_url = "http://127.0.0.1"
+
+[inbucket]
+enabled = true
+port = 54324
+
+[storage]
+enabled = true
+file_size_limit = "50MiB"
+
+[auth]
+enabled = true
+site_url = "http://localhost:5173"
+additional_redirect_urls = [
+  "http://localhost:5173",
+  "http://localhost:5174",
+  "http://localhost:5175"
+]
+jwt_expiry = 3600
+enable_refresh_token_rotation = true
+refresh_token_reuse_interval = 10
+enable_signup = true
