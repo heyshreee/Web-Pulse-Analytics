@@ -11,6 +11,7 @@ import {
   isSecretApiKey,
   isValidHttpOrigin,
   isValidTrackingId,
+  mountLocalTracker,
 } from '../src/tracking.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -120,4 +121,59 @@ test('generateTrackingSnippets supports defaults and rejects XSS payloads in tra
     () => generateTrackingSnippets({ trackingId: 'trk_719084467c49', cdnUrl: 'https://cdn.example.com/"><script>' }),
     /Invalid cdnUrl/i
   );
+});
+
+test('mountLocalTracker only mounts once on localhost in dev mode with a valid trackingId', () => {
+  const trackingId = 'trk_local_dashboard_test';
+  assert.equal(isValidTrackingId(trackingId, { allowAuto: false }), true);
+  assert.equal(mountLocalTracker({ isDev: true, trackingId }), false);
+
+  const appended = [];
+  const prevWindow = globalThis.window;
+  const prevDocument = globalThis.document;
+
+  try {
+    globalThis.window = { location: { hostname: 'app.webpulseanalytics.tech' } };
+    globalThis.document = {
+      querySelector: () => null,
+      createElement: () => ({ setAttribute() {} }),
+      head: { appendChild: (el) => appended.push(el) },
+    };
+    assert.equal(mountLocalTracker({ isDev: true, trackingId }), false);
+    assert.equal(mountLocalTracker({ isDev: false }), false);
+
+    globalThis.window = { location: { hostname: 'localhost' } };
+    globalThis.document = {
+      querySelector: () => (appended.length > 0 ? appended[0] : null),
+      createElement: () => {
+        const attrs = {};
+        return {
+          defer: false,
+          src: '',
+          setAttribute(k, v) {
+            attrs[k] = v;
+          },
+          getAttribute(k) {
+            return attrs[k];
+          },
+        };
+      },
+      head: { appendChild: (el) => appended.push(el) },
+    };
+
+    assert.equal(mountLocalTracker({ isDev: true }), false);
+    assert.equal(mountLocalTracker({ isDev: false, trackingId }), false);
+    window.location.pathname = '/reset-password';
+    assert.equal(mountLocalTracker({ isDev: true, trackingId }), false);
+    window.location.pathname = '/';
+    assert.equal(mountLocalTracker({ isDev: true, trackingId }), true);
+    assert.equal(appended.length, 1);
+    assert.equal(appended[0].src, '/api/v1/track/script.js');
+    assert.equal(appended[0].getAttribute('data-site'), trackingId);
+    assert.equal(mountLocalTracker({ isDev: true, trackingId }), false);
+    assert.equal(appended.length, 1);
+  } finally {
+    globalThis.window = prevWindow;
+    globalThis.document = prevDocument;
+  }
 });

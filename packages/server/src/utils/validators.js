@@ -6,6 +6,6 @@ export function validateEmail(email) {
     return domain.includes('.') && domain.split('.').every(label => label.length > 0);
 }
 
-export const validatePassword = (password) => password.length >= 6;
+export const validatePassword = (password) => typeof password === 'string' && password.length >= 6;
 
 export default { validateEmail, validatePassword };

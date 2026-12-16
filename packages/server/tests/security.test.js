@@ -593,8 +593,15 @@ test('authLimiter blocks excessive requests with HTTP 429', async (t) => {
   const { default: db } = await import('../src/config/supabase.js');
   t.mock.method(db, 'from', () => ({
     select() { return this; },
-    eq() { return this; },
-    async maybeSingle() { return { data: null, error: null }; }
+    ilike(field, pattern) {
+      assert.equal(field, 'email');
+      assert.match(pattern, /^test-\d+@example\.com$/);
+      return this;
+    },
+    async limit(count) {
+      assert.equal(count, 2);
+      return { data: [], error: null };
+    }
   }));
 
   // Send requests up to limit (20) with a dedicated test IP

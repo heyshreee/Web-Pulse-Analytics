@@ -97,3 +97,7 @@ export declare function generateTrackingSnippets(
 ): TrackingSnippets;
 export declare const getSnippets: typeof generateTrackingSnippets;
 export declare function getSnippetLanguage(snippetType: TrackingSnippetType | string): string;
+export declare function mountLocalTracker(options?: {
+  trackingId?: string;
+  isDev?: boolean;
+}): boolean;

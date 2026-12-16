@@ -296,6 +296,11 @@ export default function Projects() {
                 </div>
             </div>
 
+            {filteredProjects.length === 0 && (
+                <p className="wp-panel p-4 text-sm text-[var(--wp-text-muted)]">
+                    {projects.length ? 'No matching projects.' : 'Create your first project to start tracking a website.'}
+                </p>
+            )}
             {/* Projects View */}
             {viewMode === 'grid' ? (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">

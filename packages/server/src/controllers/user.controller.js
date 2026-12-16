@@ -6,6 +6,7 @@ import sessionService from '../services/session.service.js';
 import cloudinaryPkg from 'cloudinary';
 import asyncHandler from '../utils/asyncHandler.js';
 import AppError from '../errors/AppError.js';
+import { validatePassword } from '../utils/validators.js';
 
 const cloudinary = cloudinaryPkg.v2;
 
@@ -96,19 +97,29 @@ export const updateAvatar = asyncHandler(async (req, res) => {
 
 export const updatePassword = asyncHandler(async (req, res) => {
     const userId = req.user.id;
-    const { currentPassword, newPassword } = req.body;
+    const { currentPassword, newPassword } = req.body || {};
 
-    // Verify current password
-    const { data: user } = await supabase
+    if (typeof newPassword !== 'string' || !validatePassword(newPassword)) {
+        throw AppError.badRequest('New password must be at least 6 characters');
+    }
+
+    // Verify current password when a local password is already set
+    const { data: user, error: lookupError } = await supabase
         .from('users')
         .select('password_hash')
         .eq('id', userId)
         .single();
 
-    if (!user || !user.password_hash) {
-        throw AppError.badRequest('User not found or no password set');
-    }
+    if (lookupError) throw lookupError;
+    if (!user) throw AppError.notFound('User not found');
 
+    const hasExistingPassword = Boolean(user.password_hash && user.password_hash !== 'google_auth');
+    if (!hasExistingPassword) {
+        throw AppError.badRequest('Use Forgot password to set your first password by email.');
+    }
+    if (typeof currentPassword !== 'string' || !currentPassword) {
+        throw AppError.badRequest('Current password is required');
+    }
     const isMatch = await bcrypt.compare(currentPassword, user.password_hash);
     if (!isMatch) {
         throw AppError.badRequest('Incorrect current password');
