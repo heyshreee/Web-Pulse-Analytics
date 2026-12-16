@@ -69,8 +69,21 @@ const publicUser = (user) => ({
     avatar_url: user.avatar_url
 });
 
+const normalizeEmail = value => typeof value === 'string' ? value.trim().toLowerCase() : '';
+
+// Escape PostgREST pattern characters and verify the exact address before use.
+async function findAccount(email, columns) {
+    const pattern = email.replace(/[\\%_]/g, char => '\\' + char);
+    const { data, error } = await supabase.from('users').select(columns)
+        .ilike('email', pattern).limit(2);
+    if (error) throw error;
+    const matches = data.filter(row => normalizeEmail(row.email) === email);
+    return matches.find(row => row.email === email) || (matches.length === 1 ? matches[0] : null);
+}
+
 export const register = asyncHandler(async (req, res) => {
-    const { email, password, name } = req.body;
+    const { password, name } = req.body;
+    const email = normalizeEmail(req.body.email);
 
     if (!validateEmail(email)) {
         throw AppError.badRequest('Invalid email');
@@ -80,11 +93,7 @@ export const register = asyncHandler(async (req, res) => {
     }
 
     // Check if user exists
-    const { data: existingUser } = await supabase
-        .from('users')
-        .select('id')
-        .eq('email', email)
-        .single();
+    const existingUser = await findAccount(email, 'id,email');
 
     if (existingUser) {
         throw AppError.badRequest('Email already registered');
@@ -121,13 +130,11 @@ export const register = asyncHandler(async (req, res) => {
 });
 
 export const login = asyncHandler(async (req, res) => {
-    const { email, password } = req.body;
-
-    const { data: user } = await supabase
-        .from('users')
-        .select('id,email,name,plan,avatar_url,is_verified,password_hash')
-        .eq('email', email)
-        .single();
+    const { password } = req.body;
+    const email = normalizeEmail(req.body.email);
+    const user = validateEmail(email)
+        ? await findAccount(email, 'id,email,name,plan,avatar_url,is_verified,password_hash')
+        : null;
 
     // Compare against a dummy hash when the account does not exist so the
     // response time does not reveal which addresses are registered.
@@ -236,7 +243,8 @@ export const getSurfaceAccess = async (req, res) => {
 };
 
 export const verifyEmail = asyncHandler(async (req, res) => {
-    const { code, email } = req.body;
+    const { code } = req.body;
+    const email = normalizeEmail(req.body.email);
 
     if (typeof code !== 'string' || !/^\d{6}$/.test(code) || !validateEmail(email)) {
         throw AppError.badRequest('Invalid or expired verification code');
@@ -259,7 +267,7 @@ export const verifyEmail = asyncHandler(async (req, res) => {
 });
 
 export const resendVerification = asyncHandler(async (req, res) => {
-    const { email } = req.body;
+    const email = normalizeEmail(req.body.email);
 
     if (!email) {
         throw AppError.badRequest('Email is required');
@@ -280,17 +288,21 @@ export const resendVerification = asyncHandler(async (req, res) => {
 });
 
 export const forgotPassword = asyncHandler(async (req, res) => {
-    const { email } = req.body;
-    const { data: user } = await supabase.from('users').select('id, email, name').eq('email', email).maybeSingle();
+    const email = normalizeEmail(req.body?.email);
+    if (!validateEmail(email)) throw AppError.badRequest('Valid email is required');
+    if (!env.resendApiKey) throw new AppError(503, 'Email delivery is unavailable', 'EMAIL_UNAVAILABLE');
 
-    if (!user) {
-        // Return same success message so existence is not revealed
-        return res.json({
-            success: true,
-            message: 'If an account exists for that address, a reset link is on its way.'
-        });
+    const user = await findAccount(email, 'id,email');
+    if (user) {
+        void sendResetLink(user, req).catch(() => console.error('[Auth] Password reset unavailable'));
     }
+    res.json({
+        success: true,
+        message: 'If an account exists for that address, check your email for a reset link.'
+    });
+});
 
+async function sendResetLink(user, req) {
     // Generate single-use reset token and store in session store
     const resetTokenId = randomUUID();
     const resetToken = generateResetToken(user.id, { tokenId: resetTokenId });
@@ -304,17 +316,17 @@ export const forgotPassword = asyncHandler(async (req, res) => {
         expiresAt: new Date(Date.now() + 15 * 60 * 1000).toISOString()
     });
 
-    const frontendUrl = env.frontendUrl;
+    const beta = env.isProd ? process.env.V2_FRONTEND_URL : 'http://localhost:5175';
+    const frontendUrl = beta && req.headers.origin === beta ? beta : env.frontendUrl;
     if (!stored) throw new AppError(503, 'Session storage unavailable', 'SESSION_UNAVAILABLE');
     const resetLink = `${frontendUrl}/reset-password?token=${resetToken}`;
 
-    await EmailService.sendPasswordResetEmail(user.email, resetLink, user.name || 'User');
-
-    res.json({
-        success: true,
-        message: 'If an account exists for that address, a reset link is on its way.'
-    });
-});
+    const sent = await EmailService.sendPasswordResetEmail(user.email, resetLink);
+    if (!sent) {
+        await sessionService.revokeSessionByTokenId(user.id, resetTokenId);
+        console.error('[Auth] Password reset delivery failed');
+    }
+}
 
 export const resetPassword = asyncHandler(async (req, res) => {
     const { token, password } = req.body || {};
@@ -343,6 +355,7 @@ export const resetPassword = asyncHandler(async (req, res) => {
     const resetRecord = await sessionService.getSession(decoded.jti);
     const usable =
         resetRecord &&
+        resetRecord.user_id === decoded.id &&
         resetRecord.purpose === sessionService.SESSION_PURPOSE.PASSWORD_RESET &&
         !resetRecord.revoked_at &&
         (!resetRecord.expires_at || new Date(resetRecord.expires_at) > new Date());

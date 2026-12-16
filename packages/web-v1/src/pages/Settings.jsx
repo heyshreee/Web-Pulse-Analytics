@@ -333,6 +333,14 @@ function SecuritySection({ showToast }) {
 
     const handlePasswordUpdate = async (e) => {
         e.preventDefault();
+        if (!passwords.current) {
+            showToast('Enter your current password or use Forgot password to set one.', 'error');
+            return;
+        }
+        if (!passwords.new || passwords.new.length < 6) {
+            showToast('New password must be at least 6 characters', 'error');
+            return;
+        }
         if (passwords.new !== passwords.confirm) {
             showToast('New passwords do not match', 'error');
             return;
@@ -403,6 +411,7 @@ function SecuritySection({ showToast }) {
                             <input
                                 type="password"
                                 disabled={!isEditing}
+                                autoComplete="current-password"
                                 value={passwords.current}
                                 onChange={e => setPasswords({ ...passwords, current: e.target.value })}
                                 className="w-full h-8 px-2.5 text-xs font-mono rounded border border-[var(--wp-border-default)] bg-[var(--wp-bg-canvas)] text-[var(--wp-text-primary)] focus:border-[var(--wp-border-strong)] focus:outline-none disabled:opacity-50"

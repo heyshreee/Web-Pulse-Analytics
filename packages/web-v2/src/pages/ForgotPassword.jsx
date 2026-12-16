@@ -44,7 +44,7 @@ export default function ForgotPassword() {
             });
 
             setSubmitted(true);
-            showToast('Reset link sent successfully', 'success');
+            showToast('Reset requested', 'success');
         } catch (error) {
             showToast(error.message || 'Failed to send reset link', 'error');
         } finally {
@@ -68,7 +68,7 @@ export default function ForgotPassword() {
                         </div>
                         <h1 className="text-xl font-semibold tracking-tight text-[#FFFFFF]">Check your email</h1>
                         <p className="mb-6 mt-2 text-xs leading-relaxed text-[#969690]">
-                            We have sent a password reset link to
+                            If an account exists, check this address for a link valid for 15 minutes.
                             <br />
                             <span className="font-mono text-[#F5F5F4]">{email}</span>
                         </p>

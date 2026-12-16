@@ -6,7 +6,7 @@ const resend = env.resendApiKey ? new Resend(env.resendApiKey) : null;
 const sendEmail = async (options) => {
     if (!resend) {
         console.warn('[EmailService] RESEND_API_KEY not configured, skipping email delivery.');
-        return { data: { id: 'mock-id' }, error: null };
+        return { data: null, error: new Error('Email delivery is unavailable') };
     }
     return resend.emails.send(options);
 };
@@ -111,13 +111,13 @@ class EmailService {
     /**
      * Send password reset link
      */
-    static async sendPasswordResetEmail(email, link, name = 'User') {
+    static async sendPasswordResetEmail(email, link) {
         try {
             const html = EmailService.getBaseTemplate(`
                 <h2 style="color: #111827; margin-bottom: 20px;">Action Required: Reset Your WebPulse Analytics Password</h2>
-                <p>Dear ${name},</p>
+                <p>Hello,</p>
                 <p>We received a request to reset the password for your WebPulse Analytics account.</p>
-                <p>To proceed with creating a new password, please click the button below. This link will expire in 24 hours for your security.</p>
+                <p>To proceed with creating a new password, please click the button below. This link will expire in 15 minutes for your security.</p>
                 
                 ${EmailService.getButton('Reset Password', link)}
 
@@ -132,10 +132,9 @@ class EmailService {
             });
 
             if (error) throw error;
-            console.log(`[Email] Password reset email sent to ${email}`);
             return data;
-        } catch (error) {
-            console.error('[Email] Failed to send password reset email:', error);
+        } catch {
+            console.error('[Email] Failed to send password reset email');
             return null;
         }
     }
