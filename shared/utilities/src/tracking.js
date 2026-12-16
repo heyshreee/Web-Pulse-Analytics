@@ -410,3 +410,38 @@ const SNIPPET_LANGUAGES = Object.freeze({
 export function getSnippetLanguage(snippetType) {
   return SNIPPET_LANGUAGES[snippetType] || 'html';
 }
+
+const LOCAL_HOSTNAMES = new Set(['localhost', '127.0.0.1']);
+
+/**
+ * Mounts the WebPulse browser tracker once in local development on localhost
+ * without affecting production builds or duplicating scripts under StrictMode.
+ */
+export function mountLocalTracker({
+  trackingId,
+  isDev = false,
+} = {}) {
+  if (!isDev || typeof window === 'undefined' || typeof document === 'undefined') {
+    return false;
+  }
+  if (!LOCAL_HOSTNAMES.has(window.location?.hostname)) {
+    return false;
+  }
+  if (!trackingId || !isValidTrackingId(trackingId, { allowAuto: false })) {
+    return false;
+  }
+  if (/^\/(reset-password|verify-email|auth)(\/|$)/.test(window.location.pathname)) {
+    return false;
+  }
+  if (document.querySelector('script[data-webpulse-local-tracker="true"]')) {
+    return false;
+  }
+
+  const script = document.createElement('script');
+  script.defer = true;
+  script.src = API_V1_PREFIX + '/track/script.js';
+  script.setAttribute('data-site', trackingId);
+  script.setAttribute('data-webpulse-local-tracker', 'true');
+  (document.head || document.body || document.documentElement).appendChild(script);
+  return true;
+}

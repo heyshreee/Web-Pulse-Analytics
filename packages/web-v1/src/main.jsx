@@ -5,6 +5,12 @@ import 'leaflet/dist/leaflet.css'
 import App from './App.jsx'
 
 import { ThemeProvider } from './context/ThemeContext';
+import { mountLocalTracker } from '@webpulse/utilities';
+
+mountLocalTracker({
+  isDev: import.meta.env.DEV,
+  trackingId: import.meta.env.VITE_LOCAL_TRACKING_ID,
+});
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
