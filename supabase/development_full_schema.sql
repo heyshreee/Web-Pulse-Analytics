@@ -1691,6 +1691,10 @@ ALTER TABLE IF EXISTS public.alert_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE IF EXISTS public.counters ENABLE ROW LEVEL SECURITY;
 ALTER TABLE IF EXISTS public.usages ENABLE ROW LEVEL SECURITY;
 ALTER TABLE IF EXISTS public.payments ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.payments FROM PUBLIC, anon, authenticated;
+DROP POLICY IF EXISTS payments_service_role_only ON public.payments;
+CREATE POLICY payments_service_role_only ON public.payments
+  FOR ALL TO service_role USING (true) WITH CHECK (true);
 ALTER TABLE IF EXISTS public.activity_logs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE IF EXISTS public.audit_logs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE IF EXISTS public.notifications ENABLE ROW LEVEL SECURITY;

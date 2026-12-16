@@ -1,6 +1,6 @@
 # WebPulse Analytics — Security Audit & Hardening Posture
 
-**Audit Baseline:** `development` (`e475ff4` + final verification remediation, following Phase 2 monorepo migration & security hardening commits `457fd20`..`0e2363d`)  
+**Audit Baseline:** `development` (`e475ff4` + final verification remediation, following Phase 2 monorepo migration & security hardening commits `457fd20`..`0e2363d`)\
 **Scope:** Full 16-area security assessment distinguishing **FIXED** controls (with verified file/line/commit evidence) from **REMAINING / OPERATIONAL** risks.
 
 > **Disclosure Policy:** Report vulnerabilities privately per [SECURITY.md](../../SECURITY.md). Never disclose real credentials, PII, or unpatched exploits publicly.

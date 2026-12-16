@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import Icon from '../components/ui/Icon';
-import { Button } from '../components/ui/Button';
+import { getCanonicalAppUrl } from '../utils/auth';
+import { apiRequest, getApiUrl } from '../utils/api';
 import { PageHead } from '../components/ui/Page';
 import { Card, CardHead, CardTitle, CardSub, CardBody } from '../components/ui/Card';
 import { Badge } from '../components/ui/Display';
@@ -89,32 +90,45 @@ export default function Billing() {
   const { user, usageStats } = useOutletContext();
   const { showToast } = useToast();
   const [category, setCategory] = useState('individual');
-  const [invoices] = useState([
-    { id: 'inv_3', month: 'Sep 2026', desc: 'Nano plan · no charge', amount: '$0.00' },
-    { id: 'inv_2', month: 'Aug 2026', desc: 'Nano plan · no charge', amount: '$0.00' },
-    { id: 'inv_1', month: 'Jul 2026', desc: 'Nano plan · no charge', amount: '$0.00' }
-  ]);
+  const [invoices, setInvoices] = useState(null);
+  const [historyError, setHistoryError] = useState(false);
+  const billingUrl = getCanonicalAppUrl('v1') + '/dashboard/billing';
+
+  useEffect(() => {
+    let active = true;
+    setHistoryError(false);
+    setInvoices(null);
+    apiRequest('/payment/history').then(history => {
+      if (active) setInvoices(history);
+    }).catch(() => {
+      if (active) setHistoryError(true);
+    });
+    return () => { active = false; };
+  }, [user?.id]);
 
   const rawPlan = user?.plan || usageStats?.plan || 'Nano';
   const planAliasMap = { free: 'Nano', basic: 'Lite', business: 'Max' };
   const activePlanName = planAliasMap[rawPlan.toLowerCase()] || (rawPlan.charAt(0).toUpperCase() + rawPlan.slice(1));
 
-  const eventsUsed = usageStats?.totalViews || 4;
-  const eventsLimit = usageStats?.monthlyLimit || 10000;
-  const eventsPct = Math.min(100, Math.round((eventsUsed / eventsLimit) * 1000) / 10);
+  const { totalViews: eventsUsed, monthlyLimit: eventsLimit, storageUsed, storageLimit } = usageStats;
+  const percent = (used, limit) => Math.min(100, Math.round(used / limit * 1000) / 10);
+  const eventsPct = percent(eventsUsed, eventsLimit);
+  const storagePct = percent(storageUsed, storageLimit);
+  const formatMB = bytes => bytes > 0 && bytes < 10486 ? '<0.01' : (bytes / 1048576).toLocaleString('en-US', { maximumFractionDigits: 2 });
 
-  const storageUsedMB = Math.round((usageStats?.storageUsed || 116 * 1024 * 1024) / (1024 * 1024));
-  const storageLimitMB = Math.round((usageStats?.storageLimit || 1024 * 1024 * 1024) / (1024 * 1024));
-  const storagePct = Math.min(100, Math.round((storageUsedMB / storageLimitMB) * 1000) / 10);
-
-  const handleUpgrade = (planName) => {
-    showToast(`Upgrading to ${planName}…`, 'Redirecting to payment checkout.');
-  };
-
-  const handleDownloadInvoice = (inv) => {
-    const text = `WebPulse Analytics Invoice\nPeriod: ${inv.month}\nAmount: ${inv.amount}\nStatus: Paid\nWorkspace: ${user?.email || 'Account'}`;
-    downloadFile(`invoice-${inv.month.replace(' ', '-').toLowerCase()}.txt`, text, 'text/plain');
-    showToast('Invoice downloaded', inv.month);
+  const handleDownloadInvoice = async (inv) => {
+    try {
+      const response = await fetch(getApiUrl() + '/payment/receipt/' + encodeURIComponent(inv.id), {
+        credentials: 'include',
+        headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-WebPulse-App': 'v2_beta' }
+      });
+      if (!response.ok || !response.headers.get('content-type')?.includes('application/pdf')) {
+        throw new Error('Invalid receipt response');
+      }
+      downloadFile('receipt_' + inv.id + '.pdf', await response.blob(), 'application/pdf');
+    } catch {
+      showToast('Could not download the receipt', 'error');
+    }
   };
 
   return (
@@ -122,15 +136,7 @@ export default function Billing() {
       <PageHead
         title="Billing"
         desc="Plan, usage, and invoices for this workspace."
-        actions={
-          <Button
-            variant="outline"
-            icon="download"
-            onClick={() => showToast('Exporting all invoices…')}
-          >
-            Download invoices
-          </Button>
-        }
+        actions={<a className="btn btn--outline" href={billingUrl}>Manage billing in V1</a>}
       />
 
       <div className="space-y-6 mt-4">
@@ -139,7 +145,7 @@ export default function Billing() {
           <CardHead>
             <div>
               <CardTitle>Current plan</CardTitle>
-              <CardSub>Renews on the 1st of next month</CardSub>
+
             </div>
             <div className="card-actions">
               <Badge variant="info" className="text-sm px-3 py-1">
@@ -148,7 +154,7 @@ export default function Billing() {
             </div>
           </CardHead>
           <CardBody>
-            <div className="usage-grid">
+            {eventsLimit > 0 && storageLimit > 0 ? <div className="usage-grid">
               <div className="usage-item">
                 <div className="usage-item-head">
                   <span className="usage-label">Monthly events</span>
@@ -173,7 +179,7 @@ export default function Billing() {
                 <div className="usage-item-head">
                   <span className="usage-label">Event storage</span>
                   <span className="usage-value font-mono">
-                    {storageUsedMB} MB of {storageLimitMB} MB
+                    {formatMB(storageUsed)} MB of {formatMB(storageLimit)} MB
                   </span>
                 </div>
                 <div className="progress">
@@ -183,10 +189,10 @@ export default function Billing() {
                   />
                 </div>
                 <p className="hint mt-2 text-xs">
-                  {storagePct}% used. Fast indexed search enabled.
+                  {storagePct}% used.
                 </p>
               </div>
-            </div>
+            </div> : <p className="hint">Usage unavailable</p>}
           </CardBody>
         </Card>
 
@@ -276,9 +282,9 @@ export default function Billing() {
                       type="button"
                       className={`btn w-full ${isCurrent ? 'btn--secondary opacity-60 cursor-not-allowed' : isPro ? 'btn--primary' : ''}`}
                       disabled={isCurrent}
-                      onClick={() => handleUpgrade(p.name)}
+                      onClick={() => window.location.assign(billingUrl + '#' + p.id)}
                     >
-                      {isCurrent ? 'Active Plan' : p.cta}
+                      {isCurrent ? 'Active plan' : 'View ' + p.name + ' in V1'}
                     </button>
                   </article>
                 );
@@ -340,21 +346,24 @@ export default function Billing() {
           </CardHead>
           <CardBody className="p-0">
             <div className="divide-y divide-border">
-              {invoices.map((inv) => (
-                <div key={inv.id} className="p-4 flex items-center justify-between gap-3">
+              {historyError ? <p role="alert" className="p-4">Could not load payment history.</p>
+                : !invoices ? <p className="p-4">Loading payment history…</p>
+                : !invoices.length ? <p className="p-4">No payments yet.</p>
+                : invoices.map((inv) => (
+                <div key={inv.id} className="p-4 flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-3">
                     <span className="p-2 rounded-lg bg-card border border-border">
                       <Icon name="card" size={16} />
                     </span>
                     <div>
-                      <div className="font-semibold text-foreground text-sm">{inv.month}</div>
-                      <div className="text-xs text-muted-foreground">{inv.desc}</div>
+                      <div className="font-semibold text-foreground text-sm">{new Date(inv.date).toLocaleDateString()}</div>
+                      <div className="text-xs text-muted-foreground">{inv.description} · {inv.status}</div>
                     </div>
                   </div>
 
                   <div className="flex items-center gap-3">
-                    <span className="font-mono text-sm text-foreground font-semibold">{inv.amount}</span>
-                    <button
+                    <span className="font-mono text-sm text-foreground font-semibold">{Number(inv.amount).toLocaleString('en-IN', { style: 'currency', currency: 'INR' })}</span>
+                    {inv.status === 'paid' && <button
                       type="button"
                       className="btn btn--ghost btn--sm"
                       onClick={() => handleDownloadInvoice(inv)}
@@ -362,7 +371,7 @@ export default function Billing() {
                     >
                       <Icon name="download" size={14} />
                       PDF
-                    </button>
+                    </button>}
                   </div>
                 </div>
               ))}

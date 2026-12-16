@@ -214,7 +214,7 @@ export default function Dashboard() {
       <div className="space-y-4 mt-4">
         {/* Dominant Traffic Overview Chart */}
         <Card>
-          <CardHead>
+          <CardHead className="flex-wrap">
             <div>
               <CardTitle>{METRICS.find((m) => m.id === metric)?.label || 'Traffic'} over time</CardTitle>
               <CardSub>
@@ -222,7 +222,7 @@ export default function Dashboard() {
                 {compare ? ' · compared to previous period' : ''}
               </CardSub>
             </div>
-            <CardActions>
+            <CardActions className="max-w-full flex-wrap">
               <div className="segmented" role="group" aria-label="Date range selection">
                 {RANGES.map((r) => (
                   <button

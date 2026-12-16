@@ -339,6 +339,9 @@ test('1. SDK script.js returns valid JS, supports command queue, data-site, and 
 
   const res = await fetch(`${baseUrl}/api/v1/track/script.js`);
   assert.equal(res.status, 200);
+  assert.equal(res.headers.get('cross-origin-resource-policy'), 'cross-origin');
+  const health = await fetch(`${baseUrl}/health`);
+  assert.equal(health.headers.get('cross-origin-resource-policy'), 'same-origin');
   assert.match(res.headers.get('content-type') || '', /application\/javascript/);
   const code = await res.text();
 

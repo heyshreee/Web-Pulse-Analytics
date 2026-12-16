@@ -1314,6 +1314,8 @@ export const getTrackerScript = asyncHandler(async (req, res) => {
         throw error;
     }
 
+    // Customer sites load this public SDK through a cross-origin script tag.
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
     res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
     res.setHeader('Cache-Control', 'public, max-age=3600');
     res.send(scriptText);

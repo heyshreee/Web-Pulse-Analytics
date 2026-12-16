@@ -96,10 +96,11 @@ test('authenticated API preflight requires a trusted origin', async (t) => {
     headers: {
       Origin: 'https://app.example.com',
       'Access-Control-Request-Method': 'GET',
-      'Access-Control-Request-Headers': 'x-requested-with',
+      'Access-Control-Request-Headers': 'x-requested-with,x-webpulse-app',
     },
   });
   assert.equal(allowed.status, 204);
+  assert.match(allowed.headers.get('access-control-allow-headers'), /\bx-webpulse-app\b/i);
   assert.equal(
     allowed.headers.get('access-control-allow-origin'),
     'https://app.example.com'

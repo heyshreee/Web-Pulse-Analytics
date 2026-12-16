@@ -1,6 +1,6 @@
 # WebPulse Analytics — Phase 2 Monorepo Migration Plan
 
-**Anchor / Rollback Baseline:** `0bb24059221a9c13ee9d6775fc2ceacc5b1305cf` (`0bb2405` on `development`)  
+**Anchor / Rollback Baseline:** `0bb24059221a9c13ee9d6775fc2ceacc5b1305cf` (`0bb2405` on `development`)\
 **Target State:** Workspace-managed monorepo under `packages/`, `shared/`, `supabase/`, `docs/`, and `scripts/` without breaking V1/V2 isolation, existing tracking embeds, Vercel deployments, or production Supabase (`brjltpxgthgjiaufycvc`).
 
 ---

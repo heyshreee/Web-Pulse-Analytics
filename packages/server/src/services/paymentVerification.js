@@ -1,6 +1,33 @@
 import AppError from '../errors/AppError.js';
 import { getPlanLimits, normalizePlanId } from '../config/plans.js';
 
+export async function getReceiptPayment(gateway, db, userId, id) {
+    if (typeof id !== 'string' || !/^pay_[a-zA-Z0-9]+$/.test(id)) {
+        throw AppError.badRequest('Invalid payment ID');
+    }
+    if (!gateway) {
+        throw new AppError(503, 'Razorpay payment gateway is not configured', 'PAYMENT_NOT_CONFIGURED');
+    }
+    // Activity logs can expire. The payment ledger owns the receipt.
+    const { data, error } = await db.from('payments')
+        .select('plan_id')
+        .eq('user_id', userId)
+        .eq('provider_payment_id', id)
+        .eq('status', 'paid')
+        .maybeSingle();
+    if (error) throw error;
+    if (!data) throw AppError.forbidden('Access denied to this receipt');
+
+    let payment;
+    try {
+        payment = await gateway.payments.fetch(id);
+    } catch {
+        throw new AppError(503, 'Receipt temporarily unavailable', 'PAYMENT_UNAVAILABLE');
+    }
+    if (payment?.id !== id) throw AppError.notFound('Payment not found');
+    return { ...payment, notes: { ...payment.notes, planId: data.plan_id } };
+}
+
 export async function applyPayment(gateway, db, userId, orderId, paymentId) {
     let order, payment;
     try {

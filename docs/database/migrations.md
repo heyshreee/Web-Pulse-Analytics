@@ -6,7 +6,7 @@ This document defines the chronological migration history, local Supabase CLI wo
 
 ---
 
-## 1. Chronological Migration History (13 Files)
+## 1. Chronological Migration History (15 Files)
 
 | # | Migration File | Purpose |
 | --- | --- | --- |
@@ -23,6 +23,8 @@ This document defines the chronological migration history, local Supabase CLI wo
 | 11 | `20261130000001_max_plan_entitlements.sql` | Updates `max` plan limits/access, adds `'analyst'` role checks, `users.alpha_*`, `alpha_feature_usage`, `webhooks`, `webhook_deliveries`, `scheduled_reports`, `custom_dashboards`, `audit_logs.target` & `REVOKE` |
 | 12 | `20261130000002_update_users_plan_check.sql` | Updates `users_plan_check` CHECK constraint to permit legacy + canonical plan IDs |
 | 13 | `20261210000001_reconcile_schema_and_pinning.sql` | Additive reconciliation: `pgcrypto` in `extensions`, `projects.is_pinned` `NOT NULL DEFAULT false` + index, missing runtime columns across `projects`/`users`/`visitors`/`page_views`/`notifications`/`activity_logs`/`audit_logs`, `visitors_session_id_key`, duplicate `audit_logs` policy cleanup, and `max` plan `features`/`description` sync |
+| 14 | `20261215000100_apply_captured_payment.sql` | Records a captured payment and updates the plan atomically, with duplicate protection. |
+| 15 | `20261215230000_payments_rls.sql` | Enables payment RLS, revokes browser grants and permits the server service role. |
 
 ---
 

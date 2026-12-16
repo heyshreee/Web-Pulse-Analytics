@@ -212,7 +212,7 @@ export default function VisitorCounter() {
             referrer: document.referrer
           })
         });
-        
+
         const data = await res.json();
         if (data.count !== undefined) {
           setVisits(\`\${data.count} Visits\`);

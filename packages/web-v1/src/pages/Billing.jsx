@@ -311,6 +311,12 @@ export default function Billing() {
         }
     };
 
+    useEffect(() => {
+        if (!pageLoading && window.location.hash) {
+            document.getElementById(window.location.hash.slice(1))?.scrollIntoView({ block: 'center' });
+        }
+    }, [pageLoading]);
+
     if (pageLoading) {
         return (
             <div className="space-y-3 font-sans animate-pulse">
@@ -529,6 +535,7 @@ export default function Billing() {
                             return (
                                 <div
                                     key={plan.id}
+                                    id={plan.id}
                                     className={`wp-panel p-3.5 sm:p-4 flex flex-col justify-between transition-colors bg-[var(--wp-bg-surface)] ${
                                         isCurrentPlan
                                             ? 'border-[var(--wp-border-strong)] ring-1 ring-[var(--wp-border-strong)]/30'

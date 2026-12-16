@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
+import { getApiUrl } from '../utils/api';
 import Icon from '../components/ui/Icon';
 import { Button } from '../components/ui/Button';
 import { PageHead, PageToolbar, CodeBlock, CopyButton } from '../components/ui/Page';
@@ -11,71 +12,44 @@ import { useToast } from '../context/ToastContext';
 import { getApiKeys, createApiKey, revokeApiKey } from '../lib/supabase/apiKeys';
 
 export default function APIKeys() {
-  const { projects, selectedProjectId, currentProject } = useProject();
+  const { projects, selectedProjectId, setSelectedProjectId } = useProject();
   const { showToast } = useToast();
 
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [createdKey, setCreatedKey] = useState(null);
   const [newKeyName, setNewKeyName] = useState('');
-  const [newKeyScope, setNewKeyScope] = useState('Read analytics');
+  const project = projects.find(p => p.id === selectedProjectId || p.name === selectedProjectId)
+    ?? (projects.length === 1 ? projects[0] : null);
+  const projectId = project?.id;
+  const [saving, setSaving] = useState(false);
+  const [revision, setRevision] = useState(0);
+  const [error, setError] = useState('');
   const [keys, setKeys] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  const loadKeys = useCallback(async () => {
-    setLoading(true);
-    try {
-      const data = await getApiKeys({ projectId: selectedProjectId !== 'all' ? selectedProjectId : null });
-      if (data && data.length > 0) {
-        setKeys(
-          data.map((k) => ({
-            id: k.id,
-            name: k.name,
-            masked: `${k.key_prefix || 'wp_live_'}••••••••••••`,
-            created: new Date(k.created_at).toLocaleDateString(),
-            lastUsed: k.last_used_at ? new Date(k.last_used_at).toLocaleDateString() : 'Never',
-            status: k.revoked_at ? 'revoked' : 'active'
-          }))
-        );
-      } else {
-        setKeys([
-          {
-            id: 'k1',
-            name: 'Production Ingest Key',
-            masked: 'wp_live_91af••••••••••••',
-            created: '12 Sep 2026',
-            lastUsed: 'Just now',
-            status: 'active'
-          },
-          {
-            id: 'k2',
-            name: 'CI/CD Exporter Key',
-            masked: 'wp_live_83b1••••••••••••',
-            created: '28 Aug 2026',
-            lastUsed: '2 days ago',
-            status: 'active'
-          }
-        ]);
-      }
-    } catch (e) {
-      console.warn('Could not load API keys from Supabase:', e);
-      setKeys([
-        {
-          id: 'k1',
-          name: 'Production Ingest Key',
-          masked: 'wp_live_91af••••••••••••',
-          created: '12 Sep 2026',
-          lastUsed: 'Just now',
-          status: 'active'
-        }
-      ]);
-    } finally {
-      setLoading(false);
-    }
-  }, [selectedProjectId]);
-
   useEffect(() => {
-    loadKeys();
-  }, [loadKeys]);
+    let active = true;
+    setKeys([]);
+    setError('');
+    setLoading(Boolean(projectId));
+    if (!projectId) return;
+    getApiKeys({ projectId }).then(data => {
+      if (!active) return;
+      setKeys(data.map(k => ({
+        id: k.id,
+        name: k.name,
+        masked: k.key_prefix ? k.key_prefix + '••••••••' : '—',
+        created: new Date(k.created_at).toLocaleDateString(),
+        lastUsed: k.last_used_at ? new Date(k.last_used_at).toLocaleDateString() : 'Never',
+        status: k.revoked_at ? 'revoked' : 'active'
+      })));
+    }).catch(() => {
+      if (active) setError('Could not load keys for this project.');
+    }).finally(() => {
+      if (active) setLoading(false);
+    });
+    return () => { active = false; };
+  }, [projectId, revision]);
 
   const handleCreateKey = async (e) => {
     e?.preventDefault();
@@ -84,59 +58,31 @@ export default function APIKeys() {
       showToast('Please enter a key name', 'error');
       return;
     }
-    const targetProjId =
-      selectedProjectId && selectedProjectId !== 'all'
-        ? selectedProjectId
-        : projects[0]?.id;
-
-    if (!targetProjId) {
-      showToast('Please select or create a project first', 'error');
-      return;
-    }
-
+    if (!projectId || saving) return;
+    setSaving(true);
     try {
-      const res = await createApiKey({ projectId: targetProjId, name });
+      const key = await createApiKey({ projectId, name });
       setCreateDialogOpen(false);
       setNewKeyName('');
-      setCreatedKey(res.fullKey);
-      showToast('API key created', name);
-      loadKeys();
+      setCreatedKey(key);
+      setRevision(value => value + 1);
     } catch {
-      const sampleKey = `wp_live_${Math.random().toString(36).slice(2, 10)}${Math.random().toString(36).slice(2, 10)}`;
-      setCreateDialogOpen(false);
-      setNewKeyName('');
-      setCreatedKey(sampleKey);
-      setKeys((prev) => [
-        {
-          id: `k-${Date.now()}`,
-          name,
-          masked: `${sampleKey.slice(0, 10)}••••••••••••`,
-          created: 'Just now',
-          lastUsed: 'Never',
-          status: 'active'
-        },
-        ...prev
-      ]);
-      showToast('API key created', name);
+      showToast('Could not create the API key', 'error');
+    } finally {
+      setSaving(false);
     }
   };
 
-  const handleRevoke = useCallback(
-    async (id, name) => {
-      if (!window.confirm(`Revoke key "${name}"? Any service using it will immediately stop receiving data.`)) {
-        return;
-      }
-      try {
-        await revokeApiKey(id);
-        showToast('Key revoked', name);
-        loadKeys();
-      } catch {
-        setKeys((prev) => prev.filter((k) => k.id !== id));
-        showToast('Key revoked', name);
-      }
-    },
-    [loadKeys, showToast]
-  );
+  const handleRevoke = useCallback(async (id, name) => {
+    if (!window.confirm(`Revoke key "${name}"? Services using this key will lose access.`)) return;
+    try {
+      await revokeApiKey(projectId, id);
+      showToast('Key revoked', 'success');
+      setRevision(value => value + 1);
+    } catch {
+      showToast('Could not revoke the API key', 'error');
+    }
+  }, [projectId, showToast]);
 
   const columns = useMemo(
     () => [
@@ -181,7 +127,7 @@ export default function APIKeys() {
         label: '',
         sortable: false,
         align: 'right',
-        render: (r) => (
+        render: (r) => r.status === 'active' && (
           <button
             type="button"
             className="btn btn--ghost btn--sm row-action text-destructive hover:text-destructive"
@@ -197,8 +143,8 @@ export default function APIKeys() {
     [handleRevoke]
   );
 
-  const activeTrackingId = currentProject?.tracking_id || projects[0]?.tracking_id || 'trk_91af20bc8e14';
-  const curlCode = `curl -X POST "https://api.webpulseanalytics.tech/api/v1/track/events" \\\n  -H "Content-Type: application/json" \\\n  -H "x-api-key: ${activeTrackingId}" \\\n  -d '{"event":"signup_button_clicked","properties":{"plan":"pro"}}'`;
+  const activeTrackingId = project?.tracking_id;
+  const curlCode = `curl -X POST "${getApiUrl()}/track/events" \\\n  -H "Content-Type: application/json" \\\n  -H "x-api-key: ${activeTrackingId}" \\\n  -d '{"event":"signup_button_clicked","properties":{"plan":"pro"}}'`;
 
   return (
     <div className="page animate-fade-in">
@@ -206,17 +152,18 @@ export default function APIKeys() {
         title="API Keys"
         desc="Manage keys used to connect your websites and services."
         actions={
-          <Button icon="plus" onClick={() => setCreateDialogOpen(true)}>
+          <Button disabled={!projectId} icon="plus" onClick={() => setCreateDialogOpen(true)}>
             Create API key
           </Button>
         }
       />
 
       <PageToolbar>
-        <span className="badge badge--info">
-          <Icon name="info" size={12} />
-          Keys grant read and ingest access to this project’s analytics.
-        </span>
+        <select aria-label="API key project" className="select w-auto" value={projectId || ''}
+          onChange={event => setSelectedProjectId(event.target.value)}>
+          <option value="" disabled>Select a project</option>
+          {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+        </select>
       </PageToolbar>
 
       <div className="space-y-6 mt-4">
@@ -234,7 +181,7 @@ export default function APIKeys() {
           <CardBody className="p-0">
             <div className="divide-y divide-border">
               {projects.map((p) => {
-                const trk = p.tracking_id || 'trk_91af20bc8e14';
+                const trk = p.tracking_id;
                 return (
                   <div
                     key={p.id}
@@ -247,16 +194,16 @@ export default function APIKeys() {
                       <div>
                         <div className="font-semibold text-foreground text-sm">{p.name}</div>
                         <div className="text-xs text-muted-foreground mt-0.5">
-                          {p.allowed_origins || 'All origins active'} · Production
+                          {p.allowed_origins || 'No origins listed'}
                         </div>
                       </div>
                     </div>
 
                     <div className="flex items-center gap-2 self-end sm:self-center">
                       <code className="font-mono text-xs px-2.5 py-1 rounded bg-muted text-foreground border border-border">
-                        {trk}
+                        {trk || '—'}
                       </code>
-                      <CopyButton value={trk} label="Copy ID" />
+                      {trk && <CopyButton value={trk} label="Copy ID" />}
                     </div>
                   </div>
                 );
@@ -275,7 +222,8 @@ export default function APIKeys() {
             <button
               type="button"
               className="btn btn--ghost btn--sm"
-              onClick={loadKeys}
+              disabled={!projectId || loading}
+              onClick={() => setRevision(value => value + 1)}
               title="Refresh keys list"
             >
               <Icon name="refresh" size={14} className={loading ? 'animate-spin' : ''} />
@@ -283,7 +231,9 @@ export default function APIKeys() {
             </button>
           </CardHead>
           <CardBody className="p-0">
-            <DataTable
+            {!projectId || error ? (
+              <p className="p-4" role="status">{error || 'Select a project to manage API keys.'}</p>
+            ) : <DataTable
               id="api-keys-table"
               columns={columns}
               rows={keys}
@@ -291,11 +241,11 @@ export default function APIKeys() {
               searchPlaceholder="Search keys…"
               searchKeys={['name', 'masked']}
               pageSize={8}
-            />
+            />}
           </CardBody>
         </Card>
 
-        {/* cURL Ingestion Helper */}
+        {activeTrackingId && (
         <Card>
           <CardHead>
             <div>
@@ -311,6 +261,7 @@ export default function APIKeys() {
             />
           </CardBody>
         </Card>
+        )}
       </div>
 
       {/* Create Key Dialog */}
@@ -318,7 +269,7 @@ export default function APIKeys() {
         open={createDialogOpen}
         onClose={() => setCreateDialogOpen(false)}
         title="Create API key"
-        description={`Use this key to query analytics data for ${currentProject?.name || 'this project'}.`}
+        description={`Use this key to query analytics data for ${project?.name || 'this project'}.`}
         footer={
           <div className="flex w-full items-center justify-between">
             <button
@@ -328,7 +279,7 @@ export default function APIKeys() {
             >
               Cancel
             </button>
-            <Button icon="key" onClick={handleCreateKey}>
+            <Button disabled={saving} icon="key" onClick={handleCreateKey}>
               Create key
             </Button>
           </div>
@@ -350,38 +301,6 @@ export default function APIKeys() {
             <p className="hint">Use a name that describes where the key will be used.</p>
           </div>
 
-          <div className="field">
-            <label className="label" htmlFor="new-key-scope">
-              Scope
-            </label>
-            <select
-              id="new-key-scope"
-              className="select"
-              value={newKeyScope}
-              onChange={(e) => setNewKeyScope(e.target.value)}
-            >
-              <option value="Read analytics">Read analytics</option>
-              <option value="Read & export">Read &amp; export</option>
-            </select>
-          </div>
-
-          <div className="field">
-            <span className="label">Permissions</span>
-            <div className="space-y-2 mt-1">
-              <label className="checkbox">
-                <input type="checkbox" defaultChecked />
-                Read page views and sessions
-              </label>
-              <label className="checkbox">
-                <input type="checkbox" defaultChecked />
-                Read custom events
-              </label>
-              <label className="checkbox">
-                <input type="checkbox" />
-                Write events
-              </label>
-            </div>
-          </div>
         </form>
       </Dialog>
 

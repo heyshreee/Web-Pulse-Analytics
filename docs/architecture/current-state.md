@@ -1,6 +1,6 @@
 # WebPulse Analytics — Current-State Architecture Audit
 
-**Audit Baseline Commit:** `0bb24059221a9c13ee9d6775fc2ceacc5b1305cf` (`0bb2405` on `development`)  
+**Audit Baseline Commit:** `0bb24059221a9c13ee9d6775fc2ceacc5b1305cf` (`0bb2405` on `development`)\
 **Scope:** Read-only repository, frontend, backend, tracking SDK, CI/CD, deployment, and database (SQL + live Supabase metadata) baseline prior to Phase 2 monorepo restructuring.
 
 ---

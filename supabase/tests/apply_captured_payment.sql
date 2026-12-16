@@ -10,6 +10,11 @@ do $$
 declare
     customer uuid := (select id from public.users where email = 'billing@example.invalid');
 begin
+    if not (select relrowsecurity from pg_class where oid = 'public.payments'::regclass)
+        or has_table_privilege('anon', 'public.payments', 'SELECT,INSERT,UPDATE,DELETE')
+        or has_table_privilege('authenticated', 'public.payments', 'SELECT,INSERT,UPDATE,DELETE') then
+        raise exception 'Payments must be restricted to the service role';
+    end if;
     if has_function_privilege('authenticated', 'public.apply_captured_payment(uuid,text,numeric,text,text)', 'EXECUTE')
         or has_function_privilege('anon', 'public.apply_captured_payment(uuid,text,numeric,text,text)', 'EXECUTE') then
         raise exception 'Unexpected client permission';
