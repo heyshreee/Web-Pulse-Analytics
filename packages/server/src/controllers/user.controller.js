@@ -7,19 +7,25 @@ import asyncHandler from '../utils/asyncHandler.js';
 import AppError from '../errors/AppError.js';
 import { validatePassword } from '../utils/validators.js';
 
-let configuredCloudinary = null;
-const getCloudinary = async () => {
-    if (!configuredCloudinary) {
-        const cloudinaryPkg = await import('cloudinary');
-        const cloudinary = cloudinaryPkg.v2 || cloudinaryPkg.default?.v2;
-        cloudinary.config({
-            cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-            api_key: process.env.CLOUDINARY_API_KEY,
-            api_secret: process.env.CLOUDINARY_API_SECRET
-        });
-        configuredCloudinary = cloudinary;
+let cloudinaryPromise = null;
+const getCloudinary = () => {
+    if (!cloudinaryPromise) {
+        cloudinaryPromise = import('cloudinary')
+            .then((cloudinaryPkg) => {
+                const cloudinary = cloudinaryPkg.v2 || cloudinaryPkg.default?.v2;
+                cloudinary.config({
+                    cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+                    api_key: process.env.CLOUDINARY_API_KEY,
+                    api_secret: process.env.CLOUDINARY_API_SECRET
+                });
+                return cloudinary;
+            })
+            .catch((err) => {
+                cloudinaryPromise = null;
+                throw err;
+            });
     }
-    return configuredCloudinary;
+    return cloudinaryPromise;
 };
 
 export const getUsageStats = asyncHandler(async (req, res) => {

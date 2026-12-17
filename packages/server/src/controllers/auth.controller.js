@@ -400,17 +400,21 @@ export const resetPassword = asyncHandler(async (req, res) => {
     res.json({ success: true, message: 'Password reset successfully' });
 });
 
-let googleOAuthClient = null;
-const getGoogleOAuthClient = async () => {
-    if (!googleOAuthClient) {
-        const { OAuth2Client } = await import('google-auth-library');
-        googleOAuthClient = new OAuth2Client(
-            env.googleClientId,
-            env.googleClientSecret,
-            'postmessage'
-        );
+let googleOAuthClientPromise = null;
+const getGoogleOAuthClient = () => {
+    if (!googleOAuthClientPromise) {
+        googleOAuthClientPromise = import('google-auth-library')
+            .then(({ OAuth2Client }) => new OAuth2Client(
+                env.googleClientId,
+                env.googleClientSecret,
+                'postmessage'
+            ))
+            .catch((err) => {
+                googleOAuthClientPromise = null;
+                throw err;
+            });
     }
-    return googleOAuthClient;
+    return googleOAuthClientPromise;
 };
 
 export const googleLogin = asyncHandler(async (req, res) => {

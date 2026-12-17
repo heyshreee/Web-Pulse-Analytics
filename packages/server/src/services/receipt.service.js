@@ -3,7 +3,12 @@ import { readFileSync } from 'node:fs';
 let pdfDocumentPromise = null;
 const getPDFDocument = () => {
     if (!pdfDocumentPromise) {
-        pdfDocumentPromise = import('pdfkit').then((m) => m.default || m);
+        pdfDocumentPromise = import('pdfkit')
+            .then((m) => m.default || m)
+            .catch((err) => {
+                pdfDocumentPromise = null;
+                throw err;
+            });
     }
     return pdfDocumentPromise;
 };

@@ -1,7 +1,12 @@
 let geoipPromise = null;
 const getGeoip = () => {
     if (!geoipPromise) {
-        geoipPromise = import('geoip-lite').then((m) => m.default || m);
+        geoipPromise = import('geoip-lite')
+            .then((m) => m.default || m)
+            .catch((err) => {
+                geoipPromise = null;
+                throw err;
+            });
     }
     return geoipPromise;
 };
