@@ -36,7 +36,8 @@ export default function ProjectDetail() {
 
   // Tab State
   const [activeTab, setActiveTab] = useState(tab || 'overview');
-  const [snippetType, setSnippetType] = useState('vanilla');
+  const [snippetType, setSnippetType] = useState('cdn');
+  const [trackingIdOverride, setTrackingIdOverride] = useState(null);
 
   // Time Range Management
   const [timeRange, setTimeRange] = useState('7d');
@@ -79,8 +80,12 @@ export default function ProjectDetail() {
     }
   }, [loading, setIsPageLoading]);
 
+  useEffect(() => {
+    setTrackingIdOverride(null);
+  }, [project?.id]);
+
   // Derived Values
-  const trackingId = project?.tracking_id;
+  const trackingId = trackingIdOverride || project?.tracking_id;
   
   // Construct absolute tracking URL
   const getAbsoluteTrackingUrl = () => {
@@ -290,6 +295,12 @@ export default function ProjectDetail() {
 
       {activeTab === 'integration' && (
         <IntegrationTab 
+          project={project}
+          trackingId={trackingId}
+          onTrackingIdRegenerated={(nextId) => {
+            setTrackingIdOverride(nextId);
+            loadStats(project?.id, true);
+          }}
           snippetType={snippetType}
           setSnippetType={setSnippetType}
           activeSnippet={activeSnippet}
