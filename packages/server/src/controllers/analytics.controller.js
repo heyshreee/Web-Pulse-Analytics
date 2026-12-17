@@ -1,4 +1,3 @@
-import PDFDocument from 'pdfkit';
 import supabase from '../config/supabase.js';
 import { resolveAuthorizedProject } from '../utils/projectAuth.js';
 import { classifyReferrerSource } from '../services/share.service.js';
@@ -639,6 +638,7 @@ export const exportProjectAnalytics = asyncHandler(async (req, res) => {
       deviceTotals[bucket] += 1;
     });
 
+    const { default: PDFDocument } = await import('pdfkit');
     const doc = new PDFDocument({ margin: 40, size: 'A4' });
     const chunks = [];
     doc.on('data', (chunk) => chunks.push(chunk));

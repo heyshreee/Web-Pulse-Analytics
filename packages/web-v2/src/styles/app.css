@@ -3918,7 +3918,9 @@
       --header-height: 52px;
     }
 
-    .app {
+    .app,
+    .app[data-nav="collapsed"],
+    .app[data-nav="open"] {
       grid-template-columns: minmax(0, 1fr);
     }
 

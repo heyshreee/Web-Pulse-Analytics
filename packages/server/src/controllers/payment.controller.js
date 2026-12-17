@@ -165,7 +165,7 @@ export const getReceipt = asyncHandler(async (req, res) => {
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `attachment; filename=receipt_${id}.pdf`);
 
-    ReceiptService.generateReceipt(payment, user, res);
+    await ReceiptService.generateReceipt(payment, user, res);
 });
 
 export const downgradePlan = asyncHandler(async (req, res) => {

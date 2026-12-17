@@ -1,15 +1,29 @@
 import { readFileSync } from 'node:fs';
-import PDFDocument from 'pdfkit';
+
+let pdfDocumentPromise = null;
+const getPDFDocument = () => {
+    if (!pdfDocumentPromise) {
+        pdfDocumentPromise = import('pdfkit')
+            .then((m) => m.default || m)
+            .catch((err) => {
+                pdfDocumentPromise = null;
+                throw err;
+            });
+    }
+    return pdfDocumentPromise;
+};
 
 class ReceiptService {
-    static generateReceipt(payment, user, res) {
+    static async generateReceipt(payment, user, res) {
+        const PDFDocument = await getPDFDocument();
         const doc = new PDFDocument({ margin: 50 });
         doc.pipe(res);
         ReceiptService._buildReceipt(doc, payment, user);
         doc.end();
     }
 
-    static generatePDFBuffer(payment, user) {
+    static async generatePDFBuffer(payment, user) {
+        const PDFDocument = await getPDFDocument();
         return new Promise((resolve, reject) => {
             const doc = new PDFDocument({ margin: 50 });
             const buffers = [];
