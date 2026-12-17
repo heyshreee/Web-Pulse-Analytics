@@ -118,7 +118,7 @@ const trackingCors = async (req, res, next) => {
     }
 
     const exactOrigin = extractExactOriginFromHeaders(req);
-    const origins = await originService.listOrigins(project.id);
+    const origins = await originService.ingestionOrigins(project);
 
     if (origins.length === 0) {
       res.header('Access-Control-Allow-Origin', requestOrigin);
@@ -127,7 +127,7 @@ const trackingCors = async (req, res, next) => {
     }
 
     const matched = exactOrigin ? origins.find((o) => o.origin === exactOrigin) : null;
-    if (matched?.status === 'verified' && matched.origin === requestOrigin) {
+    if ((matched?.status === 'verified' || matched?.status === 'allowed') && matched.origin === requestOrigin) {
       res.header('Access-Control-Allow-Origin', requestOrigin);
       if (req.method === 'OPTIONS') return res.status(204).end();
       return next();

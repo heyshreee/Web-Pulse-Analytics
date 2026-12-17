@@ -170,7 +170,9 @@ export default function ProjectDetail() {
     }
   };
 
-  const onSaveSecurity = () => handleSaveSettings();
+  const onSaveSecurity = async () => {
+    if (await handleSaveSettings({ allowedOrigins })) setEditingSecurity(false);
+  };
 
   const handleSaveSettingsWrapper = async () => {
     const success = await handleSaveSettings();

@@ -11,6 +11,18 @@ import { resolveAuthorizedProject } from '../utils/projectAuth.js';
 import { getPlanLimits } from '../config/plans.js';
 import asyncHandler from '../utils/asyncHandler.js';
 import AppError from '../errors/AppError.js';
+import { parseAndNormalizeOrigin } from '../utils/origin.js';
+
+function normalizeAllowedOrigins(value) {
+    if (value == null || value === '') return [];
+    if (typeof value !== 'string') throw AppError.badRequest('Expected comma-separated origins', 'INVALID_ORIGIN');
+    const entries = value.split(',').map(item => item.trim()).filter(Boolean);
+    return [...new Set(entries.map(entry => {
+        const parsed = parseAndNormalizeOrigin(entry);
+        if (!parsed.valid) throw AppError.badRequest(parsed.error, 'INVALID_ORIGIN');
+        return parsed.origin;
+    }))];
+}
 
 export const createProject = asyncHandler(async (req, res) => {
     const { name, allowedOrigins, description } = req.body;
@@ -45,9 +57,7 @@ export const createProject = asyncHandler(async (req, res) => {
     const planLimits = getPlanLimits(usage.plan || req.user?.plan || 'nano');
 
     // Validate allowed origins count against plan limit
-    const originsArray = allowedOrigins
-        ? String(allowedOrigins).split(',').map(o => o.trim()).filter(Boolean)
-        : [];
+    const originsArray = normalizeAllowedOrigins(allowedOrigins);
     const originsLimit = planLimits.allowedOriginsLimit ?? planLimits.limits?.origins_per_project ?? 1;
     if (originsArray.length > originsLimit) {
         throw AppError.limitExceeded(`Origin limit reached on ${usage.plan} plan (${originsArray.length} requested / ${originsLimit} allowed). Remove origins or upgrade your plan.`);
@@ -61,7 +71,7 @@ export const createProject = asyncHandler(async (req, res) => {
             name,
             user_id: userId,
             tracking_id: trackingId,
-            allowed_origins: allowedOrigins || null,
+            allowed_origins: originsArray.join(',') || null,
             ...(description ? { description } : {})
         })
         .select()
@@ -292,14 +302,14 @@ export const updateProject = asyncHandler(async (req, res) => {
 
     // Validate allowed origins count against plan limit
     if (allowedOrigins !== undefined) {
-        const originsArray = allowedOrigins.split(',').map(o => o.trim()).filter(o => o);
+        const originsArray = normalizeAllowedOrigins(allowedOrigins);
         const usage = await usageService.calculateUsage(userId);
         const allowedOriginsLimit = usage.plan ? usageService.getPlanLimits(usage.plan).allowedOriginsLimit : 1;
 
         if (originsArray.length > allowedOriginsLimit) {
             throw AppError.limitExceeded(`Domain limit reached on ${usage.plan} plan (${originsArray.length} requested / ${allowedOriginsLimit} allowed). Remove domains or upgrade your plan.`);
         }
-        updates.allowed_origins = allowedOrigins;
+        updates.allowed_origins = originsArray.join(',') || null;
     }
 
     if (targetUrl !== undefined) updates.target_url = targetUrl;

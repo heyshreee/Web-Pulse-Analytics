@@ -162,7 +162,9 @@ export default function ProjectDetail() {
     }
   };
 
-  const onSaveSecurity = () => handleSaveSettings();
+  const onSaveSecurity = async () => {
+    if (await handleSaveSettings({ allowedOrigins })) setEditingSecurity(false);
+  };
 
   const handleOpenSettings = () => {
     navigate(`/dashboard/settings?project=${project.id}`);

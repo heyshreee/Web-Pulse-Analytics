@@ -153,7 +153,9 @@ export default function useProjectData(idOrName, timeRange) {
 
       const body = {
         name: nameToSave,
-        allowedOrigins: (updatedData?.allowedOrigins || allowedOrigins).filter(o => o.trim()).join(','),
+        ...(updatedData?.allowedOrigins && {
+          allowedOrigins: updatedData.allowedOrigins.filter(o => o.trim()).join(','),
+        }),
         targetUrl: updatedData?.targetUrl || targetUrl,
         isActive: updatedData?.isActive !== undefined ? updatedData.isActive : isActive,
         timezone: updatedData?.timezone || timezone,

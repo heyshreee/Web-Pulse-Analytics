@@ -58,37 +58,28 @@ export async function listOrigins(projectId) {
     .eq('project_id', projectId)
     .order('created_at', { ascending: true });
 
-  if (!error && Array.isArray(rows)) {
-    return rows.map((row) => ({
-      ...row,
-      instructions: buildVerificationInstructions(row),
-    }));
+  // A lookup failure must never downgrade a restricted project to open ingestion.
+  if (error || !Array.isArray(rows)) {
+    throw new AppError(503, 'Origin rules unavailable', 'ORIGIN_RULES_UNAVAILABLE');
   }
+  return rows.map(row => ({ ...row, instructions: buildVerificationInstructions(row) }));
+}
 
-  // Fallback for pre-migration schemas
-  const { data: project } = await supabase
-    .from('projects')
-    .select('id, allowed_origins')
-    .eq('id', projectId)
-    .maybeSingle();
-
-  if (!project?.allowed_origins) return [];
-
-  return String(project.allowed_origins)
-    .split(',')
-    .map((item) => parseAndNormalizeOrigin(item))
-    .filter((p) => p.valid)
-    .map((p, idx) => ({
-      id: `legacy-${idx}`,
-      project_id: projectId,
-      origin: p.origin,
-      hostname: p.hostname,
-      status: 'verified',
-      verification_method: 'legacy_migration',
-      verification_token: null,
-      verified_at: null,
-      blocked_at: null,
-    }));
+// A saved allowlist restricts browser traffic but does not prove ownership.
+// Registered origins (including pending and blocked rows) always take precedence.
+export async function ingestionOrigins(project) {
+  const registered = await listOrigins(project.id);
+  if (registered.length || env.strictOriginVerification || !project.allowed_origins) {
+    return registered;
+  }
+  const entries = String(project.allowed_origins).split(',')
+    .map(value => parseAndNormalizeOrigin(value))
+    .filter(parsed => parsed.valid)
+    .map(parsed => ({ origin: parsed.origin, status: 'allowed' }));
+  if (!entries.length) {
+    throw AppError.forbidden('No valid allowed origins configured', 'ORIGIN_NOT_ALLOWED');
+  }
+  return entries;
 }
 
 export async function registerOrigin({ projectId, userId, rawOrigin, verificationMethod = 'dns_txt' }) {
@@ -412,11 +403,11 @@ async function recordSecurityRejection({ project, req, reasonCode, detailMessage
 const unverifiedFallbackWarnCache = new Map();
 
 export async function validateIngestionOrigin({ project, req, hasSecretApiKey = false }) {
-  const origins = await listOrigins(project.id);
+  const origins = await ingestionOrigins(project);
   const exactOrigin = extractExactOriginFromHeaders(req);
 
   if (!origins.length) {
-    if (hasSecretApiKey) {
+    if (hasSecretApiKey && !req.headers?.origin && !req.headers?.referer) {
       return { allowed: true, origin: exactOrigin };
     }
 
@@ -507,7 +498,7 @@ export async function validateIngestionOrigin({ project, req, hasSecretApiKey = 
     };
   }
 
-  if (matched.status !== 'verified') {
+  if (matched.status !== 'verified' && matched.status !== 'allowed') {
     await recordSecurityRejection({
       project,
       req,
@@ -555,6 +546,7 @@ export async function resolveProjectByVerifiedOrigin(exactOrigin) {
 
 export default {
   listOrigins,
+  ingestionOrigins,
   syncLegacyAllowedOrigins,
   registerOrigin,
   verifyOrigin,
