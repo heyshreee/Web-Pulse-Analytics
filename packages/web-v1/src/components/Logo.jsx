@@ -11,7 +11,7 @@ export default function Logo({ to = '/', href, label = 'WebPulse', className = '
                     src="/logo-128.png" width="28" height="28"
                     alt="WebPulse logo"
                     className="h-7 w-7 rounded-[25%] ring-1 ring-white/20 object-contain"
-                    decoding="async"
+                    decoding="sync"
                 />
             </span>
             <span className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100 font-display">
