@@ -1,4 +1,5 @@
 import { sharedLimit } from '../services/sharedLimits.js';
+import { windowStore } from '../services/windowStore.js';
 import { rateLimit, ipKeyGenerator } from 'express-rate-limit';
 import ActivityLogService from '../services/activity.service.js';
 import { getPlanConfig, normalizePlanId } from '../config/plans.js';
@@ -43,6 +44,7 @@ const logRateLimitHit = async (req) => {
 // Shared pre-authentication ceiling for both dashboard routers. Leave room for
 // multiple clients behind one address; the per-user plan limiter still applies.
 export const dashboardIpLimiter = rateLimit({
+    store: windowStore('dashboard'),
     windowMs: 60_000,
     limit: 2 * getPlanConfig('enterprise').limits.api_requests_per_minute,
     standardHeaders: 'draft-8',
@@ -54,6 +56,7 @@ export const dashboardIpLimiter = rateLimit({
  * Public tracking fallback IP limiter — protects abusive floods per IP.
  */
 const limiter = rateLimit({
+    store: windowStore('tracking'),
     windowMs: 15 * 60 * 1000,
     max: 600,
     message: 'Too many requests from this IP, please try again later',
@@ -68,6 +71,7 @@ const limiter = rateLimit({
  * Blunts password spraying and OTP guessing from a single address.
  */
 const authLimiter = rateLimit({
+    store: windowStore('auth'),
     windowMs: 15 * 60 * 1000,
     max: 20,
     standardHeaders: true,
@@ -85,6 +89,7 @@ const authLimiter = rateLimit({
  * many accounts. Normalizes email (trimmed and lowercased).
  */
 const credentialLimiter = rateLimit({
+    store: windowStore('credential'),
     windowMs: 15 * 60 * 1000,
     max: 10,
     standardHeaders: true,
@@ -104,6 +109,7 @@ const credentialLimiter = rateLimit({
  * search space.
  */
 const verificationLimiter = rateLimit({
+    store: windowStore('verification'),
     windowMs: 15 * 60 * 1000,
     max: 8,
     standardHeaders: true,

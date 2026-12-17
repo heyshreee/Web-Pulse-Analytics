@@ -46,7 +46,8 @@ global.io = io;
 setupVisitorSocket(io);
 
 let stopCleanup;
-server.listen(env.port, () => {
+export default server;
+if (process.env.WP_RUNTIME !== 'vercel-functions') server.listen(env.port, () => {
   console.log('Server running on port %d', env.port);
   if (runtime.cleanup === 'inline') stopCleanup = scheduleCleanup();
 });
@@ -64,5 +65,7 @@ async function shutdown() {
     delete global.io;
   }
 }
-process.once('SIGTERM', shutdown);
-process.once('SIGINT', shutdown);
+if (process.env.WP_RUNTIME !== 'vercel-functions') {
+  process.once('SIGTERM', shutdown);
+  process.once('SIGINT', shutdown);
+}

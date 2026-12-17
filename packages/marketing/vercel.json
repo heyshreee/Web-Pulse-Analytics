@@ -41,7 +41,7 @@
     ],
     "rewrites": [
         {
-            "source": "/(.*)",
+            "source": "/((?!tracker\\.js$|assets/).*)",
             "destination": "/index.html"
         }
     ]

@@ -10,9 +10,22 @@ const chrome = process.env.CHROME_BIN || (process.platform === 'win32'
   ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : 'google-chrome');
 const app = process.argv[2];
 assert.ok(['marketing', 'web-v1', 'web-v2'].includes(app));
-const server = await preview({ root: resolve('packages', app), configFile: false,
+const server = await preview({ root: resolve('packages', app), configFile: app === 'marketing' ? undefined : false,
   preview: { host: '127.0.0.1', port: 0, open: false } });
 try {
+  if (app === 'marketing') {
+    const base = 'http://127.0.0.1:' + server.httpServer.address().port;
+    for (const path of ['/tracker.js', '/tracker.js?v=1']) {
+      const response = await fetch(base + path, { headers: { Accept: 'text/html,*/*' } });
+      assert.equal(response.status, 200);
+      assert.match(response.headers.get('content-type'), /^application\/javascript/);
+      assert.equal(response.headers.get('access-control-allow-origin'), '*');
+      assert.equal(response.headers.get('cross-origin-resource-policy'), 'cross-origin');
+      assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
+      const source = await response.text();
+      assert.ok(source.includes('/api/v1') && !source.includes('<!doctype'), 'Expected tracker SDK');
+    }
+  }
   const route = app === 'marketing' ? '/pricing' : '/login';
   for (const width of [390, 1280]) {
     const profile = await mkdtemp(join(tmpdir(), 'wp-smoke-'));

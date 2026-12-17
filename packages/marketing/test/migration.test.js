@@ -3,6 +3,17 @@ import { validateFrontend, deploymentGuard } from '../../../scripts/frontend-env
 import { compileTracker } from '../scripts/tracker-asset.mjs';
 import { readFileSync } from 'node:fs';
 
+test('SPA fallback excludes SDK and assets even when the file is missing', () => {
+  const config = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'));
+  const fallback = config.rewrites.filter(rule => rule.destination === '/index.html');
+  const routesToHtml = path => fallback.some(rule =>
+    new RegExp('^' + rule.source + '$').test(new URL(path, 'https://cdn.example.org').pathname));
+  for (const path of ['/tracker.js', '/tracker.js?v=1', '/assets/app.css']) {
+    expect(routesToHtml(path)).toBe(false);
+  }
+  expect(routesToHtml('/docs/getting-started')).toBe(true);
+});
+
 const preview = {
   VITE_API_URL: 'https://api.example.org/api',
   VITE_V1_APP_URL: 'https://app.example.org',
