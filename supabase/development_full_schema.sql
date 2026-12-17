@@ -2104,3 +2104,56 @@ end;
 $$;
 revoke all on function public.apply_captured_payment(uuid,text,numeric,text,text) from public, anon, authenticated;
 grant execute on function public.apply_captured_payment(uuid,text,numeric,text,text) to service_role;
+
+
+-- ============================================================================
+-- Tracking ID Aliases, Regeneration & Migration Registry
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.project_tracking_ids (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  project_id uuid NOT NULL REFERENCES public.projects(id) ON DELETE CASCADE,
+  tracking_id text NOT NULL UNIQUE,
+  status text NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'legacy', 'revoked')),
+  is_primary boolean NOT NULL DEFAULT false,
+  created_by uuid REFERENCES public.users(id) ON DELETE SET NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  last_event_at timestamptz,
+  revoked_at timestamptz,
+  revoked_by uuid REFERENCES public.users(id) ON DELETE SET NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_project_tracking_ids_project_status
+  ON public.project_tracking_ids(project_id, status);
+
+CREATE INDEX IF NOT EXISTS idx_project_tracking_ids_tracking_id
+  ON public.project_tracking_ids(tracking_id);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_project_tracking_ids_one_primary
+  ON public.project_tracking_ids(project_id)
+  WHERE is_primary = true AND status = 'active';
+
+ALTER TABLE public.project_tracking_ids ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Project owners and members can view tracking IDs" ON public.project_tracking_ids;
+CREATE POLICY "Project owners and members can view tracking IDs"
+  ON public.project_tracking_ids
+  FOR SELECT
+  TO authenticated
+  USING (
+    EXISTS (
+      SELECT 1
+      FROM public.projects p
+      WHERE p.id = project_tracking_ids.project_id
+        AND (
+          p.user_id = (SELECT auth.uid())
+          OR p.owner_id = (SELECT auth.uid())
+          OR EXISTS (
+            SELECT 1
+            FROM public.project_members pm
+            WHERE pm.project_id = p.id
+              AND pm.user_id = (SELECT auth.uid())
+              AND pm.status = 'active'
+          )
+        )
+    )
+  );

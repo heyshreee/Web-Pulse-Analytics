@@ -923,6 +923,53 @@ export interface Database {
           },
         ];
       };
+      project_tracking_ids: {
+        Row: {
+          id: string;
+          project_id: string;
+          tracking_id: string;
+          status: 'active' | 'legacy' | 'revoked';
+          is_primary: boolean;
+          created_by: string | null;
+          created_at: string;
+          last_event_at: string | null;
+          revoked_at: string | null;
+          revoked_by: string | null;
+        };
+        Insert: {
+          id?: string;
+          project_id: string;
+          tracking_id: string;
+          status?: 'active' | 'legacy' | 'revoked';
+          is_primary?: boolean;
+          created_by?: string | null;
+          created_at?: string;
+          last_event_at?: string | null;
+          revoked_at?: string | null;
+          revoked_by?: string | null;
+        };
+        Update: {
+          id?: string;
+          project_id?: string;
+          tracking_id?: string;
+          status?: 'active' | 'legacy' | 'revoked';
+          is_primary?: boolean;
+          created_by?: string | null;
+          created_at?: string;
+          last_event_at?: string | null;
+          revoked_at?: string | null;
+          revoked_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'project_tracking_ids_project_id_fkey';
+            columns: ['project_id'];
+            isOneToOne: false;
+            referencedRelation: 'projects';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       project_settings: {
         Row: {
           project_id: string;
@@ -1662,6 +1709,14 @@ export interface Database {
     };
     Views: Record<string, never>;
     Functions: {
+      regenerate_project_tracking_id: {
+        Args: { p_project_id: string; p_new_tracking_id: string; p_actor_id: string; p_max_legacy?: number };
+        Returns: { new_tracking_id: string; previous_tracking_id: string; legacy_count: number }[];
+      };
+      revoke_project_tracking_id: {
+        Args: { p_project_id: string; p_tracking_id: string; p_actor_id: string };
+        Returns: { revoked_tracking_id: string; revoked_at: string }[];
+      };
       apply_captured_payment: {
         Args: { p_user: string; p_plan: string; p_amount: number; p_payment: string; p_order: string };
         Returns: boolean;

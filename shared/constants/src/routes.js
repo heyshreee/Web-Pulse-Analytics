@@ -59,6 +59,7 @@ export const API_ROUTES = Object.freeze({
 export const TRACKING_ID_PREFIX = 'trk_';
 export const API_KEY_PREFIX = 'wpk_';
 export const WEBHOOK_SECRET_PREFIX = 'whsec_';
+export const MAX_LEGACY_TRACKING_IDS = 5;
 
 export const ALLOWED_TRACK_SITE_VALUES = Object.freeze(['auto']);
 

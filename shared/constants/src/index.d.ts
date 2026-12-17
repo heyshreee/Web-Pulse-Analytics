@@ -226,6 +226,7 @@ export declare const API_ROUTES: Readonly<{
 export declare const TRACKING_ID_PREFIX: 'trk_';
 export declare const API_KEY_PREFIX: 'wpk_';
 export declare const WEBHOOK_SECRET_PREFIX: 'whsec_';
+export declare const MAX_LEGACY_TRACKING_IDS: number;
 export declare const ALLOWED_TRACK_SITE_VALUES: readonly ['auto'];
 export declare const UUID_REGEX: RegExp;
 export declare const TRACKING_ID_REGEX: RegExp;

@@ -84,17 +84,23 @@ test('generateTrackingSnippets preserves legacy getSnippets contract and adds HT
   assert.ok(snippets.api.includes('http://localhost:3000/api/v1/analytics/count'));
   assert.ok(snippets.api.includes('"x-api-key": "test-v1-track-id"'));
   assert.ok(snippets.react.includes('test-v1-track-id'));
+  assert.ok(snippets.react.includes('data-webpulse-tracker'));
   assert.ok(snippets['react-footer'].includes('Test Production Project'));
   assert.ok(snippets.nextjs.includes("import Script from 'next/script'"));
   assert.ok(snippets.nextjs.includes('test-v1-track-id'));
+  assert.ok(snippets['nextjs-pages'].includes("import type { AppProps } from 'next/app'"));
+  assert.ok(snippets['nextjs-pages'].includes('test-v1-track-id'));
   assert.ok(snippets.vue.includes('test-v1-track-id'));
+  assert.ok(snippets.vue.includes('data-webpulse-tracker'));
   assert.ok(snippets.node.includes('test-v1-track-id'));
+  assert.ok(snippets.node.includes('WEBPULSE_API_KEY'));
   assert.ok(snippets.php.includes('test-v1-track-id'));
   assert.ok(snippets.python.includes('test-v1-track-id'));
   assert.ok(snippets.curl.includes('test-v1-track-id'));
 
   assert.equal(getSnippetLanguage('react'), 'javascript');
   assert.equal(getSnippetLanguage('nextjs'), 'javascript');
+  assert.equal(getSnippetLanguage('nextjs-pages'), 'javascript');
   assert.equal(getSnippetLanguage('api'), 'javascript');
   assert.equal(getSnippetLanguage('html'), 'html');
   assert.equal(getSnippetLanguage('cdn'), 'html');
