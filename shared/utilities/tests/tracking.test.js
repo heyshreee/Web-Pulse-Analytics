@@ -183,3 +183,7 @@ test('mountLocalTracker only mounts once on localhost in dev mode with a valid t
     globalThis.document = prevDocument;
   }
 });
+
+test('browser snippets reject private keys as tracking IDs', () => {
+  assert.throws(() => generateTrackingSnippets({ trackingId: 'wpk_' + 'a'.repeat(32) }), /Invalid trackingId/);
+});

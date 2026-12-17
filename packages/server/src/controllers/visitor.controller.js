@@ -513,7 +513,13 @@ export const trackVisitor = asyncHandler(async (req, res) => {
     }
 
     // 3. Tracking Abuse Prevention (Hashing + Rolling TTL)
-    const hitHash = generateHitHash(ip, userAgent, trackingCode);
+    const { project, revoked } = await trackingIdService.resolveProjectByTrackingId(
+        trackingCode, 'id, name, user_id, plan, tracking_id, allowed_origins, is_active'
+    );
+    if (revoked) throw AppError.forbidden('This tracking ID has been revoked', 'TRACKING_ID_REVOKED');
+    if (!project) throw AppError.notFound('Project not found', 'INVALID_TRACKING_ID');
+
+    const hitHash = generateHitHash(ip, userAgent, project.id);
     const now = Date.now();
 
     if (requestCache.has(hitHash)) {
@@ -529,16 +535,6 @@ export const trackVisitor = asyncHandler(async (req, res) => {
         for (const [key, timestamp] of requestCache.entries()) {
             if (now - timestamp > 60000) requestCache.delete(key);
         }
-    }
-
-    const { data: project, error: projectError } = await supabase
-        .from('projects')
-        .select('id, name, user_id, plan, allowed_origins, is_active')
-        .eq('tracking_id', trackingCode)
-        .maybeSingle();
-
-    if (projectError || !project) {
-        throw AppError.notFound('Project not found', 'INVALID_TRACKING_ID');
     }
 
     if (project.is_active === false) {
@@ -562,6 +558,7 @@ export const trackVisitor = asyncHandler(async (req, res) => {
         req
     });
 
+    await trackingIdService.recordTrackingIdEvent(project.id, trackingCode);
     res.json({ success: true });
 });
 
@@ -1022,7 +1019,7 @@ export const trackVisitorPublic = asyncHandler(async (req, res) => {
     }
 
     // 3. Tracking Abuse Prevention (Hashing + Rolling TTL)
-    const hitHash = generateHitHash(ip, userAgent, trackingId);
+    const hitHash = generateHitHash(ip, userAgent, project.id);
     const now = Date.now();
 
     if (requestCache.has(hitHash)) {
@@ -1065,13 +1062,10 @@ export const getVisitorCountPublic = asyncHandler(async (req, res) => {
     if (!isSafeApiKey(trackingId) || !isValidTrackingId(trackingId)) {
         throw AppError.badRequest('Invalid tracking ID format', 'INVALID_TRACKING_ID');
     }
-    const { data: project, error } = await supabase
-        .from('projects')
-        .select('counters(count)')
-        .eq('tracking_id', trackingId)
-        .single();
-
-    if (error || !project) {
+    const { project } = await trackingIdService.resolveProjectByTrackingId(
+        trackingId, 'id, tracking_id, counters(count)'
+    );
+    if (!project) {
         throw AppError.notFound('Project not found');
     }
 
@@ -1523,12 +1517,10 @@ export const getEventCount = asyncHandler(async (req, res) => {
         if (env.requireApiKeyForAnalytics || process.env.REQUIRE_API_KEY_FOR_ANALYTICS === 'true') {
             throw AppError.unauthorized('A private wpk_ API key is required for analytics retrieval');
         }
-        const { data: proj } = await supabase
-            .from('projects')
-            .select('id, name, user_id, allowed_origins, is_active')
-            .eq('tracking_id', apiKey)
-            .maybeSingle();
-        project = proj;
+        const resolved = await trackingIdService.resolveProjectByTrackingId(
+            apiKey, 'id, name, user_id, tracking_id, allowed_origins, is_active'
+        );
+        project = resolved.project;
     }
 
     if (!project) throw AppError.notFound('Invalid API key');

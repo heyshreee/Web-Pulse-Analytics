@@ -16,7 +16,8 @@ const [
   { generateTrackingId },
   {
     computeMigrationStatus,
-    invalidateTrackingIdCache,
+    regenerateProjectTrackingId,
+    revokeLegacyTrackingId,
     resolveProjectByTrackingId,
   },
 ] = await Promise.all([
@@ -43,6 +44,23 @@ test('generateTrackingId produces unique 256-bit URL-safe trk_ IDs compatible wi
   // Legacy short tracking IDs and UUIDs remain valid
   assert.equal(isValidTrackingId('trk_719084467c49', { allowAuto: false }), true);
   assert.equal(isValidTrackingId('11111111-1111-4111-8111-111111111111', { allowAuto: false }), true);
+});
+
+test('missing RPCs never fall back to non-atomic writes', async (t) => {
+  t.mock.method(supabase, 'rpc', async () => ({ error: { code: 'PGRST202' } }));
+  const table = t.mock.method(supabase, 'from', () => assert.fail('unexpected table access'));
+  const args = { project: { id: 'project', tracking_id: 'trk_current' }, trackingId: 'trk_previous' };
+  for (const mutate of [regenerateProjectTrackingId, revokeLegacyTrackingId]) {
+    await assert.rejects(mutate(args), { code: 'TRACKING_REGISTRY_UNAVAILABLE' });
+  }
+  assert.equal(table.mock.callCount(), 0);
+});
+
+test('pre-rotation events do not imply both IDs received traffic after rotation', () => {
+  assert.equal(computeMigrationStatus({
+    primary: { created_at: '2026-12-17T10:00:00Z', last_event_at: '2026-12-17T10:05:00Z' },
+    legacyIds: [{ status: 'legacy', last_event_at: '2026-12-17T09:59:00Z' }],
+  }), 'new_id_detected');
 });
 
 test('computeMigrationStatus accurately reflects real telemetry states', () => {
@@ -169,6 +187,7 @@ test('Tracking ID regeneration, legacy alias ingestion, limit enforcement, auth,
     return { data: null, error: { code: '42883', message: 'function not mocked' } };
   });
 
+  const audits = [];
   t.mock.method(supabase, 'from', (table) => {
     const filters = {};
     const chain = {
@@ -177,7 +196,10 @@ test('Tracking ID regeneration, legacy alias ingestion, limit enforcement, auth,
       in() { return chain; },
       order() { return chain; },
       limit() { return chain; },
-      insert: async () => ({ data: null, error: null }),
+      insert(row) {
+        if (table === 'audit_logs') audits.push(row);
+        return chain;
+      },
       update: () => chain,
       upsert: async () => ({ data: null, error: null }),
       async maybeSingle() {
@@ -255,7 +277,6 @@ test('Tracking ID regeneration, legacy alias ingestion, limit enforcement, auth,
     assert.ok(regenBody.trackingId.startsWith('trk_') && regenBody.trackingId.length === 47);
 
     // 3. Both new primary and old legacy ID resolve to the same project
-    invalidateTrackingIdCache();
     const resolvedNew = await resolveProjectByTrackingId(regenBody.trackingId);
     const resolvedOld = await resolveProjectByTrackingId(initialId);
     assert.equal(resolvedNew.project?.id, projectId);
@@ -286,6 +307,14 @@ test('Tracking ID regeneration, legacy alias ingestion, limit enforcement, auth,
       body: JSON.stringify({ trackingId: initialId }),
     });
     assert.equal(revokeLegacy.status, 200);
+    const rotations = audits.filter(row => row.action.startsWith('tracking_id.'));
+    assert.deepEqual(rotations.map(row => row.action), ['tracking_id.regenerated', 'tracking_id.revoked']);
+    for (const row of rotations) {
+      assert.equal(row.target, projectId);
+      assert.equal(typeof row.metadata, 'object');
+      assert.ok(!JSON.stringify(row.metadata).includes(initialId));
+      assert.ok(!JSON.stringify(row.metadata).includes(regenBody.trackingId));
+    }
 
     const resolvedRevoked = await resolveProjectByTrackingId(initialId);
     assert.equal(resolvedRevoked.revoked, true);
@@ -317,7 +346,6 @@ test('Tracking ID regeneration, legacy alias ingestion, limit enforcement, auth,
     const overBody = await overLimit.json();
     assert.equal(overBody.code, 'LEGACY_LIMIT_REACHED');
   } finally {
-    invalidateTrackingIdCache();
     server.close();
   }
 });

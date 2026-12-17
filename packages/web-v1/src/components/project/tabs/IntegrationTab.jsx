@@ -43,15 +43,15 @@ const SERVER_METHODS = [
 const MIGRATION_LABELS = {
   primary_only: { title: 'Primary ID active', desc: 'Using current primary tracking ID with no legacy aliases.' },
   legacy_active: { title: 'Legacy ID active', desc: 'Previous ID remains active until you revoke it.' },
-  waiting_for_new_events: { title: 'Waiting for new events', desc: 'New primary ID generated; events are still arriving via previous ID.' },
+  waiting_for_new_events: { title: 'Waiting for new events', desc: 'No events have been recorded for the new tracking ID yet.' },
   new_id_detected: { title: 'New ID detected', desc: 'Events are arriving through the new primary tracking ID.' },
   both_ids_receiving_traffic: { title: 'Both IDs receiving traffic', desc: 'New and previous IDs are both active; some installations may still need updates.' },
   previous_id_revoked: { title: 'Previous ID revoked', desc: 'Previous tracking ID is disabled and rejected at ingestion.' },
 };
 
 function maskTrackingId(id) {
-  if (!id || id.length <= 12) return id || '—';
-  return `${id.slice(0, 8)}••••••••${id.slice(-4)}`;
+  if (!id || id.length <= 12) return id || 'â€”';
+  return `${id.slice(0, 8)}â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢${id.slice(-4)}`;
 }
 
 function formatTimestamp(iso) {
@@ -66,13 +66,15 @@ function formatTimestamp(iso) {
 export default function IntegrationTab({
   project,
   trackingId: propTrackingId,
+  onTrackingIdLoaded,
   onTrackingIdRegenerated,
   snippetType, setSnippetType, activeSnippet, snippetLanguage,
   trackingUrl,
   allowedOrigins, setAllowedOrigins, editingSecurity, setEditingSecurity,
   saving, usageStats, onSaveSecurity
 }) {
-  const { idOrName } = useParams();
+  const { idOrName: routeId } = useParams();
+  const idOrName = project?.id || routeId;
   const { showToast } = useToast();
   const [verifiedOrigins, setVerifiedOrigins] = useState([]);
   const [newOrigin, setNewOrigin] = useState('');
@@ -87,7 +89,6 @@ export default function IntegrationTab({
   const [regenBusy, setRegenBusy] = useState(false);
   const [revokeTarget, setRevokeTarget] = useState(null);
   const [revokeBusy, setRevokeBusy] = useState(false);
-  const [verifyStatus, setVerifyStatus] = useState(null);
   const [verifyingInstall, setVerifyingInstall] = useState(false);
 
   const activeTrackingId = propTrackingId || project?.tracking_id || '';
@@ -118,12 +119,15 @@ export default function IntegrationTab({
     try {
       const data = await apiRequest(`/projects/${encodeURIComponent(idOrName)}/tracking-ids`);
       setTrackingState(data);
+      if (data?.primary?.tracking_id) onTrackingIdLoaded?.(data.projectId, data.primary.tracking_id);
+      return data;
     } catch {
-      // ignore
+      setTrackingState(null);
+      return null;
     } finally {
       setTrackingLoading(false);
     }
-  }, [idOrName]);
+  }, [idOrName, onTrackingIdLoaded]);
 
   useEffect(() => {
     loadVerifiedOrigins();
@@ -131,17 +135,15 @@ export default function IntegrationTab({
   }, [loadVerifiedOrigins, loadTrackingIds]);
 
   const handleVerifyInstallation = async () => {
-    if (!idOrName) return;
     setVerifyingInstall(true);
-    try {
-      const data = await apiRequest(`/projects/${encodeURIComponent(idOrName)}/verify`);
-      setVerifyStatus(data);
-      await loadTrackingIds();
-      showToast(data?.verified ? 'Tracking telemetry detected.' : 'Waiting for first event.', data?.verified ? 'success' : 'info');
-    } catch (err) {
-      showToast(err.message || 'Verification check failed', 'error');
-    } finally {
-      setVerifyingInstall(false);
+    const data = await loadTrackingIds();
+    setVerifyingInstall(false);
+    if (!data?.registryAvailable) {
+      showToast('Tracking ID verification is unavailable.', 'error');
+    } else if (data.primary?.last_event_at) {
+      showToast('Event detected on the current tracking ID.', 'success');
+    } else {
+      showToast('Waiting for the first event on the current tracking ID.', 'info');
     }
   };
 
@@ -254,8 +256,8 @@ export default function IntegrationTab({
   const migrationStatus = trackingState?.migrationStatus || 'primary_only';
   const migrationInfo = MIGRATION_LABELS[migrationStatus] || MIGRATION_LABELS.primary_only;
   const hasVerifiedOrigin = verifiedOrigins.some((o) => o.status === 'verified');
-  const primaryReceiving = Boolean(primaryMeta?.last_event_at || verifyStatus?.verified);
-  const legacyReceiving = legacyIds.some((l) => Boolean(l.last_event_at));
+  const primaryReceiving = Boolean(primaryMeta?.last_event_at);
+  const legacyReceiving = legacyIds.some((id) => Date.parse(id.last_event_at) >= Date.parse(primaryMeta?.created_at));
 
   return (
     <div className="space-y-3 font-sans">
@@ -272,7 +274,7 @@ export default function IntegrationTab({
           <button
             type="button"
             onClick={handleVerifyInstallation}
-            disabled={verifyingInstall}
+            disabled={verifyingInstall || trackingLoading || regenBusy}
             className="wp-btn wp-btn-secondary h-7 px-2.5 text-xs inline-flex items-center gap-1.5 self-start sm:self-auto"
           >
             {verifyingInstall ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
@@ -284,21 +286,21 @@ export default function IntegrationTab({
           <div className="p-3 rounded border border-[var(--wp-border-default)] bg-[var(--wp-bg-subtle)]">
             <div className="wp-label-section uppercase mb-1">Telemetry State</div>
             <div className="font-mono text-[var(--wp-text-primary)] flex items-center gap-1.5">
-              <span className={`h-2 w-2 rounded-full ${primaryReceiving || legacyReceiving ? 'bg-emerald-500' : 'bg-amber-500'}`} />
-              {primaryReceiving || legacyReceiving ? 'Tracking detected' : 'Waiting for first event'}
+              <span className={`h-2 w-2 rounded-full ${primaryReceiving ? 'bg-emerald-500' : 'bg-amber-500'}`} />
+              {trackingLoading ? 'Checkingâ€¦' : !trackingState?.registryAvailable ? 'Verification unavailable' : primaryReceiving ? 'Current ID detected' : 'Waiting for current ID'}
             </div>
           </div>
           <div className="p-3 rounded border border-[var(--wp-border-default)] bg-[var(--wp-bg-subtle)]">
-            <div className="wp-label-section uppercase mb-1">Last Event Received</div>
+            <div className="wp-label-section uppercase mb-1">Last Event on Current ID</div>
             <div className="font-mono text-[var(--wp-text-primary)] truncate">
-              {formatTimestamp(primaryMeta?.last_event_at || verifyStatus?.lastSeen)}
+              {formatTimestamp(primaryMeta?.last_event_at)}
             </div>
           </div>
           <div className="p-3 rounded border border-[var(--wp-border-default)] bg-[var(--wp-bg-subtle)]">
             <div className="wp-label-section uppercase mb-1">Primary / Legacy Traffic</div>
             <div className="font-mono text-[var(--wp-text-primary)]">
-              {primaryReceiving ? 'Current ID active' : 'No primary events'}
-              {legacyReceiving ? ' · Legacy receiving' : ''}
+              {primaryReceiving ? 'Current ID detected' : 'No primary events'}
+              {legacyReceiving ? ' Â· Legacy ID detected since rotation' : ''}
             </div>
           </div>
           <div className="p-3 rounded border border-[var(--wp-border-default)] bg-[var(--wp-bg-subtle)]">
@@ -325,7 +327,7 @@ export default function IntegrationTab({
           <button
             type="button"
             onClick={() => setShowRegenModal(true)}
-            disabled={trackingState && !trackingState.canRegenerate}
+            disabled={trackingLoading || !trackingState?.canRegenerate}
             className="wp-btn wp-btn-secondary h-7 px-2.5 text-xs inline-flex items-center gap-1.5 self-start sm:self-auto disabled:opacity-50"
           >
             <RefreshCw className="h-3.5 w-3.5" />
@@ -361,7 +363,7 @@ export default function IntegrationTab({
           </div>
 
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-mono text-[var(--wp-text-muted)] pt-2 border-t border-[var(--wp-border-subtle)]">
-            <span>Created: {primaryMeta?.created_at ? formatTimestamp(primaryMeta.created_at) : '—'}</span>
+            <span>Created: {primaryMeta?.created_at ? formatTimestamp(primaryMeta.created_at) : 'â€”'}</span>
             <span>Last event: {formatTimestamp(primaryMeta?.last_event_at)}</span>
             <span>Active legacy aliases: {legacyIds.length} / {trackingState?.maxLegacyAliases ?? 5}</span>
           </div>
@@ -468,7 +470,7 @@ export default function IntegrationTab({
         <div className="rounded-md overflow-hidden border border-[var(--wp-border-default)] bg-[var(--wp-bg-canvas)] mb-5">
           <div className="wp-panel-header">
             <span className="text-[10px] font-medium text-ink-muted font-mono uppercase tracking-widest">
-              {activeMethodMeta.label} · {snippetLanguage} · {activeMethodMeta.file}
+              {activeMethodMeta.label} Â· {snippetLanguage} Â· {activeMethodMeta.file}
             </span>
             <CopyButton text={activeSnippet} label="Copy snippet" size="sm" />
           </div>
@@ -546,7 +548,7 @@ export default function IntegrationTab({
                   </span>
                 </div>
                 <div className="text-[11px] font-mono text-[var(--wp-text-muted)]">
-                  Created: {formatTimestamp(item.created_at)} · Last event: {formatTimestamp(item.last_event_at)}
+                  Created: {formatTimestamp(item.created_at)} Â· Last event: {formatTimestamp(item.last_event_at)}
                 </div>
               </div>
               <button
@@ -569,7 +571,7 @@ export default function IntegrationTab({
                   </span>
                 </div>
                 <div className="text-[11px] font-mono text-[var(--wp-text-muted)]">
-                  Revoked: {formatTimestamp(item.revoked_at)} · Last event: {formatTimestamp(item.last_event_at)}
+                  Revoked: {formatTimestamp(item.revoked_at)} Â· Last event: {formatTimestamp(item.last_event_at)}
                 </div>
               </div>
             </div>
@@ -583,7 +585,7 @@ export default function IntegrationTab({
         </div>
 
         <div className="p-3 rounded border border-[var(--wp-border-subtle)] bg-[var(--wp-bg-subtle)] text-[11.5px] text-[var(--wp-text-secondary)]">
-          <strong>Zero-Downtime Migration Steps:</strong> (1) Regenerate ID → (2) Replace <code className="font-mono">data-site</code> in your app (no second script needed) → (3) Deploy → (4) Confirm new ID traffic above → (5) Revoke previous ID once legacy traffic stops.
+          <strong>Zero-Downtime Migration Steps:</strong> (1) Regenerate ID â†’ (2) Replace <code className="font-mono">data-site</code> in your app (no second script needed) â†’ (3) Deploy â†’ (4) Confirm new ID traffic above â†’ (5) Revoke previous ID once legacy traffic stops.
         </div>
       </div>
 
@@ -622,7 +624,7 @@ export default function IntegrationTab({
             script-src &apos;self&apos; {CANONICAL_DOMAINS.CDN}; connect-src &apos;self&apos; {CANONICAL_DOMAINS.API};
           </code>
           <p className="text-[11px] text-[var(--wp-text-muted)] mt-1.5">
-            Origin checks protect browser ingestion from unauthorized domains, but cannot authenticate non-browser scripts—use private <code className="font-mono">wpk_*</code> API keys for server-side ingestion.
+            Origin checks protect browser ingestion from unauthorized domains, but cannot authenticate non-browser scriptsâ€”use private <code className="font-mono">wpk_*</code> API keys for server-side ingestion.
           </p>
         </div>
 
@@ -780,7 +782,7 @@ export default function IntegrationTab({
                       disabled={originActionId === item.id}
                       className="btn-primary h-6 px-2 text-[11px]"
                     >
-                      {originActionId === item.id ? 'Verifying…' : 'Verify'}
+                      {originActionId === item.id ? 'Verifyingâ€¦' : 'Verify'}
                     </button>
                   )}
                   <button
@@ -806,7 +808,7 @@ export default function IntegrationTab({
               {item.status === 'pending' && item.verification_token && (
                 <div className="text-[11px] font-mono text-ink-muted bg-black/30 p-2 rounded border border-line/60 space-y-1">
                   <div>
-                    DNS TXT: <span className="text-ink-secondary">_webpulse-verify.{item.hostname}</span> →{' '}
+                    DNS TXT: <span className="text-ink-secondary">_webpulse-verify.{item.hostname}</span> â†’{' '}
                     <span className="text-emerald-400">webpulse-verification={item.verification_token}</span>
                   </div>
                   <div>
@@ -830,7 +832,7 @@ export default function IntegrationTab({
           <li><strong>403 Revoked ID:</strong> Update <code className="font-mono">data-site</code> to the active primary tracking ID.</li>
           <li><strong>CSP Blocked:</strong> Allow <code className="font-mono">{CANONICAL_DOMAINS.CDN}</code> in <code className="font-mono">script-src</code> and <code className="font-mono">{CANONICAL_DOMAINS.API}</code> in <code className="font-mono">connect-src</code>.</li>
           <li><strong>Duplicate Events / StrictMode:</strong> Install only one script tag; the React/Vue/Next.js snippets guard against double mounts.</li>
-          <li><strong>Ad Blockers / Extensions:</strong> Privacy blockers may block third-party requests in DevTools—test in a clean profile or use server-side <code className="font-mono">wpk_*</code> events.</li>
+          <li><strong>Ad Blockers / Extensions:</strong> Privacy blockers may block third-party requests in DevToolsâ€”test in a clean profile or use server-side <code className="font-mono">wpk_*</code> events.</li>
           <li><strong>Stale Cache:</strong> Purge CDN/edge HTML cache after updating <code className="font-mono">data-site</code> so older pages stop sending legacy IDs.</li>
         </ul>
       </div>
@@ -848,7 +850,7 @@ export default function IntegrationTab({
                 Cancel
               </button>
               <button type="button" onClick={handleRegenerateTrackingId} disabled={regenBusy} className="wp-btn wp-btn-primary h-8 px-3 text-xs">
-                {regenBusy ? 'Regenerating…' : 'Confirm Regenerate'}
+                {regenBusy ? 'Regeneratingâ€¦' : 'Confirm Regenerate'}
               </button>
             </div>
           </div>
@@ -868,7 +870,7 @@ export default function IntegrationTab({
                 Cancel
               </button>
               <button type="button" onClick={handleRevokeLegacyId} disabled={revokeBusy} className="wp-btn h-8 px-3 text-xs bg-rose-600 text-white hover:bg-rose-500">
-                {revokeBusy ? 'Revoking…' : 'Revoke Permanently'}
+                {revokeBusy ? 'Revokingâ€¦' : 'Revoke Permanently'}
               </button>
             </div>
           </div>

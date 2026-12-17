@@ -2157,3 +2157,183 @@ CREATE POLICY "Project owners and members can view tracking IDs"
         )
     )
   );
+
+-- Atomic tracking ID regeneration RPC
+CREATE OR REPLACE FUNCTION public.regenerate_project_tracking_id(
+  p_project_id uuid,
+  p_new_tracking_id text,
+  p_actor_id uuid,
+  p_max_legacy integer DEFAULT 5
+)
+RETURNS TABLE (
+  new_tracking_id text,
+  previous_tracking_id text,
+  legacy_count integer
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_prev_tracking_id text;
+  v_legacy_count integer;
+BEGIN
+  IF p_new_tracking_id IS NULL OR p_new_tracking_id !~ '^trk_[A-Za-z0-9_-]{6,64}$' THEN
+    RAISE EXCEPTION 'INVALID_TRACKING_ID';
+  END IF;
+
+  -- Lock project row to prevent concurrent regeneration races
+  SELECT p.tracking_id
+  INTO v_prev_tracking_id
+  FROM public.projects p
+  WHERE p.id = p_project_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'PROJECT_NOT_FOUND';
+  END IF;
+
+  SELECT COUNT(*)::integer
+  INTO v_legacy_count
+  FROM public.project_tracking_ids pti
+  WHERE pti.project_id = p_project_id
+    AND pti.status = 'legacy';
+
+  IF v_legacy_count >= COALESCE(p_max_legacy, 5) THEN
+    RAISE EXCEPTION 'LEGACY_LIMIT_REACHED';
+  END IF;
+
+  -- Ensure previous primary ID is preserved as an active legacy alias
+  IF v_prev_tracking_id IS NOT NULL AND v_prev_tracking_id <> '' THEN
+    INSERT INTO public.project_tracking_ids (
+      project_id,
+      tracking_id,
+      status,
+      is_primary,
+      created_by
+    )
+    VALUES (
+      p_project_id,
+      v_prev_tracking_id,
+      'legacy',
+      false,
+      p_actor_id
+    )
+    ON CONFLICT (tracking_id) DO UPDATE
+      SET status = CASE
+                     WHEN public.project_tracking_ids.status = 'revoked' THEN 'revoked'
+                     ELSE 'legacy'
+                   END,
+          is_primary = false;
+  END IF;
+
+  -- Demote any lingering active primary row
+  UPDATE public.project_tracking_ids
+  SET status = 'legacy',
+      is_primary = false
+  WHERE project_id = p_project_id
+    AND is_primary = true
+    AND status = 'active';
+
+  -- Insert new primary tracking ID (fails on collision; revoked IDs remain unique)
+  INSERT INTO public.project_tracking_ids (
+    project_id,
+    tracking_id,
+    status,
+    is_primary,
+    created_by
+  )
+  VALUES (
+    p_project_id,
+    p_new_tracking_id,
+    'active',
+    true,
+    p_actor_id
+  );
+
+  -- Update projects.tracking_id to the new primary ID
+  UPDATE public.projects
+  SET tracking_id = p_new_tracking_id
+  WHERE id = p_project_id;
+
+  RETURN QUERY
+  SELECT
+    p_new_tracking_id,
+    v_prev_tracking_id,
+    (v_legacy_count + CASE WHEN v_prev_tracking_id IS NOT NULL AND v_prev_tracking_id <> '' THEN 1 ELSE 0 END)::integer;
+END;
+$$;
+
+-- Atomic legacy tracking ID revocation RPC
+CREATE OR REPLACE FUNCTION public.revoke_project_tracking_id(
+  p_project_id uuid,
+  p_tracking_id text,
+  p_actor_id uuid
+)
+RETURNS TABLE (
+  revoked_tracking_id text,
+  revoked_at timestamptz
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_primary_tracking_id text;
+  v_status text;
+  v_revoked_at timestamptz;
+BEGIN
+  SELECT p.tracking_id
+  INTO v_primary_tracking_id
+  FROM public.projects p
+  WHERE p.id = p_project_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'PROJECT_NOT_FOUND';
+  END IF;
+
+  IF v_primary_tracking_id = p_tracking_id THEN
+    RAISE EXCEPTION 'CANNOT_REVOKE_PRIMARY';
+  END IF;
+
+  SELECT pti.status
+  INTO v_status
+  FROM public.project_tracking_ids pti
+  WHERE pti.project_id = p_project_id
+    AND pti.tracking_id = p_tracking_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'TRACKING_ID_NOT_FOUND';
+  END IF;
+
+  IF v_status = 'revoked' THEN
+    RAISE EXCEPTION 'TRACKING_ID_ALREADY_REVOKED';
+  END IF;
+
+  UPDATE public.project_tracking_ids
+  SET status = 'revoked',
+      is_primary = false,
+      revoked_at = now(),
+      revoked_by = p_actor_id
+  WHERE project_id = p_project_id
+    AND tracking_id = p_tracking_id
+    AND status = 'legacy'
+  RETURNING public.project_tracking_ids.revoked_at
+  INTO v_revoked_at;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'CANNOT_REVOKE_PRIMARY';
+  END IF;
+
+  RETURN QUERY
+  SELECT p_tracking_id, v_revoked_at;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.regenerate_project_tracking_id(uuid, text, uuid, integer) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.regenerate_project_tracking_id(uuid, text, uuid, integer) TO service_role;
+
+REVOKE ALL ON FUNCTION public.revoke_project_tracking_id(uuid, text, uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.revoke_project_tracking_id(uuid, text, uuid) TO service_role;

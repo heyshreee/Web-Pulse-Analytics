@@ -57,7 +57,7 @@ function sanitizeTrackingIdForSnippet(trackingId) {
   if (trackingId === undefined || trackingId === null || trackingId === '') {
     return 'trk_your_tracking_id';
   }
-  if (typeof trackingId !== 'string' || !SAFE_SNIPPET_ID_REGEX.test(trackingId)) {
+  if (typeof trackingId !== 'string' || /^wpk_/i.test(trackingId) || !SAFE_SNIPPET_ID_REGEX.test(trackingId)) {
     throw new TypeError('Invalid trackingId: contains unsafe characters');
   }
   return trackingId;

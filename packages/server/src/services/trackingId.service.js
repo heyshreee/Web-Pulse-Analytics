@@ -7,9 +7,6 @@ import { logAction } from './audit.service.js';
 import { generateTrackingId, isUuid } from '../utils/uuid.js';
 import { getClientIp } from '../utils/ip.js';
 
-const CACHE_TTL_MS = 30 * 1000;
-const trackingIdCache = new Map();
-
 function isMissingRegistryError(error) {
   if (!error) return false;
   const code = String(error.code || '');
@@ -22,18 +19,6 @@ function isMissingRegistryError(error) {
     msg.includes('project_tracking_ids') && msg.includes('does not exist') ||
     msg.includes('could not find the function')
   );
-}
-
-export function invalidateTrackingIdCache(projectId = null) {
-  if (!projectId) {
-    trackingIdCache.clear();
-    return;
-  }
-  for (const [key, entry] of trackingIdCache.entries()) {
-    if (entry?.project?.id === projectId || entry?.alias?.project_id === projectId) {
-      trackingIdCache.delete(key);
-    }
-  }
 }
 
 export function computeMigrationStatus({ primary, legacyIds = [], revokedIds = [] }) {
@@ -53,7 +38,7 @@ export function computeMigrationStatus({ primary, legacyIds = [], revokedIds = [
   });
   const anyLegacyHasEvents = activeLegacy.some((item) => Boolean(item.last_event_at));
 
-  if (primaryHasEvents && (legacyHasEventsSinceRegen || anyLegacyHasEvents)) {
+  if (primaryHasEvents && legacyHasEventsSinceRegen) {
     return 'both_ids_receiving_traffic';
   }
   if (primaryHasEvents) {
@@ -76,12 +61,6 @@ export async function resolveProjectByTrackingId(
   const trackingId = typeof rawTrackingId === 'string' ? rawTrackingId.trim() : '';
   if (!trackingId || !isSafeApiKey(trackingId) || !isValidTrackingId(trackingId, { allowAuto: false })) {
     return { project: null, alias: null, revoked: false, isLegacy: false };
-  }
-
-  const cacheKey = `${trackingId}::${selectFields}`;
-  const cached = trackingIdCache.get(cacheKey);
-  if (cached && Date.now() - cached.cachedAt < CACHE_TTL_MS) {
-    return cached;
   }
 
   let aliasRow = null;
@@ -107,8 +86,7 @@ export async function resolveProjectByTrackingId(
 
   if (registryAvailable && aliasRow) {
     if (aliasRow.status === 'revoked') {
-      const result = { project: null, alias: aliasRow, revoked: true, isLegacy: false, cachedAt: Date.now() };
-      trackingIdCache.set(cacheKey, result);
+      const result = { project: null, alias: aliasRow, revoked: true, isLegacy: false };
       return result;
     }
 
@@ -127,9 +105,7 @@ export async function resolveProjectByTrackingId(
       alias: aliasRow,
       revoked: false,
       isLegacy: aliasRow.status === 'legacy' || project.tracking_id !== trackingId,
-      cachedAt: Date.now(),
     };
-    trackingIdCache.set(cacheKey, result);
     return result;
   }
 
@@ -148,9 +124,7 @@ export async function resolveProjectByTrackingId(
     alias: null,
     revoked: false,
     isLegacy: project.tracking_id !== trackingId,
-    cachedAt: Date.now(),
   };
-  trackingIdCache.set(cacheKey, result);
   return result;
 }
 
@@ -238,7 +212,7 @@ export async function getTrackingIdManagementState(project) {
     revokedIds,
     activeLegacyCount: legacyIds.length,
     maxLegacyAliases: MAX_LEGACY_TRACKING_IDS,
-    canRegenerate: legacyIds.length < MAX_LEGACY_TRACKING_IDS,
+    canRegenerate: registryAvailable && legacyIds.length < MAX_LEGACY_TRACKING_IDS,
     migrationStatus,
   };
 }
@@ -266,73 +240,33 @@ function mapRpcError(error) {
   return null;
 }
 
+function checkMutationError(error) {
+  if (!error) return;
+  // Only the database transaction can preserve the previous ID atomically.
+  if (isMissingRegistryError(error)) {
+    throw new AppError(503, 'Tracking ID management is unavailable', 'TRACKING_REGISTRY_UNAVAILABLE');
+  }
+  throw mapRpcError(error) || error;
+}
+
 export async function regenerateProjectTrackingId({ project, userId, req = null }) {
   const newTrackingId = generateTrackingId();
-  let previousTrackingId = project.tracking_id;
 
-  const { error: rpcError } = await supabase.rpc('regenerate_project_tracking_id', {
+  const { data: rotation, error: rpcError } = await supabase.rpc('regenerate_project_tracking_id', {
     p_project_id: project.id,
     p_new_tracking_id: newTrackingId,
     p_actor_id: userId,
     p_max_legacy: MAX_LEGACY_TRACKING_IDS,
   });
 
-  if (rpcError) {
-    const mapped = mapRpcError(rpcError);
-    if (mapped) throw mapped;
-
-    if (!isMissingRegistryError(rpcError)) {
-      throw rpcError;
-    }
-
-    // Guarded fallback if RPC is unavailable in a local/mocked DB
-    const state = await getTrackingIdManagementState(project);
-    if (state.activeLegacyCount >= MAX_LEGACY_TRACKING_IDS) {
-      throw AppError.conflict(
-        `Maximum of ${MAX_LEGACY_TRACKING_IDS} active legacy tracking IDs reached. Revoke an unused legacy ID before regenerating.`,
-        'LEGACY_LIMIT_REACHED'
-      );
-    }
-
-    if (previousTrackingId) {
-      await supabase
-        .from('project_tracking_ids')
-        .upsert(
-          {
-            project_id: project.id,
-            tracking_id: previousTrackingId,
-            status: 'legacy',
-            is_primary: false,
-            created_by: userId,
-          },
-          { onConflict: 'tracking_id' }
-        );
-    }
-
-    await supabase
-      .from('project_tracking_ids')
-      .insert({
-        project_id: project.id,
-        tracking_id: newTrackingId,
-        status: 'active',
-        is_primary: true,
-        created_by: userId,
-      });
-
-    const { error: updateErr } = await supabase
-      .from('projects')
-      .update({ tracking_id: newTrackingId })
-      .eq('id', project.id);
-    if (updateErr) throw updateErr;
-  }
-
-  invalidateTrackingIdCache(project.id);
+  checkMutationError(rpcError);
+  const previousTrackingId = rotation?.[0]?.previous_tracking_id ?? project.tracking_id;
 
   await Promise.allSettled([
-    logAction(userId, 'tracking_id.regenerated', 'project', project.id, {
+    logAction(userId, 'tracking_id.regenerated', {
       previous_tracking_id_prefix: previousTrackingId ? `${previousTrackingId.slice(0, 10)}...` : null,
       new_tracking_id_prefix: `${newTrackingId.slice(0, 10)}...`,
-    }, req),
+    }, project.id),
     ActivityLogService.log(
       project.id,
       userId,
@@ -368,48 +302,12 @@ export async function revokeLegacyTrackingId({ project, trackingId, userId, req 
     p_actor_id: userId,
   });
 
-  if (rpcError) {
-    const mapped = mapRpcError(rpcError);
-    if (mapped) throw mapped;
-
-    if (!isMissingRegistryError(rpcError)) {
-      throw rpcError;
-    }
-
-    const { data: existing, error: fetchErr } = await supabase
-      .from('project_tracking_ids')
-      .select('id, status')
-      .eq('project_id', project.id)
-      .eq('tracking_id', normalizedId)
-      .maybeSingle();
-
-    if (fetchErr) throw fetchErr;
-    if (!existing) {
-      throw AppError.notFound('Tracking ID not found for this project', 'TRACKING_ID_NOT_FOUND');
-    }
-    if (existing.status === 'revoked') {
-      throw AppError.conflict('This tracking ID has already been revoked', 'TRACKING_ID_ALREADY_REVOKED');
-    }
-
-    const { error: revErr } = await supabase
-      .from('project_tracking_ids')
-      .update({
-        status: 'revoked',
-        is_primary: false,
-        revoked_at: new Date().toISOString(),
-        revoked_by: userId,
-      })
-      .eq('id', existing.id);
-
-    if (revErr) throw revErr;
-  }
-
-  invalidateTrackingIdCache(project.id);
+  checkMutationError(rpcError);
 
   await Promise.allSettled([
-    logAction(userId, 'tracking_id.revoked', 'project', project.id, {
+    logAction(userId, 'tracking_id.revoked', {
       revoked_tracking_id_prefix: `${normalizedId.slice(0, 10)}...`,
-    }, req),
+    }, project.id),
     ActivityLogService.log(
       project.id,
       userId,
@@ -428,7 +326,6 @@ export async function revokeLegacyTrackingId({ project, trackingId, userId, req 
 }
 
 export default {
-  invalidateTrackingIdCache,
   computeMigrationStatus,
   resolveProjectByTrackingId,
   registerInitialTrackingId,
