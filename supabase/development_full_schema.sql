@@ -2332,8 +2332,8 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.regenerate_project_tracking_id(uuid, text, uuid, integer) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.regenerate_project_tracking_id(uuid, text, uuid, integer) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.regenerate_project_tracking_id(uuid, text, uuid, integer) TO service_role;
 
-REVOKE ALL ON FUNCTION public.revoke_project_tracking_id(uuid, text, uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.revoke_project_tracking_id(uuid, text, uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.revoke_project_tracking_id(uuid, text, uuid) TO service_role;
