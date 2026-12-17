@@ -36,6 +36,7 @@ export const SUPABASE_TABLE_NAMES = Object.freeze([
   'project_members',
   'project_origins',
   'project_settings',
+  'project_tracking_ids',
   'projects',
   'scheduled_reports',
   'sessions',

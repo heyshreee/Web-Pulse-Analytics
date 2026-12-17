@@ -1,11 +1,13 @@
 import supabase from '../config/supabase.js';
-import { isUuid, shortToken } from '../utils/uuid.js';
+import { generateTrackingId, isUuid } from '../utils/uuid.js';
 import usageService from '../services/usage.service.js';
 import NotificationService from '../services/notification.service.js';
 import ActivityLogService from '../services/activity.service.js';
 import { logAction } from '../services/audit.service.js';
 import originService from '../services/origin.service.js';
 import shareService from '../services/share.service.js';
+import trackingIdService from '../services/trackingId.service.js';
+import { resolveAuthorizedProject } from '../utils/projectAuth.js';
 import { getPlanLimits } from '../config/plans.js';
 import asyncHandler from '../utils/asyncHandler.js';
 import AppError from '../errors/AppError.js';
@@ -51,7 +53,7 @@ export const createProject = asyncHandler(async (req, res) => {
         throw AppError.limitExceeded(`Origin limit reached on ${usage.plan} plan (${originsArray.length} requested / ${originsLimit} allowed). Remove origins or upgrade your plan.`);
     }
 
-    const trackingId = 'trk_' + shortToken(12);
+    const trackingId = generateTrackingId();
 
     const { data: project, error } = await supabase
         .from('projects')
@@ -69,6 +71,11 @@ export const createProject = asyncHandler(async (req, res) => {
 
     // Register owner in project_members & any initial origins as pending verification
     try {
+        await trackingIdService.registerInitialTrackingId({
+            projectId: project.id,
+            trackingId,
+            userId,
+        });
         await supabase.from('project_members').upsert(
             { project_id: project.id, user_id: userId, role: 'owner', status: 'active' },
             { onConflict: 'project_id,user_id', ignoreDuplicates: true }
@@ -998,6 +1005,47 @@ export const archiveProject = asyncHandler(async (req, res) => {
     res.json(data);
 });
 
+export const getTrackingIds = asyncHandler(async (req, res) => {
+    const project = await resolveAuthorizedProject(req.params.id, req.user.id, 'viewer');
+    const state = await trackingIdService.getTrackingIdManagementState(project);
+    res.json({
+        success: true,
+        projectId: project.id,
+        trackingId: project.tracking_id,
+        ...state,
+    });
+});
+
+export const regenerateTrackingId = asyncHandler(async (req, res) => {
+    const project = await resolveAuthorizedProject(req.params.id, req.user.id, 'admin');
+    const result = await trackingIdService.regenerateProjectTrackingId({
+        project,
+        userId: req.user.id,
+        req,
+    });
+    res.json({
+        success: true,
+        projectId: project.id,
+        ...result,
+    });
+});
+
+export const revokeTrackingId = asyncHandler(async (req, res) => {
+    const project = await resolveAuthorizedProject(req.params.id, req.user.id, 'admin');
+    const trackingId = req.body?.trackingId || req.body?.tracking_id;
+    const result = await trackingIdService.revokeLegacyTrackingId({
+        project,
+        trackingId,
+        userId: req.user.id,
+        req,
+    });
+    res.json({
+        success: true,
+        projectId: project.id,
+        ...result,
+    });
+});
+
 export default {
     createProject,
     getProjects,
@@ -1014,5 +1062,8 @@ export default {
     getProjectPages,
     verifyProjectInstallation,
     getProjectSettings,
-    updateProjectSettings
+    updateProjectSettings,
+    getTrackingIds,
+    regenerateTrackingId,
+    revokeTrackingId
 };

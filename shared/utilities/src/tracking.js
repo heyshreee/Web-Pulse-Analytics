@@ -57,7 +57,7 @@ function sanitizeTrackingIdForSnippet(trackingId) {
   if (trackingId === undefined || trackingId === null || trackingId === '') {
     return 'trk_your_tracking_id';
   }
-  if (typeof trackingId !== 'string' || !SAFE_SNIPPET_ID_REGEX.test(trackingId)) {
+  if (typeof trackingId !== 'string' || /^wpk_/i.test(trackingId) || !SAFE_SNIPPET_ID_REGEX.test(trackingId)) {
     throw new TypeError('Invalid trackingId: contains unsafe characters');
   }
   return trackingId;
@@ -121,18 +121,31 @@ export function generateTrackingSnippets({
     .replace(/\*\//g, '* /')
     .slice(0, 120);
 
-  const vanillaSnippet = `<!-- SaaS Analytics Tracking SDK -->
-<script src="${scriptUrl}"></script>
+  const vanillaSnippet = `<!-- WebPulse Analytics Vanilla JS Integration (duplicate-safe) -->
 <script>
-  tracker('init', '${safeId}');
-  tracker('track', 'page_view');
+  (function () {
+    if (window.tracker && window.tracker.__webpulseInitialized) return;
+    if (document.querySelector('script[data-webpulse-tracker="true"]')) return;
+    var s = document.createElement('script');
+    s.defer = true;
+    s.src = "${scriptUrl}";
+    s.setAttribute('data-site', '${safeId}');
+    s.setAttribute('data-webpulse-tracker', 'true');
+    document.head.appendChild(s);
+  })();
 </script>`;
 
-  const htmlSnippet = `<!-- WebPulse Analytics HTML Integration -->
-<script defer src="${scriptUrl}" data-site="${safeId}"></script>`;
+  const htmlSnippet = `<script
+  defer
+  src="${scriptUrl}"
+  data-site="${safeId}">
+</script>`;
 
-  const cdnSnippet = `<!-- WebPulse Analytics Global CDN Integration -->
-<script defer src="${resolvedCdnUrl}" data-site="${safeId}"></script>`;
+  const cdnSnippet = `<script
+  defer
+  src="${resolvedCdnUrl}"
+  data-site="${safeId}">
+</script>`;
 
   const vanillaCountSnippet = `<div id="visitor-count">Loading...</div>
 <script>
@@ -153,19 +166,19 @@ async function trackAndCount() {
 trackAndCount();
 </script>`;
 
-  const reactFragmentSnippet = `// 🧩 Tracker Script (SDK) Usage in React
+  const reactFragmentSnippet = `// WebPulse Analytics Provider for React (StrictMode & duplicate-safe)
 import { useEffect } from 'react';
 
 export default function AnalyticsProvider({ children }) {
   useEffect(() => {
-    // Load script
+    if (window.tracker?.__webpulseInitialized) return;
+    if (document.querySelector('script[data-webpulse-tracker="true"]')) return;
+
     const script = document.createElement('script');
-    script.src = "${scriptUrl}";
-    script.async = true;
-    script.onload = () => {
-      window.tracker('init', '${safeId}');
-      window.tracker('track', 'page_view');
-    };
+    script.src = "${resolvedCdnUrl}";
+    script.defer = true;
+    script.setAttribute('data-site', '${safeId}');
+    script.setAttribute('data-webpulse-tracker', 'true');
     document.head.appendChild(script);
   }, []);
 
@@ -176,17 +189,33 @@ export default function AnalyticsProvider({ children }) {
 
 import Script from 'next/script';
 
+// data-site auto-initializes and hooks Next.js App Router navigation once
 export function WebPulseAnalytics() {
   return (
     <Script
-      src="${scriptUrl}"
+      id="webpulse-tracker"
+      src="${resolvedCdnUrl}"
       strategy="afterInteractive"
       data-site="${safeId}"
-      onLoad={() => {
-        window.tracker?.('init', '${safeId}');
-        window.tracker?.('track', 'page_view');
-      }}
     />
+  );
+}`;
+
+  const nextjsPagesSnippet = `import type { AppProps } from 'next/app';
+import Script from 'next/script';
+
+// Next.js Pages Router (pages/_app.tsx) — duplicate-safe via Script id
+export default function App({ Component, pageProps }: AppProps) {
+  return (
+    <>
+      <Script
+        id="webpulse-tracker"
+        src="${resolvedCdnUrl}"
+        strategy="afterInteractive"
+        data-site="${safeId}"
+      />
+      <Component {...pageProps} />
+    </>
   );
 }`;
 
@@ -257,26 +286,38 @@ const countRes = await fetch("${countUrl}", {
 });
 const { count } = await countRes.json();`;
 
-  const nodeSnippet = `const axios = require('axios');
+  const nodeSnippet = `// Server-Side Integration (Node.js) — keep private wpk_* API keys server-side only
+const apiKey = process.env.WEBPULSE_API_KEY || '${safeId}';
 
-// 🚀 Track & Get Live Count (Unified)
-async function trackVisit() {
-  const res = await axios.post("${resolvedTrackingUrl}", {
-    pageUrl: "https://example.com",
-    title: "Home Page"
+async function trackServerEvent() {
+  const res = await fetch("${eventsUrl}", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-api-key": apiKey
+    },
+    body: JSON.stringify({
+      event: "page_view",
+      url: "https://example.com",
+      title: "Home Page"
+    })
   });
-  return res.data.count; // The updated count is in the response!
+  return res.json();
 }
 
 // Analytics Only (Read-only)
 async function getCount() {
-  const res = await axios.get("${countUrl}", {
-    headers: { "x-api-key": "${safeId}" }
+  const res = await fetch("${countUrl}", {
+    headers: { "x-api-key": apiKey }
   });
-  return res.data.count;
+  const data = await res.json();
+  return data.count;
 }`;
 
   const phpSnippet = `<?php
+// Server-Side Integration (PHP) — use private wpk_* API key in env for production
+$apiKey = getenv('WEBPULSE_API_KEY') ?: '${safeId}';
+
 // 1. Track Event
 $data = [
     'event' => 'page_view',
@@ -286,7 +327,7 @@ $data = [
 
 $options = [
     'http' => [
-        'header'  => "Content-Type: application/json\\r\\nx-api-key: ${safeId}\\r\\n",
+        'header'  => "Content-Type: application/json\\r\\nx-api-key: {$apiKey}\\r\\n",
         'method'  => 'POST',
         'content' => json_encode($data),
     ],
@@ -297,7 +338,7 @@ file_get_contents("${eventsUrl}", false, $context);
 
 // 2. Get Count
 $count_opts = [
-    'http' => [ 'header' => "x-api-key: ${safeId}\\r\\n" ]
+    'http' => [ 'header' => "x-api-key: {$apiKey}\\r\\n" ]
 ];
 $count_ctx = stream_context_create($count_opts);
 $res = file_get_contents("${countUrl}", false, $count_ctx);
@@ -305,21 +346,27 @@ $data = json_decode($res, true);
 echo $data['count'];
 ?>`;
 
-  const pythonSnippet = `import requests
+  const pythonSnippet = `import os
+import requests
 
-headers = { "x-api-key": "${safeId}" }
+# Server-Side Integration (Python) — use private wpk_* API key in env for production
+api_key = os.environ.get("WEBPULSE_API_KEY", "${safeId}")
+headers = { "x-api-key": api_key }
 
 # 1. Track Event
 requests.post("${eventsUrl}", json={
     "event": "page_view",
     "url": "https://example.com"
-}, headers=headers)
+}, headers=headers, timeout=5)
 
 # 2. Get Count
-res = requests.get("${countUrl}", headers=headers)
+res = requests.get("${countUrl}", headers=headers, timeout=5)
 print(res.json()["count"])`;
 
-  const curlGuide = `# 1. Track Visit & Get Count (Unified)
+  const curlGuide = `# Server-Side / Direct API Verification (cURL)
+# Replace x-api-key with your private wpk_* API key for server-to-server calls
+
+# 1. Track Visit & Get Count (Unified)
 curl.exe -X POST ${resolvedTrackingUrl} \`
   -H "Content-Type: application/json" \`
   -d '{"pageUrl": "https://example.com", "title": "Home Page"}'
@@ -345,15 +392,15 @@ import { ref, onMounted } from 'vue';
 const count = ref('Loading...');
 
 onMounted(() => {
-  // 1. Initialize Tracker SDK
-  const script = document.createElement('script');
-  script.src = "${scriptUrl}";
-  script.async = true;
-  script.onload = () => {
-    window.tracker('init', '${safeId}');
-    window.tracker('track', 'page_view');
-  };
-  document.head.appendChild(script);
+  // 1. Initialize Global CDN Tracker SDK once (duplicate-safe)
+  if (!window.tracker?.__webpulseInitialized && !document.querySelector('script[data-webpulse-tracker="true"]')) {
+    const script = document.createElement('script');
+    script.src = "${resolvedCdnUrl}";
+    script.defer = true;
+    script.setAttribute('data-site', '${safeId}');
+    script.setAttribute('data-webpulse-tracker', 'true');
+    document.head.appendChild(script);
+  }
 
   // 2. Fetch Live Count
   async function loadCount() {
@@ -381,6 +428,7 @@ onMounted(() => {
     react: reactFragmentSnippet,
     'react-footer': reactFooterSnippet,
     nextjs: nextjsSnippet,
+    'nextjs-pages': nextjsPagesSnippet,
     vue: vueSnippet,
     node: nodeSnippet,
     php: phpSnippet,
@@ -395,6 +443,7 @@ const SNIPPET_LANGUAGES = Object.freeze({
   react: 'javascript',
   'react-footer': 'javascript',
   nextjs: 'javascript',
+  'nextjs-pages': 'javascript',
   node: 'javascript',
   api: 'javascript',
   vue: 'html',

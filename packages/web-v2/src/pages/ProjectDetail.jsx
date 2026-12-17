@@ -36,14 +36,14 @@ export default function ProjectDetail() {
 
   // Tab State
   const [activeTab, setActiveTab] = useState(tab || 'overview');
-  const [snippetType, setSnippetType] = useState('vanilla');
+  const [snippetType, setSnippetType] = useState('cdn');
 
   // Time Range Management
   const [timeRange, setTimeRange] = useState('7d');
 
   // Custom Data Hook
   const {
-    project, stats, overviewStats, loading, loadingChart, saving, deleting,
+    project, updateTrackingId, stats, overviewStats, loading, loadingChart, saving, deleting,
     allowedOrigins, setAllowedOrigins,
     isActive, shareToken, setShareToken,
     loadStats, handleSaveSettings, handleDelete, handleLiveUpdate
@@ -225,7 +225,15 @@ export default function ProjectDetail() {
       )}
 
       {activeTab === 'integration' && (
-        <IntegrationTab 
+        <IntegrationTab
+          key={project.id}
+          onTrackingIdLoaded={updateTrackingId}
+          project={project}
+          trackingId={trackingId}
+          onTrackingIdRegenerated={(nextId) => {
+            updateTrackingId(project.id, nextId);
+            loadStats(project?.id, true);
+          }}
           snippetType={snippetType}
           setSnippetType={setSnippetType}
           activeSnippet={activeSnippet}

@@ -3,13 +3,10 @@ import { isValidTrackingId } from '@webpulse/tracker';
 import ActivityLogService from '../services/activity.service.js';
 import NotificationService from '../services/notification.service.js';
 import originService from '../services/origin.service.js';
-import supabase from '../config/supabase.js';
+import trackingIdService from '../services/trackingId.service.js';
 import { allowedOrigins } from '../config/origins.js';
 import { extractExactOriginFromHeaders } from '../utils/origin.js';
 import { getClientIp } from '../utils/ip.js';
-
-const isUuid = (value) =>
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 
 /**
  * CORS for public tracking ingestion.
@@ -72,18 +69,20 @@ const trackingCors = async (req, res, next) => {
       });
     }
 
-    let query = supabase
-      .from('projects')
-      .select('id, name, user_id, allowed_origins, is_active');
+    const resolved = await trackingIdService.resolveProjectByTrackingId(
+      projectId,
+      'id, name, user_id, allowed_origins, is_active'
+    );
 
-    query = isUuid(projectId)
-      ? query.eq('id', projectId)
-      : query.eq('tracking_id', projectId);
-
-    const { data: project, error: dbError } = await query.maybeSingle();
-    if (dbError) {
-      throw dbError;
+    if (resolved.revoked) {
+      if (req.method === 'OPTIONS') return res.status(403).end();
+      return res.status(403).json({
+        error: 'TRACKING_ID_REVOKED',
+        message: 'This tracking ID has been revoked',
+      });
     }
+
+    const project = resolved.project;
 
     if (!project) {
       if (req.method === 'OPTIONS') return res.status(204).end();

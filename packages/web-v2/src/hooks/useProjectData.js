@@ -8,6 +8,12 @@ export default function useProjectData(idOrName, timeRange) {
   const { showToast } = useToast();
   
   const [project, setProject] = useState(null);
+  const updateTrackingId = useCallback((projectId, trackingId) => {
+    setProject(current => {
+      if (!current || current.id !== projectId || current.tracking_id === trackingId) return current;
+      return { ...current, tracking_id: trackingId };
+    });
+  }, []);
   const [stats, setStats] = useState(null);
   const [overviewStats, setOverviewStats] = useState({
     realTimeVisitors: 0,
@@ -198,7 +204,7 @@ export default function useProjectData(idOrName, timeRange) {
   };
 
   return {
-    project, stats, overviewStats, loading, loadingChart, saving, deleting,
+    project, updateTrackingId, stats, overviewStats, loading, loadingChart, saving, deleting,
     projectName, setProjectName, allowedOrigins, setAllowedOrigins, 
     targetUrl, setTargetUrl, isActive, setIsActive, timezone, setTimezone,
     notifications, setNotifications, shareToken, setShareToken,
