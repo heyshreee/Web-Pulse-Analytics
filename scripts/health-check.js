@@ -7,18 +7,24 @@
  *   2. GET /api/v1/track/script.js -> HTTP 200 JavaScript containing tracker SDK
  *
  * Usage:
- *   node scripts/health-check.js [--url=http://localhost:3000] [--timeout=5000]
+ *   node scripts/health-check.js [--url=http://localhost:3000] [--timeout=5000] [--legacy]
+ *   Use --legacy only for the pre-migration API which has no JSON health route.
  */
 
 function parseArgs(argv) {
   let baseUrl = process.env.BACKEND_URL || 'http://localhost:3000';
   let timeoutMs = 5000;
+  let legacy = false;
 
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === '--help' || arg === '-h') {
-      console.log('Usage: node scripts/health-check.js [--url=http://localhost:3000] [--timeout=5000]');
+      console.log('Usage: node scripts/health-check.js [--url=http://localhost:3000] [--timeout=5000] [--legacy]');
       process.exit(0);
+    }
+    if (arg === '--legacy') {
+      legacy = true;
+      continue;
     }
     if (arg.startsWith('--url=')) {
       baseUrl = arg.slice('--url='.length);
@@ -56,6 +62,7 @@ function parseArgs(argv) {
 
   return {
     baseUrl: parsed.origin,
+    legacy,
     timeoutMs,
   };
 }
@@ -64,6 +71,7 @@ async function checkEndpoint(url, timeoutMs, validate) {
   const startedAt = Date.now();
   const res = await fetch(url, {
     method: 'GET',
+    redirect: 'error',
     headers: { Accept: '*/*' },
     signal: AbortSignal.timeout(timeoutMs),
   });
@@ -74,9 +82,17 @@ async function checkEndpoint(url, timeoutMs, validate) {
 }
 
 async function main() {
-  const { baseUrl, timeoutMs } = parseArgs(process.argv.slice(2));
+  const { baseUrl, timeoutMs, legacy } = parseArgs(process.argv.slice(2));
   const checks = [
-    {
+    legacy ? {
+      name: 'Legacy API liveness',
+      url: baseUrl + '/',
+      validate: (res, bodyText) => {
+        if (res.status !== 200 || bodyText.trim() !== 'WebPulse Analytics API is running...') {
+          throw new Error('expected the exact legacy WebPulse API response');
+        }
+      },
+    } : {
       name: 'Server health',
       url: `${baseUrl}/health`,
       validate: (res, bodyText) => {
