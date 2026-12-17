@@ -1,4 +1,10 @@
-import geoip from 'geoip-lite';
+let geoipPromise = null;
+const getGeoip = () => {
+    if (!geoipPromise) {
+        geoipPromise = import('geoip-lite').then((m) => m.default || m);
+    }
+    return geoipPromise;
+};
 
 /**
  * Geo lookup
@@ -107,6 +113,7 @@ export const getHighAccuracyGeo = async (ip) => {
     }
 
     try {
+        const geoip = await getGeoip();
         const geo = geoip.lookup(targetIp);
         if (geo) {
             const result = {

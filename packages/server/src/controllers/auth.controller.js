@@ -1,7 +1,6 @@
 import { createCode, consumeCode } from '../services/verificationCode.js';
 import supabase from '../config/supabase.js';
 import bcrypt from 'bcryptjs';
-import { OAuth2Client } from 'google-auth-library';
 import env from '../config/env.js';
 import { generateToken, generateResetToken, verifyToken, TOKEN_PURPOSE } from '../utils/jwt.js';
 import { validateEmail, validatePassword } from '../utils/validators.js';
@@ -402,8 +401,9 @@ export const resetPassword = asyncHandler(async (req, res) => {
 });
 
 let googleOAuthClient = null;
-const getGoogleOAuthClient = () => {
+const getGoogleOAuthClient = async () => {
     if (!googleOAuthClient) {
+        const { OAuth2Client } = await import('google-auth-library');
         googleOAuthClient = new OAuth2Client(
             env.googleClientId,
             env.googleClientSecret,
@@ -425,7 +425,7 @@ export const googleLogin = asyncHandler(async (req, res) => {
         throw AppError.internal('Google OAuth is not configured on the server');
     }
 
-    const client = getGoogleOAuthClient();
+    const client = await getGoogleOAuthClient();
     let payload = null;
 
     if (!candidateToken && code && typeof code === 'string') {

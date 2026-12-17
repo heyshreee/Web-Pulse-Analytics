@@ -3,18 +3,24 @@ import bcrypt from 'bcryptjs';
 import usageService from '../services/usage.service.js';
 import ActivityLogService from '../services/activity.service.js';
 import sessionService from '../services/session.service.js';
-import cloudinaryPkg from 'cloudinary';
 import asyncHandler from '../utils/asyncHandler.js';
 import AppError from '../errors/AppError.js';
 import { validatePassword } from '../utils/validators.js';
 
-const cloudinary = cloudinaryPkg.v2;
-
-cloudinary.config({
-    cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-    api_key: process.env.CLOUDINARY_API_KEY,
-    api_secret: process.env.CLOUDINARY_API_SECRET
-});
+let configuredCloudinary = null;
+const getCloudinary = async () => {
+    if (!configuredCloudinary) {
+        const cloudinaryPkg = await import('cloudinary');
+        const cloudinary = cloudinaryPkg.v2 || cloudinaryPkg.default?.v2;
+        cloudinary.config({
+            cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+            api_key: process.env.CLOUDINARY_API_KEY,
+            api_secret: process.env.CLOUDINARY_API_SECRET
+        });
+        configuredCloudinary = cloudinary;
+    }
+    return configuredCloudinary;
+};
 
 export const getUsageStats = asyncHandler(async (req, res) => {
     const userId = req.user.id;
@@ -63,6 +69,7 @@ export const updateAvatar = asyncHandler(async (req, res) => {
     }
 
     // Upload to Cloudinary
+    const cloudinary = await getCloudinary();
     const b64 = Buffer.from(file.buffer).toString('base64');
     let dataURI = "data:" + file.mimetype + ";base64," + b64;
 
