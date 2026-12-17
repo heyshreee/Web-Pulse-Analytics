@@ -79,7 +79,8 @@ export default function IntegrationTab({
   const [verifiedOrigins, setVerifiedOrigins] = useState([]);
   const [newOrigin, setNewOrigin] = useState('');
   const [verifyMethod, setVerifyMethod] = useState('dns_txt');
-  const [originsLoading, setOriginsLoading] = useState(false);
+  const [originsLoading, setOriginsLoading] = useState(true);
+  const [originsError, setOriginsError] = useState(false);
   const [originActionId, setOriginActionId] = useState(null);
 
   const [trackingState, setTrackingState] = useState(null);
@@ -105,13 +106,20 @@ export default function IntegrationTab({
     setOriginsLoading(true);
     try {
       const data = await apiRequest(`/projects/${encodeURIComponent(idOrName)}/origins`);
-      setVerifiedOrigins(Array.isArray(data) ? data : Array.isArray(data?.origins) ? data.origins : []);
+      const rows = Array.isArray(data) ? data : data?.origins;
+      if (!Array.isArray(rows)) throw new Error('Invalid origins');
+      setOriginsError(false);
+      setVerifiedOrigins(rows);
+      if (rows.length) {
+        setEditingSecurity(false);
+        setAllowedOrigins(rows.filter(row => row.status === 'verified').map(row => row.origin));
+      }
     } catch {
-      // ignore
+      setOriginsError(true);
     } finally {
       setOriginsLoading(false);
     }
-  }, [idOrName]);
+  }, [idOrName, setAllowedOrigins, setEditingSecurity]);
 
   const loadTrackingIds = useCallback(async () => {
     if (!idOrName) return;
@@ -241,6 +249,7 @@ export default function IntegrationTab({
       await apiRequest(`/projects/${encodeURIComponent(idOrName)}/origins/${originId}`, {
         method: 'DELETE'
       });
+      if (verifiedOrigins.length === 1) setAllowedOrigins([]);
       showToast('Origin removed', 'success');
       await loadVerifiedOrigins();
     } catch (err) {
@@ -255,6 +264,8 @@ export default function IntegrationTab({
   const revokedIds = trackingState?.revokedIds || [];
   const migrationStatus = trackingState?.migrationStatus || 'primary_only';
   const migrationInfo = MIGRATION_LABELS[migrationStatus] || MIGRATION_LABELS.primary_only;
+  const canEditAllowlist = !originsLoading && !originsError && verifiedOrigins.length === 0;
+  const hasSavedOrigins = editingSecurity ? Boolean(project?.allowed_origins) : allowedOrigins.some(value => value.trim());
   const hasVerifiedOrigin = verifiedOrigins.some((o) => o.status === 'verified');
   const primaryReceiving = Boolean(primaryMeta?.last_event_at);
   const legacyReceiving = legacyIds.some((id) => Date.parse(id.last_event_at) >= Date.parse(primaryMeta?.created_at));
@@ -306,7 +317,9 @@ export default function IntegrationTab({
           <div className="p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/50">
             <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Origin Verification</div>
             <div className="font-mono text-slate-900 dark:text-slate-100">
-              {hasVerifiedOrigin ? 'Verified exact origin' : allowedOrigins.some((o) => o.trim()) ? 'Legacy allowlist set' : 'Unrestricted (add origin)'}
+              {originsError ? 'Status unavailable' : originsLoading ? 'Checking…' :
+                hasVerifiedOrigin ? 'Verified exact origin' : verifiedOrigins.length ? 'No verified origins' :
+                hasSavedOrigins ? 'Allowlist saved' : 'No origins configured'}
             </div>
           </div>
         </div>
@@ -584,7 +597,7 @@ export default function IntegrationTab({
             </p>
           </div>
 
-          {!editingSecurity && (
+          {canEditAllowlist && !editingSecurity && (
             <button type="button" onClick={() => setEditingSecurity(true)} className="btn-secondary btn-md">
               <Settings className="h-4 w-4" />
               Edit Origins
@@ -612,7 +625,7 @@ export default function IntegrationTab({
               <input
                 type="text"
                 value={origin}
-                disabled={!editingSecurity}
+                disabled={!canEditAllowlist || !editingSecurity}
                 onChange={(e) => {
                   const newOrigins = [...allowedOrigins];
                   newOrigins[index] = e.target.value;
@@ -621,7 +634,7 @@ export default function IntegrationTab({
                 className="input font-mono"
                 placeholder="https://example.com"
               />
-              {editingSecurity && (
+              {canEditAllowlist && editingSecurity && (
                 <button
                   type="button"
                   onClick={() => setAllowedOrigins(allowedOrigins.filter((_, i) => i !== index))}
@@ -634,7 +647,7 @@ export default function IntegrationTab({
             </div>
           ))}
 
-          {editingSecurity && (
+          {canEditAllowlist && editingSecurity && (
             <div className="flex flex-col sm:flex-row items-center gap-3 pt-4 border-t border-slate-100 dark:border-slate-800">
               <button
                 type="button"
@@ -653,15 +666,18 @@ export default function IntegrationTab({
           )}
 
           <div className="mt-4 flex items-center gap-3 p-4 bg-slate-50 dark:bg-slate-950/50 border border-slate-100 dark:border-slate-800 rounded-xl">
-            {allowedOrigins.some(o => o.trim() !== '') ? (
+            {!originsError && (hasVerifiedOrigin || (canEditAllowlist && hasSavedOrigins)) ? (
               <CheckCircle className="h-5 w-5 text-green-500" />
             ) : (
               <AlertTriangle className="h-5 w-5 text-yellow-600 dark:text-yellow-500" />
             )}
             <p className="text-sm font-medium text-slate-600 dark:text-slate-300">
-              {allowedOrigins.some(o => o.trim() !== '')
-                ? "Security active. Tracking is restricted to your specified domains."
-                : "No origins restricted. Configure verified origins below for strict ingestion protection."}
+              {originsError ? 'Could not load origin rules. Refresh before editing.' :
+                originsLoading ? 'Checking origin rules…' :
+                verifiedOrigins.length ? 'Manage registered origins below. Only verified origins can send browser events.' :
+                editingSecurity ? 'Save to apply changes. Clearing the list removes the browser origin restriction.' :
+                hasSavedOrigins ? 'Only the exact saved origins can send browser events. This does not verify ownership.' :
+                'No allowlist saved. Register and verify an origin below to restrict browser events.'}
             </p>
           </div>
         </div>
@@ -671,7 +687,7 @@ export default function IntegrationTab({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
             <div>
               <h3 className="text-sm font-semibold mb-0.5">Verified Origins ({verifiedOrigins.length} / {originLimit})</h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">Only exact verified origins can ingest events. Subdomains are not automatically trusted.</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">Registering an origin replaces the manual list. Pending and blocked origins cannot send browser events.</p>
             </div>
             <button type="button" onClick={loadVerifiedOrigins} disabled={originsLoading} className="btn-secondary btn-sm self-start">
               <RefreshCw className={`h-4 w-4 ${originsLoading ? 'animate-spin' : ''}`} />
@@ -730,10 +746,16 @@ export default function IntegrationTab({
                     </button>
                   </div>
                 </div>
-                {item.status === 'pending' && item.verification_token && (
+                {item.status === 'pending' && item.instructions && (
                   <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400 space-y-1">
-                    <div>DNS TXT: _webpulse-verify.{item.hostname} → webpulse-verification={item.verification_token}</div>
-                    <div>OR File: {item.origin}/.well-known/webpulse-verify-{item.verification_token}.txt</div>
+                    {item.verification_method === 'file' ? (
+                      <div className="break-all">
+                        <div>Publish a plain text file at {item.instructions.file.url}</div>
+                        <div>File contents <code>{item.instructions.file.content}</code></div>
+                      </div>
+                    ) : (
+                      <div className="break-all">DNS TXT {item.instructions.dns_txt.host} → {item.instructions.dns_txt.value}</div>
+                    )}
                   </div>
                 )}
               </div>

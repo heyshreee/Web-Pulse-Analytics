@@ -545,6 +545,44 @@ test('6. IP anonymization masks stored IPs and omits raw IPs from dashboard APIs
   assert.equal(live.visitorsList[0].ip_address, undefined);
 });
 
+test('saved allowlists restrict both collectors without granting verified ownership', async (t) => {
+  const db = createMemoryDb();
+  const project = db.tables.projects[0];
+  project.allowed_origins = 'https://Portfolio.Example.com:443/, https://other.example.com:8080';
+  const baseUrl = await startServer(t, db);
+  const hit = (origin, path = 'events') => fetch(baseUrl + '/api/v1/track/' + path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-api-key': project.tracking_id, 'User-Agent': 'WebPulse origin fixture',
+      ...(origin ? { Origin: origin } : {}) },
+    body: JSON.stringify({ event: 'page_view', url: 'https://portfolio.example.com/' }),
+  });
+  for (const origin of [null, 'http://portfolio.example.com', 'https://sub.portfolio.example.com',
+    'https://other.example.com', 'https://unlisted.example.com']) {
+    assert.equal((await hit(origin)).status, 403, String(origin));
+  }
+  assert.equal((await hit('https://unlisted.example.com', project.tracking_id)).status, 403);
+  assert.equal(db.tables.page_views.length, 0);
+  assert.equal((await hit('https://portfolio.example.com')).status, 200);
+  assert.equal(db.tables.page_views.length, 1);
+  assert.equal(db.tables.project_origins.length, 0);
+
+  process.env.STRICT_ORIGIN_VERIFICATION = 'true';
+  try {
+    assert.equal((await hit('https://portfolio.example.com')).status, 403);
+  } finally {
+    delete process.env.STRICT_ORIGIN_VERIFICATION;
+  }
+
+  const rule = { id: 'rule', project_id: project.id, origin: 'https://portfolio.example.com', status: 'pending' };
+  db.tables.project_origins.push(rule);
+  for (const status of ['pending', 'blocked']) {
+    rule.status = status;
+    assert.equal((await hit(rule.origin)).status, 403);
+  }
+  assert.equal((await hit('https://other.example.com:8080')).status, 403);
+  assert.equal(db.tables.page_views.length, 1);
+});
+
 test('7. Security: strict origin mode, analytics wpk_ auth, and verified-origin enforcement', async (t) => {
   const db = createMemoryDb();
   const secretKey = 'wpk_test_secret_1234567890abcdef1234567890';
