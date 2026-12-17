@@ -50,8 +50,8 @@ const MIGRATION_LABELS = {
 };
 
 function maskTrackingId(id) {
-  if (!id || id.length <= 12) return id || 'â€”';
-  return `${id.slice(0, 8)}â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢${id.slice(-4)}`;
+  if (!id || id.length <= 12) return id || '—';
+  return `${id.slice(0, 8)}••••••••${id.slice(-4)}`;
 }
 
 function formatTimestamp(iso) {
@@ -287,7 +287,7 @@ export default function IntegrationTab({
             <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Telemetry State</div>
             <div className="font-mono text-slate-900 dark:text-slate-100 flex items-center gap-2">
               <span className={`h-2 w-2 rounded-full ${primaryReceiving ? 'bg-emerald-500' : 'bg-amber-500'}`} />
-              {trackingLoading ? 'Checkingâ€¦' : !trackingState?.registryAvailable ? 'Verification unavailable' : primaryReceiving ? 'Current ID detected' : 'Waiting for current ID'}
+              {trackingLoading ? 'Checking…' : !trackingState?.registryAvailable ? 'Verification unavailable' : primaryReceiving ? 'Current ID detected' : 'Waiting for current ID'}
             </div>
           </div>
           <div className="p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/50">
@@ -300,7 +300,7 @@ export default function IntegrationTab({
             <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Primary / Legacy Traffic</div>
             <div className="font-mono text-slate-900 dark:text-slate-100">
               {primaryReceiving ? 'Current ID detected' : 'No primary events'}
-              {legacyReceiving ? ' Â· Legacy ID detected since rotation' : ''}
+              {legacyReceiving ? ' · Legacy ID detected since rotation' : ''}
             </div>
           </div>
           <div className="p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/50">
@@ -363,7 +363,7 @@ export default function IntegrationTab({
           </div>
 
           <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs font-mono text-slate-500 dark:text-slate-400 pt-2.5 border-t border-slate-200 dark:border-slate-800">
-            <span>Created: {primaryMeta?.created_at ? formatTimestamp(primaryMeta.created_at) : 'â€”'}</span>
+            <span>Created: {primaryMeta?.created_at ? formatTimestamp(primaryMeta.created_at) : '—'}</span>
             <span>Last event: {formatTimestamp(primaryMeta?.last_event_at)}</span>
             <span>Active legacy aliases: {legacyIds.length} / {trackingState?.maxLegacyAliases ?? 5}</span>
           </div>
@@ -458,7 +458,7 @@ export default function IntegrationTab({
         <div className="rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-950 shadow-lg mb-6">
           <div className="flex items-center justify-between px-4 py-3 border-b border-slate-800 bg-slate-900">
             <span className="text-[10px] font-semibold text-slate-400 font-mono uppercase tracking-widest">
-              {activeMethodMeta.label} Â· {snippetLanguage} Â· {activeMethodMeta.file}
+              {activeMethodMeta.label} · {snippetLanguage} · {activeMethodMeta.file}
             </span>
             <CopyButton text={activeSnippet} label="Copy snippet" size="sm" />
           </div>
@@ -533,7 +533,7 @@ export default function IntegrationTab({
                   </span>
                 </div>
                 <div className="font-mono text-slate-500 dark:text-slate-400">
-                  Created: {formatTimestamp(item.created_at)} Â· Last event: {formatTimestamp(item.last_event_at)}
+                  Created: {formatTimestamp(item.created_at)} · Last event: {formatTimestamp(item.last_event_at)}
                 </div>
               </div>
               <button
@@ -556,7 +556,7 @@ export default function IntegrationTab({
                   </span>
                 </div>
                 <div className="font-mono text-slate-500 dark:text-slate-400">
-                  Revoked: {formatTimestamp(item.revoked_at)} Â· Last event: {formatTimestamp(item.last_event_at)}
+                  Revoked: {formatTimestamp(item.revoked_at)} · Last event: {formatTimestamp(item.last_event_at)}
                 </div>
               </div>
             </div>
@@ -570,7 +570,7 @@ export default function IntegrationTab({
         </div>
 
         <div className="p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/40 text-xs text-slate-600 dark:text-slate-300">
-          <strong>Zero-Downtime Migration Steps:</strong> (1) Regenerate ID â†’ (2) Replace <code className="font-mono">data-site</code> (no second script needed) â†’ (3) Deploy â†’ (4) Confirm new ID traffic above â†’ (5) Revoke previous ID once legacy traffic stops.
+          <strong>Zero-Downtime Migration Steps:</strong> (1) Regenerate ID → (2) Replace <code className="font-mono">data-site</code> (no second script needed) → (3) Deploy → (4) Confirm new ID traffic above → (5) Revoke previous ID once legacy traffic stops.
         </div>
       </div>
 
@@ -718,7 +718,7 @@ export default function IntegrationTab({
                   <div className="flex items-center gap-1.5">
                     {item.status === 'pending' && (
                       <button type="button" onClick={() => handleVerifyOrigin(item.id, item.verification_method || 'dns_txt')} disabled={originActionId === item.id} className="btn-primary btn-sm">
-                        {originActionId === item.id ? 'Verifyingâ€¦' : 'Verify'}
+                        {originActionId === item.id ? 'Verifying…' : 'Verify'}
                       </button>
                     )}
                     <button type="button" onClick={() => handleToggleBlockOrigin(item.id, item.status !== 'blocked')} disabled={originActionId === item.id} className="btn-secondary btn-sm">
@@ -732,7 +732,7 @@ export default function IntegrationTab({
                 </div>
                 {item.status === 'pending' && item.verification_token && (
                   <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400 space-y-1">
-                    <div>DNS TXT: _webpulse-verify.{item.hostname} â†’ webpulse-verification={item.verification_token}</div>
+                    <div>DNS TXT: _webpulse-verify.{item.hostname} → webpulse-verification={item.verification_token}</div>
                     <div>OR File: {item.origin}/.well-known/webpulse-verify-{item.verification_token}.txt</div>
                   </div>
                 )}
@@ -750,7 +750,7 @@ export default function IntegrationTab({
           <li><strong>403 Revoked ID:</strong> Update <code className="font-mono">data-site</code> to the active primary tracking ID.</li>
           <li><strong>CSP Blocked:</strong> Allow <code className="font-mono">{CANONICAL_DOMAINS.CDN}</code> in <code className="font-mono">script-src</code> and <code className="font-mono">{CANONICAL_DOMAINS.API}</code> in <code className="font-mono">connect-src</code>.</li>
           <li><strong>Duplicate Events / StrictMode:</strong> Install only one script tag; the React/Vue/Next.js snippets guard against double mounts.</li>
-          <li><strong>Ad Blockers / Extensions:</strong> Privacy blockers may block third-party requestsâ€”test in a clean profile or use server-side <code className="font-mono">wpk_*</code> events.</li>
+          <li><strong>Ad Blockers / Extensions:</strong> Privacy blockers may block third-party requests—test in a clean profile or use server-side <code className="font-mono">wpk_*</code> events.</li>
           <li><strong>Stale Cache:</strong> Purge CDN/edge HTML cache after updating <code className="font-mono">data-site</code>.</li>
         </ul>
       </div>
@@ -766,7 +766,7 @@ export default function IntegrationTab({
             <div className="flex justify-end gap-2">
               <button type="button" onClick={() => setShowRegenModal(false)} className="btn-secondary btn-sm">Cancel</button>
               <button type="button" onClick={handleRegenerateTrackingId} disabled={regenBusy} className="btn-primary btn-sm">
-                {regenBusy ? 'Regeneratingâ€¦' : 'Confirm Regenerate'}
+                {regenBusy ? 'Regenerating…' : 'Confirm Regenerate'}
               </button>
             </div>
           </div>
@@ -784,7 +784,7 @@ export default function IntegrationTab({
             <div className="flex justify-end gap-2">
               <button type="button" onClick={() => setRevokeTarget(null)} className="btn-secondary btn-sm">Cancel</button>
               <button type="button" onClick={handleRevokeLegacyId} disabled={revokeBusy} className="btn-primary btn-sm bg-rose-600 text-white hover:bg-rose-500">
-                {revokeBusy ? 'Revokingâ€¦' : 'Revoke Permanently'}
+                {revokeBusy ? 'Revoking…' : 'Revoke Permanently'}
               </button>
             </div>
           </div>
