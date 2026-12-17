@@ -8,7 +8,7 @@ import analyticsController from '../../controllers/analytics.controller.js';
 import apiKeyController from '../../controllers/apiKey.controller.js';
 import webhookController from '../../controllers/webhook.controller.js';
 import auth from '../../middlewares/auth.js';
-import { apiPlanLimiter, dashboardIpLimiter } from '../../middlewares/rateLimiter.js';
+import { apiPlanLimiter, dashboardIpLimiter, trackingIdRegenLimiter } from '../../middlewares/rateLimiter.js';
 import { requireFeature, requireSurfaceAccess } from '../../middlewares/entitlements.js';
 
 // Public routes
@@ -30,6 +30,11 @@ router.put('/:id/pin', projectController.togglePin);
 router.patch('/:id/archive', projectController.archiveProject);
 router.post('/:id/regenerate-token', projectController.regenerateShareToken);
 router.get('/:id/verify', projectController.verifyProjectInstallation);
+
+// Tracking ID management, regeneration, and legacy revocation
+router.get('/:id/tracking-ids', projectController.getTrackingIds);
+router.post('/:id/tracking-ids/regenerate', trackingIdRegenLimiter, projectController.regenerateTrackingId);
+router.post('/:id/tracking-ids/revoke', trackingIdRegenLimiter, projectController.revokeTrackingId);
 
 // Verified origins management (max 3 on Nano)
 router.get('/:id/origins', originController.getProjectOrigins);

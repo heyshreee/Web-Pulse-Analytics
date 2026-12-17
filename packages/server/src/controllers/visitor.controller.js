@@ -12,6 +12,7 @@ import { env } from '../config/env.js';
 import crypto from 'crypto';
 import ActivityLogService from '../services/activity.service.js';
 import originService from '../services/origin.service.js';
+import trackingIdService from '../services/trackingId.service.js';
 import { hasFeature } from '../config/plans.js';
 import { consumeIngestionToken } from '../middlewares/rateLimiter.js';
 import asyncHandler from '../utils/asyncHandler.js';
@@ -978,12 +979,17 @@ export const trackVisitorPublic = asyncHandler(async (req, res) => {
         throw AppError.badRequest('Invalid tracking ID format', 'INVALID_TRACKING_ID');
     }
 
-    // Fetch Project
-    const { data: project } = await supabase
-        .from('projects')
-        .select('id, user_id, allowed_origins, is_active')
-        .eq('tracking_id', trackingId)
-        .single();
+    // Fetch Project (supports active primary and active legacy tracking IDs)
+    const resolvedTracking = await trackingIdService.resolveProjectByTrackingId(
+        trackingId,
+        'id, user_id, tracking_id, allowed_origins, is_active'
+    );
+
+    if (resolvedTracking.revoked) {
+        throw AppError.forbidden('This tracking ID has been revoked', 'TRACKING_ID_REVOKED');
+    }
+
+    const project = resolvedTracking.project;
 
     if (!project) {
         throw AppError.notFound('Invalid tracking code', 'INVALID_TRACKING_ID');
@@ -1045,6 +1051,8 @@ export const trackVisitorPublic = asyncHandler(async (req, res) => {
         .select('count')
         .eq('project_id', project.id)
         .single();
+
+    await trackingIdService.recordTrackingIdEvent(project.id, trackingId);
 
     res.json({
         success: true,
@@ -1409,15 +1417,14 @@ export const trackEvent = asyncHandler(async (req, res) => {
     }
 
     if (!project) {
-        const isProjectUuid = isUuid(apiKey);
-        let projectQuery = supabase
-            .from('projects')
-            .select('id, name, user_id, plan, allowed_origins, is_active');
-        projectQuery = isProjectUuid
-            ? projectQuery.or(`tracking_id.eq.${apiKey},id.eq.${apiKey}`)
-            : projectQuery.eq('tracking_id', apiKey);
-        const { data: proj } = await projectQuery.maybeSingle();
-        project = proj;
+        const resolvedTracking = await trackingIdService.resolveProjectByTrackingId(
+            apiKey,
+            'id, name, user_id, plan, tracking_id, allowed_origins, is_active'
+        );
+        if (resolvedTracking.revoked) {
+            throw AppError.forbidden('This tracking ID has been revoked', 'TRACKING_ID_REVOKED');
+        }
+        project = resolvedTracking.project;
     }
 
     if (!project) {
@@ -1433,8 +1440,8 @@ export const trackEvent = asyncHandler(async (req, res) => {
         return res.json({ success: true, ignored: 'DUPLICATE_EVENT_ID' });
     }
 
-    // Deduplication
-    const hitHash = generateHitHash(ip, userAgent, apiKey);
+    // Deduplication (keyed by canonical project.id so simultaneous primary/legacy hits dedupe)
+    const hitHash = generateHitHash(ip, userAgent, project.id);
     const now = Date.now();
     if (requestCache.has(hitHash)) {
         const lastHit = requestCache.get(hitHash);
@@ -1465,6 +1472,8 @@ export const trackEvent = asyncHandler(async (req, res) => {
         customSessionId: session_id || sessionId || hitHash.substring(0, 20),
         req
     });
+
+    await trackingIdService.recordTrackingIdEvent(project.id, apiKey);
 
     res.json({ success: true, event: normalizedEvent || 'pageview', type: resolvedType });
 });

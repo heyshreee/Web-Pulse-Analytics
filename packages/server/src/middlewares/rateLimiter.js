@@ -225,5 +225,19 @@ export function consumeIngestionToken({ bucketKey, projectId, planId = 'nano', n
     };
 }
 
-export { limiter, authLimiter, credentialLimiter, verificationLimiter };
+const trackingIdRegenLimiter = rateLimit({
+    store: windowStore('tracking_id_regen'),
+    windowMs: 15 * 60 * 1000,
+    max: 10,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) => `${req.user?.id || 'anon'}:${ipKey(req)}`,
+    message: {
+        success: false,
+        error: 'Too many tracking ID management requests. Please try again later.',
+        code: 'RATE_LIMITED',
+    },
+});
+
+export { limiter, authLimiter, credentialLimiter, verificationLimiter, trackingIdRegenLimiter };
 export default limiter;
