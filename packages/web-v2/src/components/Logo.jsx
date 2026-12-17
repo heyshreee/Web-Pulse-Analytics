@@ -9,11 +9,9 @@ export default function Logo({ to = '/', href, label = 'WebPulse', tone = 'defau
         <>
             <span className="relative flex h-8 items-center justify-center shrink-0">
                 <img
-                    src="/logo.png"
+                    src="/logo-128.png" width="28" height="28"
                     alt="WebPulse logo"
-                    className={`h-6 w-auto max-h-7 object-contain transition-transform duration-200 group-hover:scale-105 ${
-                        isNoir ? 'invert-0' : 'dark:invert-0 invert'
-                    }`}
+                    className="h-7 w-7 rounded-[25%] ring-1 ring-white/20 object-contain"
                     decoding="async"
                 />
             </span>

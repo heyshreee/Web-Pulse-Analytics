@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import PDFDocument from 'pdfkit';
 
 class ReceiptService {
@@ -23,10 +24,10 @@ class ReceiptService {
     }
 
     static _buildReceipt(doc, payment, user) {
-        // Header
+        doc.image(readFileSync(new URL('./webpulse.png', import.meta.url)), 50, 50, { width: 32 });
         doc.fillColor('#444444')
             .fontSize(20)
-            .text('WebPulse Analytics', 50, 57)
+            .text('WebPulse Analytics', 92, 57)
             .moveDown();
 
         // Receipt Title

@@ -17,6 +17,7 @@ class EmailService {
     static getBaseTemplate(content) {
         return `
             <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; max-width: 600px; margin: 0 auto; background-color: #ffffff; color: #333333; line-height: 1.6;">
+                <img src="https://www.webpulseanalytics.tech/logo-128.png" width="40" height="40" alt="WebPulse" style="display:block;margin-bottom:16px" />
                 ${content}
                 <div style="margin-top: 30px; padding-top: 20px; border-top: 1px solid #eaeaea; font-size: 12px; color: #888888; text-align: center;">
                     <p>The WebPulse Analytics Team<br/>
