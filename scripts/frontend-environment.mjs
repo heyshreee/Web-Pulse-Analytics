@@ -31,6 +31,7 @@ export function validateFrontend(env, stage) {
       throw Error('Invalid deployment URL for ' + key);
     }
     const allowed = [host];
+    if (key === 'VITE_SOCKET_URL') allowed.push('https://origin.webpulseanalytics.tech');
     if (['VITE_MARKETING_URL', 'VITE_CDN_URL'].includes(key)) allowed.push(domains.MARKETING_WWW);
     if (preview ? /(^|\.)webpulseanalytics\.tech$/i.test(url.hostname) : !allowed.includes(url.origin)) {
       throw Error('Unexpected deployment origin for ' + key);

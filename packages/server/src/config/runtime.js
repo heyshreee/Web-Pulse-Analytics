@@ -9,11 +9,17 @@ function requireUrl(value, protocols, key) {
 
 // Validate the actual listener separately from offline build verification.
 export function runtimeConfig(config) {
-  if (config.VERCEL === '1' || ['production', 'preview'].includes(config.VERCEL_ENV)) {
-    throw new Error('The WebPulse listener requires a persistent Node host');
+  const hosted = config.VERCEL === '1' || ['production', 'preview'].includes(config.VERCEL_ENV);
+  const functions = config.WP_RUNTIME === 'vercel-functions';
+  if (hosted !== functions || (config.WP_RUNTIME && !functions && config.WP_RUNTIME !== 'persistent')) {
+    throw new Error('Explicit runtime selection required for Vercel');
   }
   const prod = config.NODE_ENV === 'production';
   const tier = config.WP_ENVIRONMENT || (prod ? 'production' : 'development');
+  if (functions && (!prod || config.VERCEL_ENV !== tier || !config.WP_SOCKET_REDIS_URL ||
+      !config.FRONTEND_URL || !config.BACKEND_URL || !config.SUPABASE_URL)) {
+    throw new Error('Functions require matching deployment tier, explicit origins and distributed sockets');
+  }
   const validTiers = prod ? ['production', 'preview'] : ['development'];
   if (!validTiers.includes(tier)) {
     throw new Error('Invalid WP_ENVIRONMENT for NODE_ENV');

@@ -1,0 +1,13 @@
+{
+  "framework": null,
+  "buildCommand": null,
+  "installCommand": null,
+  "headers": [
+    { "source": "/(.*)", "headers": [{ "key": "Cache-Control", "value": "private, no-store" }] }
+  ],
+  "rewrites": [
+    { "source": "/", "destination": "https://origin.webpulseanalytics.tech/" },
+    { "source": "/health", "destination": "https://origin.webpulseanalytics.tech/health" },
+    { "source": "/api/:path*", "destination": "https://origin.webpulseanalytics.tech/api/:path*" }
+  ]
+}
