@@ -13,7 +13,7 @@ WebPulse Analytics is an npm workspaces monorepo (`packages/*`, `shared/*`) on *
 | **Stable V1 Dashboard** | `packages/web-v1` | `webpulse-v1` | `5173` | `app.webpulseanalytics.tech` | Default production customer console (React 19 + Vite 7 + Razorpay billing) |
 | **Beta V2 Observatory** | `packages/web-v2` | `webpulse-v2` | `5175` | `beta.webpulseanalytics.tech` | Opt-in Beta dashboard (Pro/Max/Enterprise via `v2_beta` surface gate) |
 | **Marketing Site** | `packages/marketing` | `webpulse-marketing` | `5174` | `webpulseanalytics.tech` | Public website, pricing, docs, and portal redirects |
-| **Backend API** | `packages/server` | `@webpulse/server` | `3000` | `api.webpulseanalytics.tech` | Long-lived Express 5 + Socket.IO API (never deploy to serverless) |
+| **Backend API** | `packages/server` | `@webpulse/server` | `3000` | `api.webpulseanalytics.tech` | Express 5 + Socket.IO with persistent Node and Vercel Functions entry points |
 | **Tracker SDK** | `packages/tracker` | `@webpulse/tracker` | — | `cdn.webpulseanalytics.tech/tracker.js` | Zero-dependency browser collector & XSS-safe server script renderer |
 | **Shared Types** | `shared/types` | `@webpulse/types` | — | — | TypeScript/JSDoc `Database` types across 30 `public.*` tables & 16 RPCs |
 | **Shared Constants** | `shared/constants` | `@webpulse/constants` | — | — | Canonical 5-tier `PLANS`, `CANONICAL_DOMAINS`, `TRACKING_ROUTES`, regexes |
@@ -91,3 +91,25 @@ Follow [DESIGN.md](DESIGN.md) (**v0 Playground Studio**) for dashboard surfaces 
   - Branch from `development` and target PRs to `development`. Never push or commit directly to `main`, and never force-push or rewrite shared history.
   - Never commit `.env*` secrets (`.env.example` templates only), `node_modules/`, `dist/`, `.vercel/`, or test logs.
   - Never disable CI checks or add `|| true` / `continue-on-error: true` to bypass failures.
+
+## 6. Production operations and release holds
+
+| Vercel project | Root directory | Production hosts under `webpulseanalytics.tech` |
+| --- | --- | --- |
+| `webpulse-api` | `packages/server` | `api` |
+| `webpulse-site` | `packages/marketing` | Apex, `www`, `cdn` |
+| `webpulse-v1` | `packages/web-v1` | `app` |
+| `webpulse-beta` | `packages/web-v2` | `beta` |
+
+- Preserve both API runtimes. Vercel uses `api/index.js` with `WP_RUNTIME=vercel-functions`. Keep listener startup and retention timers out of Functions. Verify scheduled cleanup separately without triggering it during audits.
+- Keep GitHub and Vercel deployment holds active. Retain all four legacy projects. Leave GitHub rulesets under the owner's control. Keep production billing disabled and use Razorpay test keys only in isolated environments.
+- Use only `brjltpxgthgjiaufycvc` for hosted Supabase access. Keep production audits read-only. Preserve usage and sessions. Use local fixtures for ingestion, password changes, payment and other write tests.
+- Obtain explicit approval before pushing, merging or deploying. For approved releases, open a PR from `development` to `main`. Verify CI, security and CodeQL on the exact revision. Check deployment IDs and aliases before and after release operations.
+
+## 7. API performance and production audit
+
+- Treat the observed 11.3-second health response as a symptom. Confirm cold starts using runtime logs. Record sample counts, region, cold and warm timings, p50 and p95. Separate DNS, connection and TLS time from server processing. Compare equivalent samples before and after changes.
+- Profile module initialization, middleware, Supabase, Upstash Redis and external requests. Preserve authentication, rate limits, readiness checks and Socket.IO behavior.
+- Run `node scripts/health-check.js --url=https://api.webpulseanalytics.tech --timeout=20000`. Verify CDN `/tracker.js` returns JavaScript, check WebSocket connectivity and inspect runtime errors.
+- Check DNS, TLS, redirects, headers, environment variable names, production aliases and previous ready deployments. Inspect marketing links, dashboard routes, project loading, CSS, logos and browser errors on desktop and mobile. Use existing authorized sessions for read-only checks.
+- Report measured results, failures and untested flows separately. Never include credentials, cookies or customer data in reports.
