@@ -8,9 +8,9 @@ export default function Logo({ to = '/', label = 'WebPulse', className = '' }) {
         >
             <span className="relative flex h-7 items-center justify-center shrink-0">
                 <img
-                    src="/logo.png"
+                    src="/logo-128.png" width="28" height="28"
                     alt="WebPulse mark"
-                    className="h-5 w-auto max-h-6 object-contain opacity-95 transition-opacity duration-200 group-hover:opacity-100"
+                    className="h-7 w-7 rounded-[25%] ring-1 ring-white/20 object-contain"
                     decoding="async"
                 />
             </span>
