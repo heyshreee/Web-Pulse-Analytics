@@ -185,7 +185,7 @@ export async function verifyOrigin({
       ? await verifyOriginFile(originRow.origin, originRow.verification_token, fetcher)
       : await verifyOriginDnsTxt(originRow.hostname, originRow.verification_token, dnsResolver);
 
-  const { data: conflictingVerified } = await supabase
+  const { data: conflictingVerified, error: conflictError } = await supabase
     .from('project_origins')
     .select('id, project_id')
     .eq('origin', originRow.origin)
@@ -193,6 +193,7 @@ export async function verifyOrigin({
     .neq('project_id', projectId)
     .maybeSingle();
 
+  if (conflictError) throw conflictError;
   if (conflictingVerified) {
     throw AppError.conflict(
       `Origin ${originRow.origin} is already verified on another project.`,
@@ -221,14 +222,20 @@ export async function verifyOrigin({
       status: 'verified',
       verification_method: activeMethod,
       verified_at: nowIso,
+      dns_missing_since: null,
+      dns_next_check_at: new Date(Date.parse(nowIso) + 86400000).toISOString(),
       last_checked_at: nowIso,
     })
     .eq('id', originId)
     .eq('project_id', projectId)
+    .eq('updated_at', originRow.updated_at)
     .select('*')
-    .single();
+    .maybeSingle();
 
   if (updateErr) throw updateErr;
+  if (!updated) {
+    throw AppError.conflict('Website status changed. Refresh and try again.', 'ORIGIN_CHANGED');
+  }
 
   await syncLegacyAllowedOrigins(projectId);
 
@@ -268,7 +275,7 @@ export async function setOriginBlocked({ projectId, originId, userId, blocked })
     throw AppError.notFound('Registered origin not found', 'ORIGIN_NOT_FOUND');
   }
 
-  const { data: conflictingVerified } = await supabase
+  const { data: conflictingVerified, error: conflictError } = await supabase
     .from('project_origins')
     .select('id, project_id')
     .eq('origin', originRow.origin)
@@ -276,6 +283,7 @@ export async function setOriginBlocked({ projectId, originId, userId, blocked })
     .neq('project_id', projectId)
     .maybeSingle();
 
+  if (conflictError) throw conflictError;
   if (conflictingVerified) {
     throw AppError.conflict(
       `Origin ${originRow.origin} is already verified on another project.`,
@@ -294,10 +302,14 @@ export async function setOriginBlocked({ projectId, originId, userId, blocked })
     })
     .eq('id', originId)
     .eq('project_id', projectId)
+    .eq('updated_at', originRow.updated_at)
     .select('*')
-    .single();
+    .maybeSingle();
 
   if (updateErr) throw updateErr;
+  if (!updated) {
+    throw AppError.conflict('Website status changed. Refresh and try again.', 'ORIGIN_CHANGED');
+  }
 
   await syncLegacyAllowedOrigins(projectId);
 

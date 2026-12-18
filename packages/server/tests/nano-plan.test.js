@@ -527,6 +527,24 @@ test('Cases 3-5: Nano registers up to 3 verified origins, blocks 4th, and verifi
         { code: 'ORIGIN_VERIFICATION_FAILED' }
     );
 
+    // Another writer changes the origin while DNS is in flight.
+    await assert.rejects(
+        () => originService.verifyOrigin({
+            projectId: PROJECT_ID,
+            userId: NANO_USER_ID,
+            originId: target.id,
+            method: 'dns_txt',
+            dnsResolver: async () => {
+                db.tables.project_origins = db.tables.project_origins.map(row =>
+                    row.id === target.id ? { ...row, updated_at: '2026-12-18T00:00:00Z' } : row
+                );
+                return [[`webpulse-verification=${target.verification_token}`]];
+            }
+        }),
+        { code: 'ORIGIN_CHANGED', statusCode: 409 }
+    );
+    assert.equal(db.tables.project_origins.find(row => row.id === target.id).status, 'pending');
+
     const okVerify = await originService.verifyOrigin({
         projectId: PROJECT_ID,
         userId: NANO_USER_ID,

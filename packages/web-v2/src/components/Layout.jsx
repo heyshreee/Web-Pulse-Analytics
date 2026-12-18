@@ -41,7 +41,7 @@ export default function Layout() {
 
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [notificationsSheetOpen, setNotificationsSheetOpen] = useState(false);
-  const [unreadNotifications, setUnreadNotifications] = useState(3);
+  const [unreadNotifications, setUnreadNotifications] = useState(0);
 
   const {
     addProjectOpen,
@@ -359,7 +359,7 @@ export default function Layout() {
       <NotificationsSheet
         open={notificationsSheetOpen}
         onClose={() => setNotificationsSheetOpen(false)}
-        onCountChange={(count) => setUnreadNotifications(count)}
+        onCountChange={setUnreadNotifications}
       />
 
       <AddProjectWizard open={addProjectOpen} onClose={closeAddProject} />

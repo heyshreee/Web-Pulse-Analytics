@@ -88,6 +88,7 @@ export async function verifyOriginDnsTxt(hostname, token, resolver = resolveTxt)
   const expectedDirect = `webpulse-verification=${token}`;
   const candidates = [`_webpulse-verify.${hostname}`, hostname];
 
+  let retry = false;
   for (const recordHost of candidates) {
     try {
       const records = await resolver(recordHost);
@@ -97,14 +98,16 @@ export async function verifyOriginDnsTxt(hostname, token, resolver = resolveTxt)
       if (flattened.some((txt) => txt.trim() === expectedDirect || txt.trim() === token)) {
         return { verified: true, recordHost };
       }
-    } catch {
-      // Try next candidate
+    } catch (error) {
+      // Only a definitive negative answer counts against ownership.
+      if (!['ENODATA', 'ENOTFOUND'].includes(error?.code)) retry = true;
     }
   }
 
   return {
     verified: false,
-    reason: `DNS TXT record "${expectedDirect}" not found at _webpulse-verify.${hostname}`,
+    retry,
+    reason: retry ? "DNS temporarily unavailable. Try again later." : `DNS TXT record "${expectedDirect}" not found at _webpulse-verify.${hostname}`,
   };
 }
 
