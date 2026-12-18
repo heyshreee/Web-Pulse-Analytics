@@ -28,7 +28,7 @@ const NAV_GROUPS = [
     label: 'Monitoring',
     items: [
       { route: '/dashboard/live', label: 'Live Activity', icon: 'radio', live: true },
-      { route: '/dashboard/alerts', label: 'Alerts', icon: 'flag', count: 3 }
+      { route: '/dashboard/alerts', label: 'Alerts', icon: 'flag' }
     ]
   },
   {

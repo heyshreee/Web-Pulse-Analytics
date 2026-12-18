@@ -21,65 +21,37 @@ const ICONS = {
 
 export default function NotificationsSheet({ open, onClose, onCountChange }) {
   const [tab, setTab] = useState('all');
-  const [notifications, setNotifications] = useState([
-    {
-      id: 'n1',
-      cat: 'analytics',
-      title: 'Traffic spike detected',
-      body: 'Visitors increased by +142% over the last 2 hours.',
-      time: '12m ago',
-      unread: true
-    },
-    {
-      id: 'n2',
-      cat: 'security',
-      title: 'Origin verified',
-      body: 'https://example.com was verified and added to tracking list.',
-      time: '1h ago',
-      unread: true
-    },
-    {
-      id: 'n3',
-      cat: 'billing',
-      title: 'Monthly allowance reminder',
-      body: 'You have used 18% of your included events this month.',
-      time: '2h ago',
-      unread: true
-    },
-    {
-      id: 'n4',
-      cat: 'system',
-      title: 'Script updated',
-      body: 'WebPulse tracking snippet version 2.4 is active.',
-      time: '1d ago',
-      unread: false
-    }
-  ]);
+  const [notifications, setNotifications] = useState([]);
+  const [loadError, setLoadError] = useState(false);
 
   const { showToast } = useToast();
 
   const loadNotifications = useCallback(async () => {
     try {
       const data = await apiRequest('/notifications');
-      if (Array.isArray(data) && data.length > 0) {
-        const formatted = data.map((n) => ({
-          id: n.id,
-          cat: n.type || 'system',
-          title: n.title,
-          body: n.message || n.body,
-          time: new Date(n.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-          unread: !n.is_read
-        }));
-        setNotifications(formatted);
-      }
+      if (!Array.isArray(data)) throw new Error('Invalid notifications');
+      setLoadError(false);
+      const formatted = data.map((n) => ({
+        id: n.id,
+        cat: Object.hasOwn(ICONS, n.type) ? n.type : 'system',
+        title: n.title,
+        body: n.message || n.body,
+        time: new Date(n.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        unread: !n.is_read
+      }));
+      setNotifications(formatted);
     } catch {
-      // keep fallback
+      setLoadError(true);
     }
   }, []);
 
   useEffect(() => {
     loadNotifications();
-  }, [loadNotifications]);
+    const timer = setInterval(() => {
+      if (!document.hidden) loadNotifications();
+    }, 60000);
+    return () => clearInterval(timer);
+  }, [loadNotifications, open]);
 
   const unreadCount = useMemo(() => notifications.filter((n) => n.unread).length, [notifications]);
 
@@ -96,7 +68,8 @@ export default function NotificationsSheet({ open, onClose, onCountChange }) {
     try {
       await apiRequest('/notifications/read-all', { method: 'PUT' });
     } catch {
-      // ignore
+      showToast('Could not mark notifications as read.', 'error');
+      return;
     }
     setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
     showToast('All notifications marked as read');
@@ -106,7 +79,8 @@ export default function NotificationsSheet({ open, onClose, onCountChange }) {
     try {
       await apiRequest(`/notifications/${id}/read`, { method: 'PUT' });
     } catch {
-      // ignore
+      showToast('Could not mark notifications as read.', 'error');
+      return;
     }
     setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, unread: false } : n)));
   };
@@ -143,6 +117,7 @@ export default function NotificationsSheet({ open, onClose, onCountChange }) {
         ))}
       </div>
 
+      {loadError && <p role="alert">Couldn’t refresh notifications. Reopen to retry.</p>}
       {filtered.length === 0 ? (
         <div className="p-8 text-center text-muted-foreground text-sm">
           No notifications in this category.

@@ -1,8 +1,11 @@
+import supabase from '../config/supabase.js';
+import { revalidateDns } from './dnsRevalidation.js';
 import NotificationService from './notification.service.js';
 import RetentionService from './retention.service.js';
 
 export async function runCleanup() {
   const results = await Promise.allSettled([
+    revalidateDns(supabase),
     NotificationService.cleanup(),
     RetentionService.cleanupExpiredData(),
   ]);

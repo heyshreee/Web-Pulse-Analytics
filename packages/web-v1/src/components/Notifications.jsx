@@ -134,7 +134,10 @@ export default function Notifications() {
     return (
         <div className="relative" ref={dropdownRef}>
             <button
-                onClick={() => setIsOpen(!isOpen)}
+                onClick={() => {
+                    if (!isOpen) loadNotifications();
+                    setIsOpen(!isOpen);
+                }}
                 className={`relative h-7 w-7 rounded-md border border-[var(--wp-border-default)] bg-[var(--wp-bg-surface)] flex items-center justify-center transition-colors ${
                     isOpen
                         ? 'bg-[var(--wp-bg-active)] text-[var(--wp-text-primary)] border-[var(--wp-border-strong)]'
@@ -151,7 +154,7 @@ export default function Notifications() {
             </button>
 
             {isOpen && (
-                <div className="absolute right-0 top-full mt-2 w-[360px] sm:w-[400px] wp-panel bg-[var(--wp-bg-surface)] border border-[var(--wp-border-default)] rounded-lg shadow-2xl z-50 overflow-hidden">
+                <div className="fixed inset-x-2 top-12 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[400px] wp-panel bg-[var(--wp-bg-surface)] border border-[var(--wp-border-default)] rounded-lg shadow-2xl z-50 overflow-hidden">
                     {/* Header */}
                     <div className="p-3 sm:p-3.5 border-b border-[var(--wp-border-subtle)] bg-[var(--wp-bg-surface)]">
                         <div className="flex items-center justify-between mb-1">

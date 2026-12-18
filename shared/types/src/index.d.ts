@@ -211,6 +211,9 @@ export interface ProjectOriginRecord {
   verified_at: string | null;
   blocked_at: string | null;
   last_checked_at?: string | null;
+  dns_missing_since?: string | null;
+  dns_next_check_at?: string;
+  dns_enforced?: boolean;
   created_at?: string;
   updated_at?: string;
   instructions?: OriginVerificationInstructions;

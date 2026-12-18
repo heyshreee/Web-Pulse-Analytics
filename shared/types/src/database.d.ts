@@ -882,6 +882,9 @@ export interface Database {
           verified_at: string | null;
           blocked_at: string | null;
           last_checked_at: string | null;
+          dns_missing_since: string | null;
+          dns_next_check_at: string;
+          dns_enforced: boolean;
           created_at: string;
           updated_at: string;
         };
@@ -896,6 +899,9 @@ export interface Database {
           verified_at?: string | null;
           blocked_at?: string | null;
           last_checked_at?: string | null;
+          dns_missing_since?: string | null;
+          dns_next_check_at?: string;
+          dns_enforced?: boolean;
           created_at?: string;
           updated_at?: string;
         };
@@ -910,6 +916,9 @@ export interface Database {
           verified_at?: string | null;
           blocked_at?: string | null;
           last_checked_at?: string | null;
+          dns_missing_since?: string | null;
+          dns_next_check_at?: string;
+          dns_enforced?: boolean;
           created_at?: string;
           updated_at?: string;
         };
@@ -1709,6 +1718,10 @@ export interface Database {
     };
     Views: Record<string, never>;
     Functions: {
+      record_dns_check: {
+        Args: { p_id: string; p_updated_at: string; p_result: string };
+        Returns: undefined;
+      };
       regenerate_project_tracking_id: {
         Args: { p_project_id: string; p_new_tracking_id: string; p_actor_id: string; p_max_legacy?: number };
         Returns: { new_tracking_id: string; previous_tracking_id: string; legacy_count: number }[];
