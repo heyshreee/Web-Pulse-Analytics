@@ -112,19 +112,19 @@ export default function Header({
 
       <div className="header-title">
         <nav className="breadcrumb" aria-label="Breadcrumb">
-          {crumbs.map((crumb, idx) => {
-            const isLast = idx === crumbs.length - 1;
+          {(isMobile ? crumbs.slice(-1) : crumbs).map((crumb, idx) => {
+            const isLast = isMobile || idx === crumbs.length - 1;
             return (
-              <span key={crumb.label + idx} className="inline-flex items-center">
+              <span key={crumb.label + idx} className="inline-flex min-w-0 items-center">
                 {idx > 0 ? (
                   <span className="breadcrumb-sep">
                     <Icon name="chevronRight" size={13} />
                   </span>
                 ) : null}
                 {isLast || !crumb.to ? (
-                  <span className="breadcrumb-item font-semibold text-foreground">{crumb.label}</span>
+                  <span className="breadcrumb-item truncate font-semibold text-foreground" title={crumb.label}>{crumb.label}</span>
                 ) : (
-                  <Link to={crumb.to} className="breadcrumb-item breadcrumb-link">
+                  <Link to={crumb.to} className="breadcrumb-item breadcrumb-link truncate">
                     {crumb.label}
                   </Link>
                 )}

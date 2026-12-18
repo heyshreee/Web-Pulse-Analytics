@@ -101,3 +101,5 @@ export declare function mountLocalTracker(options?: {
   trackingId?: string;
   isDev?: boolean;
 }): boolean;
+
+export declare function addWebPulseSources(input?: string, sources?: { script?: string; connect?: string }): { policy?: string; error?: string };

@@ -1,9 +1,11 @@
-import { useState, useEffect, useCallback } from 'react';
+import { trackerScriptUrl } from '../../../utils/snippetGenerator';
+import { addWebPulseSources } from '@webpulse/utilities';
+import { useId, useState, useEffect, useCallback } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { CANONICAL_DOMAINS } from '@webpulse/constants';
 import {
   AlertTriangle, Settings, Plus, Trash2, Eye, EyeOff,
-  CheckCircle, Loader2, Globe, Binary, Cpu, BookOpen, Shield, ShieldOff, RefreshCw, KeyRound, Activity
+  CheckCircle, Loader2, BookOpen, Shield, ShieldOff, RefreshCw, KeyRound, Activity
 } from 'lucide-react';
 import { apiRequest } from '../../../utils/api';
 import { useToast } from '../../../context/ToastContext';
@@ -63,6 +65,21 @@ function formatTimestamp(iso) {
   }
 }
 
+function SetupOptions({ title, children }) {
+  const [expanded, setExpanded] = useState(false);
+  const panelId = useId();
+  return (
+    <section className="wp-panel">
+      <button type="button" className="flex w-full items-center justify-between p-4 text-left text-sm font-medium"
+        aria-expanded={expanded} aria-controls={panelId} onClick={() => setExpanded(value => !value)}>
+        {title}
+        <span aria-hidden="true">{expanded ? '−' : '+'}</span>
+      </button>
+      <div id={panelId} hidden={!expanded}>{children}</div>
+    </section>
+  );
+}
+
 export default function IntegrationTab({
   project,
   trackingId: propTrackingId,
@@ -93,7 +110,7 @@ export default function IntegrationTab({
   const [verifyingInstall, setVerifyingInstall] = useState(false);
 
   const activeTrackingId = propTrackingId || project?.tracking_id || '';
-  const cdnUrl = CANONICAL_DOMAINS.CDN_TRACKER_URL;
+  const cdnUrl = trackerScriptUrl();
   const eventsEndpoint = trackingUrl ? trackingUrl.replace(/\/track\/[^/]+$/, '/track/events') : `${CANONICAL_DOMAINS.API}/api/v1/track/events`;
   const countEndpoint = trackingUrl ? trackingUrl.replace(/\/track\/[^/]+$/, '/analytics/count') : `${CANONICAL_DOMAINS.API}/api/v1/analytics/count`;
   const originLimit = usageStats?.limits?.origins_per_project ?? usageStats?.allowedOriginsLimit ?? 3;
@@ -114,6 +131,7 @@ export default function IntegrationTab({
         setEditingSecurity(false);
         setAllowedOrigins(rows.filter(row => row.status === 'verified').map(row => row.origin));
       }
+      return rows;
     } catch {
       setOriginsError(true);
     } finally {
@@ -144,9 +162,13 @@ export default function IntegrationTab({
 
   const handleVerifyInstallation = async () => {
     setVerifyingInstall(true);
-    const data = await loadTrackingIds();
+    const [data, websites] = await Promise.all([loadTrackingIds(), loadVerifiedOrigins()]);
     setVerifyingInstall(false);
-    if (!data?.registryAvailable) {
+    if (!websites) {
+      showToast('Could not check your websites. Try again.', 'error');
+    } else if (websites.length && !websites.some(site => site.status === 'verified')) {
+      showToast('Browser tracking is paused. Verify or unblock a website in step 1.', 'info');
+    } else if (!data?.registryAvailable) {
       showToast('Tracking ID verification is unavailable.', 'error');
     } else if (data.primary?.last_event_at) {
       showToast('Event detected on the current tracking ID.', 'success');
@@ -202,7 +224,7 @@ export default function IntegrationTab({
         body: JSON.stringify({ origin: newOrigin.trim(), verificationMethod: verifyMethod })
       });
       setNewOrigin('');
-      showToast('Origin registered. Complete DNS TXT or file verification.', 'success');
+      showToast('Website added. Follow the steps to verify ownership.', 'success');
       await loadVerifiedOrigins();
     } catch (err) {
       showToast(err.message || 'Failed to add origin', 'error');
@@ -259,6 +281,11 @@ export default function IntegrationTab({
     }
   };
 
+  const [policyInput, setPolicyInput] = useState('');
+  const usesApiScript = snippetType === 'html' || snippetType === 'vanilla';
+  const connectOrigin = usesApiScript ? new URL(eventsEndpoint, CANONICAL_DOMAINS.API).origin : CANONICAL_DOMAINS.API;
+  const scriptOrigin = usesApiScript ? connectOrigin : new URL(cdnUrl).origin;
+  const csp = addWebPulseSources(policyInput, { script: scriptOrigin, connect: connectOrigin });
   const primaryMeta = trackingState?.primary;
   const legacyIds = trackingState?.legacyIds || [];
   const revokedIds = trackingState?.revokedIds || [];
@@ -267,19 +294,213 @@ export default function IntegrationTab({
   const canEditAllowlist = !originsLoading && !originsError && verifiedOrigins.length === 0;
   const hasSavedOrigins = editingSecurity ? Boolean(project?.allowed_origins) : allowedOrigins.some(value => value.trim());
   const hasVerifiedOrigin = verifiedOrigins.some((o) => o.status === 'verified');
-  const primaryReceiving = Boolean(primaryMeta?.last_event_at);
+  const browserPaused = verifiedOrigins.length > 0 && !hasVerifiedOrigin;
+  const primaryReceiving = !originsError && !browserPaused && Boolean(primaryMeta?.last_event_at);
   const legacyReceiving = legacyIds.some((id) => Date.parse(id.last_event_at) >= Date.parse(primaryMeta?.created_at));
 
   return (
     <div className="space-y-3 font-sans">
-      {/* 1. Installation Status */}
+      <div className="wp-panel p-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 className="text-sm font-medium text-ink mb-1">
+              1. Add your website ({verifiedOrigins.length} / {originLimit})
+            </h2>
+            <p className="text-xs text-ink-muted">
+              Enter your website address, then prove you own it. Add www and other subdomains separately.
+              {canEditAllowlist && hasSavedOrigins && <strong className="block mt-2">Adding a website replaces your manual list. Tracking will pause for sites you haven’t verified.</strong>}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={loadVerifiedOrigins}
+            disabled={originsLoading}
+            className="btn-secondary h-7 px-2.5 text-xs inline-flex items-center gap-1.5 self-start"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${originsLoading ? 'animate-spin' : ''}`} />
+            Refresh
+          </button>
+        </div>
+
+         {originsError && <p role="alert" className="text-xs mb-3">Couldn’t load websites. Click Refresh to try again.</p>}
+        <form onSubmit={handleAddVerifiedOrigin} className="flex flex-col sm:flex-row gap-2 mb-4">
+          <input
+            type="url"
+            aria-label="Website address" value={newOrigin}
+            onChange={(e) => setNewOrigin(e.target.value)}
+            placeholder="https://example.com"
+            disabled={verifiedOrigins.length >= originLimit}
+            className="input font-mono text-xs h-8 flex-1"
+            required
+          />
+          <select
+            aria-label="Verification method" value={verifyMethod}
+            onChange={(e) => setVerifyMethod(e.target.value)}
+            className="input font-mono text-xs h-8 sm:w-36"
+          >
+            <option value="dns_txt">DNS TXT</option>
+            <option value="file">Verification File</option>
+          </select>
+          <button
+            type="submit"
+            disabled={originsLoading || originsError || originActionId === 'add' || verifiedOrigins.length >= originLimit}
+            className="btn-primary h-8 px-3 text-xs inline-flex items-center gap-1.5 disabled:opacity-50"
+          >
+            {originActionId === 'add' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
+            Add website
+          </button>
+        </form>
+
+        <div className="space-y-2.5">
+          {verifiedOrigins.map((item) => (
+            <div key={item.id} className="p-3 rounded border border-line bg-subtle space-y-2 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2 font-mono break-all">
+                  <span className="text-ink font-medium">{item.origin}</span>
+                  <span
+                    className={`px-1.5 py-0.5 rounded text-[10px] uppercase border ${
+                      item.status === 'verified'
+                        ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
+                        : item.status === 'blocked'
+                          ? 'bg-rose-500/10 text-rose-400 border-rose-500/20'
+                          : 'bg-amber-500/10 text-amber-400 border-amber-500/20'
+                    }`}
+                  >
+                    {item.status}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  {(item.status === 'pending' || (item.status === 'verified' && item.dns_missing_since)) && (
+                    <button
+                      type="button"
+                      onClick={() => handleVerifyOrigin(item.id, item.verification_method || 'dns_txt')}
+                      disabled={originActionId === item.id}
+                      className="btn-primary h-6 px-2 text-[11px]"
+                    >
+                      {originActionId === item.id ? 'Verifying…' : 'Verify'}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => handleToggleBlockOrigin(item.id, item.status !== 'blocked')}
+                    disabled={originActionId === item.id}
+                    className="btn-secondary h-6 px-2 text-[11px] inline-flex items-center gap-1"
+                  >
+                    {item.status === 'blocked' ? <Shield className="h-3 w-3" /> : <ShieldOff className="h-3 w-3" />}
+                    {item.status === 'blocked' ? 'Unblock' : 'Block'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteVerifiedOrigin(item.id)}
+                    disabled={originActionId === item.id}
+                    className="p-1 text-ink-muted hover:text-rose-400"
+                    title="Remove origin"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+              {item.status === 'verified' && item.dns_missing_since && (
+                <p role="alert" className="text-xs">
+                  DNS record missing. Tracking is still active. {item.dns_enforced
+                    ? 'Restore the record by ' + new Date(Date.parse(item.dns_missing_since) + 7 * 86400000).toLocaleString() + ' to avoid a pause.'
+                    : 'This existing website will keep working. Please restore the record.'}
+                </p>
+              )}
+              {item.status !== 'blocked' && item.instructions && (item.status === 'pending' || item.verification_method === 'dns_txt') && (
+                <details open={item.status === 'pending' || Boolean(item.dns_missing_since)}>
+                  <summary className="cursor-pointer text-xs mb-2">{item.verification_method === 'file' ? 'Upload this verification file' : 'DNS record details'}</summary>
+                <div className="text-[11px] font-mono text-ink-muted bg-[var(--wp-bg-canvas)] p-2 rounded border border-line/60 space-y-1">
+                  {item.verification_method === 'file' ? (
+                    <div className="break-all">
+                      <div>Publish a plain text file at {item.instructions.file.url}</div>
+                      <div>File contents <code>{item.instructions.file.content}</code></div>
+                    </div>
+                  ) : (
+                    <div className="space-y-2 text-xs font-sans">
+                      <p>In your domain provider’s DNS settings, add a TXT record. If the provider adds your domain automatically, leave that part out of the name.</p>
+                      {[['Name', item.instructions.dns_txt.host], ['Value', item.instructions.dns_txt.value]].map(([label, text]) => (
+                        <div key={label} className="flex flex-wrap items-center gap-2">
+                          <strong>{label}</strong><code className="break-all">{text}</code>
+                          <CopyButton text={text} label={'Copy ' + label.toLowerCase()} size="sm" />
+                        </div>
+                      ))}
+                      <p>Save the record, wait for DNS to update, then click Verify. Keep the record in place. We check daily and notify the owner in WebPulse if it goes missing. {item.dns_enforced && 'After 7 days without a matching record, tracking pauses until you verify again.'}</p>
+                    </div>
+                  )}
+                </div>
+              </details>
+              )}
+            </div>
+          ))}
+          {verifiedOrigins.length === 0 && !originsLoading && (
+            <p className="text-xs font-mono text-ink-muted">No origins registered yet.</p>
+          )}
+        </div>
+      </div>
+
+      <div className="wp-panel p-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
+          <div>
+            <h2 className="wp-title-card text-sm mb-0.5">2. Install the tracker</h2>
+            <p className="text-[11.5px] text-[var(--wp-text-muted)]">
+              {isBrowserMethod ? <>Copy this snippet into <code>{activeMethodMeta.file}</code> once. Your tracking ID is already included.</> : 'Run this on your server only. Keep your API key private.'}
+            </p>
+          </div>
+          <Link
+            to="/api"
+            className="wp-btn wp-btn-secondary h-7 px-2.5 text-xs self-start sm:self-auto inline-flex items-center gap-1.5"
+          >
+            <BookOpen className="h-3.5 w-3.5" />
+            Full API Reference
+          </Link>
+        </div>
+
+        <label className="flex flex-wrap gap-3 items-center text-xs mb-3">
+          Platform
+          <select className="input text-xs max-w-full" value={snippetType} onChange={e => setSnippetType(e.target.value)}>
+            {[['Website', BROWSER_METHODS], ['Server and API', SERVER_METHODS]].map(([title, methods]) => (
+              <optgroup key={title} label={title}>
+                {methods.map(method => <option key={method.id} value={method.id}>{method.label}</option>)}
+              </optgroup>
+            ))}
+          </select>
+        </label>
+        {/* Personalized Code Snippet */}
+        <div className="rounded-md overflow-hidden border border-[var(--wp-border-default)] bg-[var(--wp-bg-canvas)] mb-5">
+          <div className="wp-panel-header">
+            <span className="text-[10px] font-medium text-ink-muted font-mono uppercase tracking-widest">
+              {activeMethodMeta.label} · {snippetLanguage} · {activeMethodMeta.file}
+            </span>
+            <CopyButton text={activeSnippet} label="Copy snippet" size="sm" />
+          </div>
+
+          <SyntaxHighlighter
+            language={snippetLanguage}
+            style={atomDark}
+            customStyle={{
+              margin: 0,
+              padding: '1.25rem',
+              backgroundColor: '#1d1f21',
+              fontSize: '12.5px',
+              fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
+              lineHeight: '1.5',
+              maxHeight: '420px'
+            }}
+            wrapLongLines={true}
+          >
+            {activeSnippet}
+          </SyntaxHighlighter>
+        </div>
+
+      </div>
       <div className="wp-panel p-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
           <div className="flex items-center gap-2">
             <Activity className="h-4 w-4 text-[var(--wp-text-primary)]" />
             <div>
-              <h2 className="wp-title-card text-sm">Installation Status</h2>
-              <p className="text-[11.5px] text-[var(--wp-text-muted)]">Real-time telemetry and origin readiness for this project.</p>
+              <h2 className="wp-title-card text-sm">3. Check your installation</h2>
+              <p className="text-[11.5px] text-[var(--wp-text-muted)]">Publish your changes, visit your website, then click Verify Installation.</p>
             </div>
           </div>
           <button
@@ -295,37 +516,36 @@ export default function IntegrationTab({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
           <div className="p-3 rounded border border-[var(--wp-border-default)] bg-[var(--wp-bg-subtle)]">
-            <div className="wp-label-section uppercase mb-1">Telemetry State</div>
+            <div className="wp-label-section uppercase mb-1">Tracking</div>
             <div className="font-mono text-[var(--wp-text-primary)] flex items-center gap-1.5">
               <span className={`h-2 w-2 rounded-full ${primaryReceiving ? 'bg-emerald-500' : 'bg-amber-500'}`} />
-              {trackingLoading ? 'Checking…' : !trackingState?.registryAvailable ? 'Verification unavailable' : primaryReceiving ? 'Current ID detected' : 'Waiting for current ID'}
+              {trackingLoading || originsLoading ? 'Checking…' : originsError ? 'Status unavailable' : browserPaused ? 'Browser tracking paused' : !trackingState?.registryAvailable ? 'Verification unavailable' : primaryReceiving ? 'Events received' : 'Waiting for the first event'}
             </div>
           </div>
           <div className="p-3 rounded border border-[var(--wp-border-default)] bg-[var(--wp-bg-subtle)]">
-            <div className="wp-label-section uppercase mb-1">Last Event on Current ID</div>
+            <div className="wp-label-section uppercase mb-1">Last event</div>
             <div className="font-mono text-[var(--wp-text-primary)] truncate">
               {formatTimestamp(primaryMeta?.last_event_at)}
             </div>
           </div>
           <div className="p-3 rounded border border-[var(--wp-border-default)] bg-[var(--wp-bg-subtle)]">
-            <div className="wp-label-section uppercase mb-1">Primary / Legacy Traffic</div>
+            <div className="wp-label-section uppercase mb-1">Previous tracking IDs</div>
             <div className="font-mono text-[var(--wp-text-primary)]">
-              {primaryReceiving ? 'Current ID detected' : 'No primary events'}
-              {legacyReceiving ? ' · Legacy ID detected since rotation' : ''}
+              {!trackingState?.registryAvailable ? 'Unavailable' : legacyReceiving ? 'Events since rotation' : 'No events since rotation'}
             </div>
           </div>
           <div className="p-3 rounded border border-[var(--wp-border-default)] bg-[var(--wp-bg-subtle)]">
-            <div className="wp-label-section uppercase mb-1">Origin Verification</div>
+            <div className="wp-label-section uppercase mb-1">Website</div>
             <div className="font-mono text-[var(--wp-text-primary)]">
               {originsError ? 'Status unavailable' : originsLoading ? 'Checking…' :
-                hasVerifiedOrigin ? 'Verified exact origin' : verifiedOrigins.length ? 'No verified origins' :
-                hasSavedOrigins ? 'Allowlist saved' : 'No origins configured'}
+                hasVerifiedOrigin ? 'Verified' : verifiedOrigins.length ? 'Verification needed' :
+                hasSavedOrigins ? 'Allowlist saved' : 'No websites added'}
             </div>
           </div>
         </div>
       </div>
 
-      {/* 2. Tracking ID Management */}
+      <SetupOptions title="Tracking ID and previous IDs">
       <div className="wp-panel p-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
           <div className="flex items-center gap-2">
@@ -383,154 +603,6 @@ export default function IntegrationTab({
         </div>
       </div>
 
-      {/* 3, 4 & 5. Integration Method Selection, Personalized Snippets & Step-by-Step Guide */}
-      <div className="wp-panel p-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
-          <div>
-            <h2 className="wp-title-card text-sm mb-0.5">Integration Snippets</h2>
-            <p className="text-[11.5px] text-[var(--wp-text-muted)]">
-              Global CDN is recommended for websites and SPAs. Select a browser or server-side runtime below.
-            </p>
-          </div>
-          <Link
-            to="/api"
-            className="wp-btn wp-btn-secondary h-7 px-2.5 text-xs self-start sm:self-auto inline-flex items-center gap-1.5"
-          >
-            <BookOpen className="h-3.5 w-3.5" />
-            Full API Reference
-          </Link>
-        </div>
-
-        {/* Browser vs Server-Side Category Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-5">
-          {[
-            { id: 'browser', type: 'cdn', icon: <Globe className="h-4 w-4" />, title: 'Browser (CDN Recommended)', desc: 'CDN, HTML, Vanilla JS, React, Next.js, Vue', active: isBrowserMethod },
-            { id: 'backend', type: 'node', icon: <Binary className="h-4 w-4" />, title: 'Server-Side (Private wpk_*)', desc: 'Node.js, PHP, Python backend events', active: ['node', 'php', 'python'].includes(snippetType) },
-            { id: 'direct', type: 'curl', icon: <Cpu className="h-4 w-4" />, title: 'Direct REST & cURL', desc: 'Headless endpoints & verification', active: ['curl', 'api'].includes(snippetType) }
-          ].map((platform) => (
-            <button
-              key={platform.id}
-              type="button"
-              onClick={() => setSnippetType(platform.type)}
-              className={`p-3 rounded-lg border text-left flex items-start gap-2.5 transition-colors ${
-                platform.active
-                  ? 'border-[var(--wp-border-strong)] bg-[var(--wp-bg-active)]'
-                  : 'border-[var(--wp-border-default)] bg-[var(--wp-bg-surface)] hover:border-[var(--wp-border-strong)] hover:bg-[var(--wp-bg-hover)]'
-              }`}
-            >
-              <div className={`p-1.5 rounded border ${platform.active ? 'border-[var(--wp-border-strong)] bg-[var(--wp-bg-surface)] text-[var(--wp-text-primary)]' : 'border-[var(--wp-border-subtle)] bg-[var(--wp-bg-subtle)] text-[var(--wp-text-muted)]'}`}>
-                {platform.icon}
-              </div>
-              <div>
-                <h3 className="wp-title-card text-xs mb-0.5">{platform.title}</h3>
-                <p className="text-[11px] font-mono text-[var(--wp-text-muted)]">{platform.desc}</p>
-              </div>
-            </button>
-          ))}
-        </div>
-
-        {/* Individual Copy Controls: Tracking ID, CDN URL, Tracking Endpoint, Analytics Endpoint */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-2.5 mb-5 pt-4 border-t border-[var(--wp-border-subtle)]">
-          <div>
-            <label className="wp-label-section uppercase block mb-1">Tracking ID</label>
-            <div className="flex items-center justify-between gap-2 p-2 bg-[var(--wp-bg-subtle)] border border-[var(--wp-border-default)] rounded">
-              <code className="text-xs text-[var(--wp-text-primary)] font-mono truncate">{activeTrackingId}</code>
-              <CopyButton text={activeTrackingId} size="sm" />
-            </div>
-          </div>
-          <div>
-            <label className="wp-label-section uppercase block mb-1">CDN Script URL</label>
-            <div className="flex items-center justify-between gap-2 p-2 bg-[var(--wp-bg-subtle)] border border-[var(--wp-border-default)] rounded">
-              <code className="text-xs text-[var(--wp-text-primary)] font-mono truncate">{cdnUrl}</code>
-              <CopyButton text={cdnUrl} size="sm" />
-            </div>
-          </div>
-          <div>
-            <label className="wp-label-section uppercase block mb-1">Tracking Endpoint (POST)</label>
-            <div className="flex items-center justify-between gap-2 p-2 bg-[var(--wp-bg-subtle)] border border-[var(--wp-border-default)] rounded">
-              <code className="text-xs text-[var(--wp-text-primary)] font-mono truncate">{eventsEndpoint}</code>
-              <CopyButton text={eventsEndpoint} size="sm" />
-            </div>
-          </div>
-          <div>
-            <label className="wp-label-section uppercase block mb-1">Analytics Endpoint (GET)</label>
-            <div className="flex items-center justify-between gap-2 p-2 bg-[var(--wp-bg-subtle)] border border-[var(--wp-border-default)] rounded">
-              <code className="text-xs text-[var(--wp-text-primary)] font-mono truncate">{countEndpoint}</code>
-              <CopyButton text={countEndpoint} size="sm" />
-            </div>
-          </div>
-        </div>
-
-        {/* Framework Selectors */}
-        <div className="flex flex-wrap items-center gap-1.5 mb-3.5 border-t border-[var(--wp-border-subtle)] pt-4">
-          {(isBrowserMethod ? BROWSER_METHODS : SERVER_METHODS).map((opt) => (
-            <button
-              key={opt.id}
-              type="button"
-              onClick={() => setSnippetType(opt.id)}
-              className={`h-6 px-2.5 rounded text-[11px] font-mono transition-colors ${
-                snippetType === opt.id
-                  ? 'bg-[var(--wp-bg-active)] text-[var(--wp-text-primary)] font-medium border border-[var(--wp-border-strong)]'
-                  : 'border border-[var(--wp-border-subtle)] bg-[var(--wp-bg-surface)] text-[var(--wp-text-secondary)] hover:text-[var(--wp-text-primary)] hover:bg-[var(--wp-bg-hover)]'
-              }`}
-            >
-              {opt.label}
-            </button>
-          ))}
-        </div>
-
-        {/* Personalized Code Snippet */}
-        <div className="rounded-md overflow-hidden border border-[var(--wp-border-default)] bg-[var(--wp-bg-canvas)] mb-5">
-          <div className="wp-panel-header">
-            <span className="text-[10px] font-medium text-ink-muted font-mono uppercase tracking-widest">
-              {activeMethodMeta.label} · {snippetLanguage} · {activeMethodMeta.file}
-            </span>
-            <CopyButton text={activeSnippet} label="Copy snippet" size="sm" />
-          </div>
-
-          <SyntaxHighlighter
-            language={snippetLanguage}
-            style={atomDark}
-            customStyle={{
-              margin: 0,
-              padding: '1.25rem',
-              backgroundColor: 'transparent',
-              fontSize: '12.5px',
-              fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
-              lineHeight: '1.5',
-              maxHeight: '420px'
-            }}
-            wrapLongLines={true}
-          >
-            {activeSnippet}
-          </SyntaxHighlighter>
-        </div>
-
-        {/* Step-by-step How to Integrate Guide */}
-        <div className="border-t border-[var(--wp-border-subtle)] pt-5">
-          <h3 className="wp-title-card text-xs uppercase tracking-wider mb-3">How to Integrate WebPulse (Step-by-Step)</h3>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs text-[var(--wp-text-secondary)]">
-            <div className="p-3 rounded border border-[var(--wp-border-subtle)] bg-[var(--wp-bg-subtle)]">
-              <strong className="text-[var(--wp-text-primary)] block mb-1">1. Configure your domain</strong>
-              Add exact origins (protocol + hostname + port, e.g. <code className="font-mono">https://app.example.com</code>) below and verify via DNS TXT or <code className="font-mono">.well-known</code> file. Register dev and prod origins separately.
-            </div>
-            <div className="p-3 rounded border border-[var(--wp-border-subtle)] bg-[var(--wp-bg-subtle)]">
-              <strong className="text-[var(--wp-text-primary)] block mb-1">2. Understand your tracking ID</strong>
-              <code className="font-mono">trk_*</code> IDs are public browser identifiers visible in DevTools. Never embed private <code className="font-mono">wpk_*</code> API keys in client code.
-            </div>
-            <div className="p-3 rounded border border-[var(--wp-border-subtle)] bg-[var(--wp-bg-subtle)]">
-              <strong className="text-[var(--wp-text-primary)] block mb-1">3. Choose & install once ({activeMethodMeta.label})</strong>
-              Install only one integration in <code className="font-mono">{activeMethodMeta.file}</code>. The CDN SDK handles initial pageviews, SPA routes, and Strict Mode deduplication automatically.
-            </div>
-            <div className="p-3 rounded border border-[var(--wp-border-subtle)] bg-[var(--wp-bg-subtle)]">
-              <strong className="text-[var(--wp-text-primary)] block mb-1">4. Deploy & verify in DevTools</strong>
-              Rebuild and deploy, clear stale CDN caches, then check the Network tab for <code className="font-mono">tracker.js</code> (200) and <code className="font-mono">POST /api/v1/track/events</code> (200) or click <strong>Verify Installation</strong> above.
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* 8. Previous Tracking IDs & Migration Management */}
       <div className="wp-panel p-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
           <div>
@@ -602,13 +674,14 @@ export default function IntegrationTab({
         </div>
       </div>
 
-      {/* 7. Security Engine & CSP Guidance */}
+      </SetupOptions>
+      <SetupOptions title="Allowed origins and manual setup">
       <div className="wp-panel p-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
           <div>
-            <h2 className="wp-title-card text-sm mb-0.5">Allowed Origins & Content Security Policy (CSP)</h2>
+            <h2 className="wp-title-card text-sm mb-0.5">Allowed websites</h2>
             <p className="text-[11.5px] text-[var(--wp-text-muted)]">
-              Both primary and active legacy IDs enforce these exact origin rules, rate limits, and monthly quotas.
+              These rules apply to all active tracking IDs.
             </p>
           </div>
 
@@ -619,27 +692,11 @@ export default function IntegrationTab({
               className="wp-btn wp-btn-secondary h-7 px-2.5 text-xs inline-flex items-center gap-1.5 self-start sm:self-auto"
             >
               <Settings className="h-3.5 w-3.5" />
-              Edit Origins
+              Edit list
             </button>
           )}
         </div>
 
-        <div className="p-3 rounded border border-[var(--wp-border-default)] bg-[var(--wp-bg-canvas)] mb-4">
-          <div className="flex items-center justify-between gap-2 mb-1.5">
-            <span className="wp-label-section uppercase">Recommended CSP Directives</span>
-            <CopyButton
-              text={`script-src 'self' ${CANONICAL_DOMAINS.CDN}; connect-src 'self' ${CANONICAL_DOMAINS.API};`}
-              label="Copy CSP"
-              size="sm"
-            />
-          </div>
-          <code className="text-[11.5px] font-mono text-[var(--wp-text-primary)] break-all">
-            script-src &apos;self&apos; {CANONICAL_DOMAINS.CDN}; connect-src &apos;self&apos; {CANONICAL_DOMAINS.API};
-          </code>
-          <p className="text-[11px] text-[var(--wp-text-muted)] mt-1.5">
-            Origin checks protect browser ingestion from unauthorized domains, but cannot authenticate non-browser scripts—use private <code className="font-mono">wpk_*</code> API keys for server-side ingestion.
-          </p>
-        </div>
 
         <div className="space-y-3 max-w-2xl">
           {allowedOrigins.map((origin, index) => (
@@ -677,11 +734,11 @@ export default function IntegrationTab({
               <button
                 type="button"
                 onClick={() => setAllowedOrigins([...allowedOrigins, ''])}
-                disabled={allowedOrigins.length >= (usageStats?.allowedOriginsLimit || 1)}
+                disabled={allowedOrigins.length >= originLimit}
                 className="wp-btn wp-btn-secondary h-7 px-3 text-xs gap-1.5"
               >
                 <Plus className="h-3.5 w-3.5" />
-                Add Domain
+                Add website address
               </button>
               <button
                 type="button"
@@ -690,16 +747,16 @@ export default function IntegrationTab({
                 className="wp-btn wp-btn-primary h-7 px-3 text-xs gap-1.5"
               >
                 {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
-                Save Configuration
+                Save list
               </button>
             </div>
           )}
 
-          {allowedOrigins.length >= (usageStats?.allowedOriginsLimit || 1) && (
+          {allowedOrigins.length >= originLimit && (
             <div className="flex items-center gap-2 p-2.5 bg-amber-500/10 border border-amber-500/20 rounded mt-3">
               <AlertTriangle className="h-4 w-4 text-amber-500 shrink-0" />
               <p className="text-xs text-amber-500 font-mono">
-                Limit reached: Your {usageStats?.plan || 'current'} plan allows a maximum of {usageStats?.allowedOriginsLimit || 1} allowed domains.
+                Limit reached: Your {usageStats?.plan || 'current'} plan allows a maximum of {originLimit} allowed domains.
               </p>
             </div>
           )}
@@ -713,147 +770,80 @@ export default function IntegrationTab({
             <p>
               {originsError ? 'Could not load origin rules. Refresh before editing.' :
                 originsLoading ? 'Checking origin rules…' :
-                verifiedOrigins.length ? 'Manage registered origins below. Only verified origins can send browser events.' :
+                verifiedOrigins.length ? 'Manage registered websites in step 1. Only verified origins can send browser events.' :
                 editingSecurity ? 'Save to apply changes. Clearing the list removes the browser origin restriction.' :
                 hasSavedOrigins ? 'Only the exact saved origins can send browser events. This does not verify ownership.' :
-                'No allowlist saved. Register and verify an origin below to restrict browser events.'}
+                'No allowlist saved. Register and verify a website in step 1 to restrict browser events.'}
             </p>
           </div>
         </div>
       </div>
 
-      {/* Verified Origins Management */}
-      <div className="wp-panel p-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-          <div>
-            <h2 className="text-sm font-medium text-ink mb-1">
-              Verified Origins ({verifiedOrigins.length} / {originLimit})
-            </h2>
-            <p className="text-xs text-ink-muted">
-              Registering an origin replaces the manual list. Pending and blocked origins cannot send browser events.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={loadVerifiedOrigins}
-            disabled={originsLoading}
-            className="btn-secondary h-7 px-2.5 text-xs inline-flex items-center gap-1.5 self-start"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${originsLoading ? 'animate-spin' : ''}`} />
-            Refresh
-          </button>
-        </div>
-
-        <form onSubmit={handleAddVerifiedOrigin} className="flex flex-col sm:flex-row gap-2 mb-4">
-          <input
-            type="url"
-            value={newOrigin}
-            onChange={(e) => setNewOrigin(e.target.value)}
-            placeholder="https://example.com"
-            disabled={verifiedOrigins.length >= originLimit}
-            className="input font-mono text-xs h-8 flex-1"
-            required
-          />
-          <select
-            value={verifyMethod}
-            onChange={(e) => setVerifyMethod(e.target.value)}
-            className="input font-mono text-xs h-8 sm:w-36"
-          >
-            <option value="dns_txt">DNS TXT</option>
-            <option value="file">Verification File</option>
-          </select>
-          <button
-            type="submit"
-            disabled={originActionId === 'add' || verifiedOrigins.length >= originLimit}
-            className="btn-primary h-8 px-3 text-xs inline-flex items-center gap-1.5 disabled:opacity-50"
-          >
-            {originActionId === 'add' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
-            Add Origin
-          </button>
-        </form>
-
-        <div className="space-y-2.5">
-          {verifiedOrigins.map((item) => (
-            <div key={item.id} className="p-3 rounded border border-line bg-subtle space-y-2 text-xs">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 font-mono">
-                  <span className="text-ink font-medium">{item.origin}</span>
-                  <span
-                    className={`px-1.5 py-0.5 rounded text-[10px] uppercase border ${
-                      item.status === 'verified'
-                        ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
-                        : item.status === 'blocked'
-                          ? 'bg-rose-500/10 text-rose-400 border-rose-500/20'
-                          : 'bg-amber-500/10 text-amber-400 border-amber-500/20'
-                    }`}
-                  >
-                    {item.status}
-                  </span>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  {item.status === 'pending' && (
-                    <button
-                      type="button"
-                      onClick={() => handleVerifyOrigin(item.id, item.verification_method || 'dns_txt')}
-                      disabled={originActionId === item.id}
-                      className="btn-primary h-6 px-2 text-[11px]"
-                    >
-                      {originActionId === item.id ? 'Verifying…' : 'Verify'}
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => handleToggleBlockOrigin(item.id, item.status !== 'blocked')}
-                    disabled={originActionId === item.id}
-                    className="btn-secondary h-6 px-2 text-[11px] inline-flex items-center gap-1"
-                  >
-                    {item.status === 'blocked' ? <Shield className="h-3 w-3" /> : <ShieldOff className="h-3 w-3" />}
-                    {item.status === 'blocked' ? 'Unblock' : 'Block'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteVerifiedOrigin(item.id)}
-                    disabled={originActionId === item.id}
-                    className="p-1 text-ink-muted hover:text-rose-400"
-                    title="Remove origin"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              </div>
-              {item.status === 'pending' && item.instructions && (
-                <div className="text-[11px] font-mono text-ink-muted bg-black/30 p-2 rounded border border-line/60 space-y-1">
-                  {item.verification_method === 'file' ? (
-                    <div className="break-all">
-                      <div>Publish a plain text file at {item.instructions.file.url}</div>
-                      <div>File contents <code>{item.instructions.file.content}</code></div>
-                    </div>
-                  ) : (
-                    <div className="break-all">DNS TXT {item.instructions.dns_txt.host} → {item.instructions.dns_txt.value}</div>
-                  )}
-                </div>
-              )}
-            </div>
-          ))}
-          {verifiedOrigins.length === 0 && !originsLoading && (
-            <p className="text-xs font-mono text-ink-muted">No origins registered yet.</p>
+      </SetupOptions>
+      <SetupOptions title="Content Security Policy (CSP)">
+        <div className="px-4 pb-4 space-y-3 text-xs">
+          <p>Only needed if your website uses a Content Security Policy. Paste one policy value to add the tracker and API. Nothing is sent to WebPulse.</p>
+          <p>For {activeMethodMeta.label}, allow scripts from <code className="break-all">{scriptOrigin}</code> and connections to <code className="break-all">{connectOrigin}</code>.</p>
+          {snippetType === 'vanilla' && <p>The inline script also needs a nonce or hash. Use the CDN option to avoid inline code.</p>}
+          <textarea className="input w-full font-mono text-xs" rows={3} aria-label="Existing Content Security Policy"
+            placeholder="default-src 'self';" value={policyInput} onChange={event => setPolicyInput(event.target.value)} />
+          {csp.error ? <p role="alert">{csp.error} Allow {scriptOrigin} for scripts and {connectOrigin} for connections.</p> : (
+            <>
+              <code className="block break-all">{csp.policy}</code>
+              <CopyButton text={csp.policy} label="Copy CSP" size="sm" />
+              <p>Review the result before updating your site’s CSP header. Keep any other rules your site needs.</p>
+            </>
           )}
         </div>
-      </div>
+      </SetupOptions>
+      <SetupOptions title="Developer details and troubleshooting">
+        <div className="px-4">
+        {/* Individual Copy Controls: Tracking ID, CDN URL, Tracking Endpoint, Analytics Endpoint */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-2.5 mb-5 pt-4 border-t border-[var(--wp-border-subtle)]">
+          <div>
+            <label className="wp-label-section uppercase block mb-1">Tracking ID</label>
+            <div className="flex items-center justify-between gap-2 p-2 bg-[var(--wp-bg-subtle)] border border-[var(--wp-border-default)] rounded">
+              <code className="text-xs text-[var(--wp-text-primary)] font-mono truncate">{activeTrackingId}</code>
+              <CopyButton text={activeTrackingId} size="sm" />
+            </div>
+          </div>
+          <div>
+            <label className="wp-label-section uppercase block mb-1">CDN Script URL</label>
+            <div className="flex items-center justify-between gap-2 p-2 bg-[var(--wp-bg-subtle)] border border-[var(--wp-border-default)] rounded">
+              <code className="text-xs text-[var(--wp-text-primary)] font-mono truncate">{cdnUrl}</code>
+              <CopyButton text={cdnUrl} size="sm" />
+            </div>
+          </div>
+          <div>
+            <label className="wp-label-section uppercase block mb-1">Tracking Endpoint (POST)</label>
+            <div className="flex items-center justify-between gap-2 p-2 bg-[var(--wp-bg-subtle)] border border-[var(--wp-border-default)] rounded">
+              <code className="text-xs text-[var(--wp-text-primary)] font-mono truncate">{eventsEndpoint}</code>
+              <CopyButton text={eventsEndpoint} size="sm" />
+            </div>
+          </div>
+          <div>
+            <label className="wp-label-section uppercase block mb-1">Analytics Endpoint (GET)</label>
+            <div className="flex items-center justify-between gap-2 p-2 bg-[var(--wp-bg-subtle)] border border-[var(--wp-border-default)] rounded">
+              <code className="text-xs text-[var(--wp-text-primary)] font-mono truncate">{countEndpoint}</code>
+              <CopyButton text={countEndpoint} size="sm" />
+            </div>
+          </div>
+        </div>
 
-      {/* 9. Troubleshooting */}
+        </div>
       <div className="wp-panel p-5">
         <h2 className="wp-title-card text-sm mb-3">Troubleshooting Checklist</h2>
         <ul className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs text-[var(--wp-text-secondary)]">
           <li><strong>403 Origin / Unverified:</strong> Register and verify the exact protocol, host, and port.</li>
           <li><strong>403 Revoked ID:</strong> Update <code className="font-mono">data-site</code> to the active primary tracking ID.</li>
-          <li><strong>CSP Blocked:</strong> Allow <code className="font-mono">{CANONICAL_DOMAINS.CDN}</code> in <code className="font-mono">script-src</code> and <code className="font-mono">{CANONICAL_DOMAINS.API}</code> in <code className="font-mono">connect-src</code>.</li>
+          <li><strong>CSP Blocked:</strong> Allow <code className="font-mono">{scriptOrigin}</code> in <code className="font-mono">script-src</code> and <code className="font-mono">{connectOrigin}</code> in <code className="font-mono">connect-src</code>.</li>
           <li><strong>Duplicate Events / StrictMode:</strong> Install only one script tag; the React/Vue/Next.js snippets guard against double mounts.</li>
           <li><strong>Ad Blockers / Extensions:</strong> Privacy blockers may block third-party requests in DevTools—test in a clean profile or use server-side <code className="font-mono">wpk_*</code> events.</li>
           <li><strong>Stale Cache:</strong> Purge CDN/edge HTML cache after updating <code className="font-mono">data-site</code> so older pages stop sending legacy IDs.</li>
         </ul>
       </div>
 
+      </SetupOptions>
       {/* Regenerate Confirmation Modal */}
       {showRegenModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" role="dialog" aria-modal="true">
