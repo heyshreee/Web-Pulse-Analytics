@@ -107,6 +107,29 @@ jobs:
             cat supabase/tests/apply_captured_payment.sql
           } | docker exec -i "${{ job.services.billingdb.id }}" psql -X -U postgres -v ON_ERROR_STOP=1
 
+  acceptance:
+    name: Two-node Community and Cloud acceptance
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af
+        with:
+          node-version: 24
+      - name: Build isolated test images
+        run: |
+          docker pull postgres:17-alpine
+          docker pull postgrest/postgrest:v13.0.7
+          docker pull nginx:alpine
+          docker pull redis:7-alpine
+          docker build --target builder -t wp-accept-tracker -f packages/server/Dockerfile .
+          docker build -t wp-accept-server -f packages/server/Dockerfile .
+          docker build -t wp-accept-frontend -f docker/frontend.Dockerfile .
+      - name: Test distributed access, database permissions and isolated billing
+        run: bash scripts/acceptance/run.sh
+
   tracker:
     name: Tracker SDK (@webpulse/tracker)
     runs-on: ubuntu-latest
@@ -368,7 +391,7 @@ jobs:
 
   ci:
     name: CI
-    needs: [repo-checks, tracker, shared, server, marketing, v1, v2]
+    needs: [repo-checks, acceptance, tracker, shared, server, marketing, v1, v2]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -376,6 +399,7 @@ jobs:
         run: |
           for result in \
             "${{ needs.repo-checks.result }}" \
+            "${{ needs.acceptance.result }}" \
             "${{ needs.tracker.result }}" \
             "${{ needs.shared.result }}" \
             "${{ needs.server.result }}" \

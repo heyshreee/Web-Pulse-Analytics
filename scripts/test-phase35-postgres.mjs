@@ -53,7 +53,16 @@ test('disposable PostgreSQL', async (t) => {
     'UTF8',
     '--locale=C',
   );
-  run('pg_ctl', '-D', dir, '-l', join(temp, 'log'), '-o', '-h 127.0.0.1 -p ' + port, '-w', 'start');
+  // Debian defaults to /var/run/postgresql, which the CI runner cannot write.
+  // This harness uses TCP loopback exclusively and needs no Unix socket.
+  const options = '-h 127.0.0.1 -p ' + port + (process.platform === 'win32' ? '' : ' -c unix_socket_directories=');
+  try {
+    run('pg_ctl', '-D', dir, '-l', join(temp, 'log'), '-o', options, '-w', 'start');
+  } catch (error) {
+    const startup = readFileSync(join(temp, 'log'), 'utf8');
+    console.error(startup.split('\n').filter(line => /FATAL|PANIC|ERROR/.test(line)).slice(-3).join('\n'));
+    throw error;
+  }
   started = true;
   const root = pool('postgres');
   const row = async (db, sql, ...args) => (await db.query(sql, args)).rows[0];

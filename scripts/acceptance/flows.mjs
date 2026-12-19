@@ -170,7 +170,10 @@ const browserFetch = (url, options) => {
   return response;
 };
 localWindow.fetch = browserFetch;
-runInNewContext(await (await fetch(scriptUrl)).text(), {
+const bundle = await readFile('/app/packages/tracker/dist/tracker.js', 'utf8');
+const served = await fetch(scriptUrl, { redirect: 'error' });
+assert.ok(served.ok && await served.text() === bundle, 'CDN bundle differs from local build');
+runInNewContext(bundle, {
   window: localWindow, navigator: { userAgent: 'Mozilla/5.0 LocalFixture' }, URL, Blob, fetch: browserFetch,
   document: { title: 'Local', referrer: '', currentScript: { src: scriptUrl,
     getAttribute: key => ({ 'data-site': project.tracking_id, 'data-api': collector })[key] ?? null } },

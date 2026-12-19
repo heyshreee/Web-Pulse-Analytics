@@ -83,8 +83,10 @@ async function checkPage(page, width) {
       await go('/help');
       await go('/docs/getting-started');
       const body = await page.locator('body').textContent();
-      assert.ok(body.includes(custom ? 'https://cdn.example.test/tracker.js' : 'webpulseanalytics.tech/tracker.js'));
-      assert.ok(body.includes(custom ? 'https://api.example.test/api/v1' : 'https://api.webpulseanalytics.tech/api/v1'));
+      const example = body.match(/<script\s+src="([^"]+)"\s+data-api="([^"]+)"/);
+      assert.ok(example, 'Expected a tracker example with an API origin');
+      assert.equal(new URL(example[1]).href, custom ? 'https://cdn.example.test/tracker.js' : 'https://cdn.webpulseanalytics.tech/tracker.js');
+      assert.equal(new URL(example[2]).href, custom ? 'https://api.example.test/api/v1' : 'https://api.webpulseanalytics.tech/api/v1');
       await page.goto(base + '/login?source=local');
       await page.getByText('Portal fixture').waitFor();
       assert.equal(page.url(), custom ? 'https://v1-app.example.test/login?source=local'
