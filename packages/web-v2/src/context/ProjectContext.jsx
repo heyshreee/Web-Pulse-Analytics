@@ -1,6 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import { apiRequest } from '../utils/api';
-import { isAuthenticated, SESSION_EVENT, SESSION_FLAG } from '../utils/auth';
 
 const ProjectContext = createContext(null);
 
@@ -37,6 +36,7 @@ export function ProjectProvider({ children }) {
       setProjects(list);
       return list;
     } catch (err) {
+      setProjects([]);
       console.error('Failed to load projects in ProjectContext', err);
       return [];
     } finally {
@@ -45,40 +45,12 @@ export function ProjectProvider({ children }) {
   }, []);
 
   useEffect(() => {
-    const syncProjects = () => {
-      if (isAuthenticated()) {
-        refreshProjects();
-      } else {
-        setProjects([]);
-        setLoadingProjects(false);
-      }
-    };
-
-    syncProjects();
-
-    const handleStorage = (e) => {
-      if (e.key === SESSION_FLAG || e.key === null) {
-        syncProjects();
-      }
-    };
-    window.addEventListener(SESSION_EVENT, syncProjects);
-    window.addEventListener('storage', handleStorage);
-    return () => {
-      window.removeEventListener(SESSION_EVENT, syncProjects);
-      window.removeEventListener('storage', handleStorage);
-    };
+    // Layout mounts this provider only for an authorized session, keyed by user.
+    refreshProjects();
   }, [refreshProjects]);
 
   const currentProject = useMemo(() => {
-    if (!projects.length) {
-      return {
-        id: 'default',
-        name: 'My Website',
-        env: 'Production',
-        installed: false,
-        tracking_id: 'trk_sample'
-      };
-    }
+    if (!projects.length) return null;
     if (selectedProjectId === 'all') {
       return {
         id: 'all',
@@ -88,13 +60,16 @@ export function ProjectProvider({ children }) {
         isAll: true
       };
     }
-    const found = projects.find((p) => p.id === selectedProjectId || p.name === selectedProjectId);
-    return found || projects[0];
+    const found = projects.find((p) => p.id === selectedProjectId);
+    return found ?? projects.find(p => p.isOwner !== false && p.name === selectedProjectId) ?? null;
   }, [projects, selectedProjectId]);
 
   const openAddProject = useCallback(() => setAddProjectOpen(true), []);
   const closeAddProject = useCallback(() => setAddProjectOpen(false), []);
-  const openInstallSnippet = useCallback((proj) => setInstallSnippetTarget(proj || currentProject), [currentProject]);
+  const openInstallSnippet = useCallback((proj) => {
+    const target = proj || currentProject;
+    if (target?.isOwner !== false) setInstallSnippetTarget(target);
+  }, [currentProject]);
   const closeInstallSnippet = useCallback(() => setInstallSnippetTarget(null), []);
 
   const value = useMemo(

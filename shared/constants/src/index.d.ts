@@ -52,6 +52,18 @@ export type PlanFeatureKey =
 export type PlanFeatures = Readonly<Record<PlanFeatureKey, boolean>>;
 export type PlanAccess = Readonly<Record<AppSurface, boolean>>;
 
+export interface CommunityEntitlements {
+  readonly edition: 'community';
+  readonly plan_id: null;
+  readonly name: string;
+  readonly commercialLimits: false;
+  readonly limits: Readonly<Record<keyof PlanLimits, number | null>>;
+  readonly features: PlanFeatures;
+  readonly access: PlanAccess;
+}
+
+export declare const COMMUNITY_ENTITLEMENTS: CommunityEntitlements;
+
 export interface PlanCatalogEntry {
   readonly plan_id: PlanId;
   readonly id: PlanId;

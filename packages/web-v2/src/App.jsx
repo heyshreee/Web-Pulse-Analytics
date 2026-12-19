@@ -6,11 +6,11 @@ import GlobalLoader from './components/GlobalLoader';
 import ScrollToTop from './components/ScrollToTop';
 import { ToastProvider } from './context/ToastContext';
 import { ThemeSync } from './context/ThemeContext';
-import { ProjectProvider } from './context/ProjectContext';
+import { Deployment, deploymentFromMeta } from './context/deployment';
 import GoogleAuth from './components/GoogleAuth';
 import ExternalRedirect from './components/ExternalRedirect';
 import { isAuthenticated, setSession, clearSession, SESSION_FLAG } from './utils/auth';
-import { probeSession } from './utils/api';
+import { apiRequest, probeSession } from './utils/api';
 
 const ShareReport = lazy(() => import('./pages/ShareReport'));
 const Login = lazy(() => import('./pages/Login'));
@@ -107,11 +107,29 @@ function PrivateRoute({ children }) {
 }
 
 function App() {
+  const [deployment, setDeployment] = useState(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    let active = true;
+    apiRequest('/meta', { signal: controller.signal })
+      .catch(() => null)
+      .then(meta => {
+        clearTimeout(timer);
+        if (active) setDeployment(deploymentFromMeta(meta));
+      });
+    return () => {
+      active = false;
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, []);
+  if (!deployment) return <GlobalLoader />;
   return (
     <ErrorBoundary>
       <ToastProvider>
         <BrowserRouter>
-          <ProjectProvider>
+          <Deployment.Provider value={deployment}>
             <div className="min-h-screen">
               <ScrollToTop />
               <ThemeSync />
@@ -174,7 +192,7 @@ function App() {
                     <Route path="/dashboard/activity" element={<ProjectActivity />} />
                     <Route path="/dashboard/api-key" element={<APIKeys />} />
                     <Route path="/dashboard/api-keys" element={<APIKeys />} />
-                    <Route path="/dashboard/billing" element={<Billing />} />
+                    <Route path="/dashboard/billing" element={deployment.cloud ? <Billing /> : <Navigate to="/dashboard" replace />} />
                     <Route path="/dashboard/settings" element={<Settings />} />
                     <Route path="/dashboard/settings/:tab" element={<Settings />} />
                     <Route path="/dashboard/integrations" element={<Integrations />} />
@@ -205,7 +223,7 @@ function App() {
                 </Routes>
               </Suspense>
             </div>
-          </ProjectProvider>
+          </Deployment.Provider>
         </BrowserRouter>
       </ToastProvider>
     </ErrorBoundary>

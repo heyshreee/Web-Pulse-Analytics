@@ -1,9 +1,12 @@
+import paymentController from './controllers/payment.controller.js';
+import { limiter } from './middlewares/rateLimiter.js';
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 
 import { PUBLIC_TRACKING_PATH_PREFIXES } from '@webpulse/constants';
 import { env } from './config/env.js';
+import { getPublicConfig } from './config/deployment.js';
 import { isAllowedOrigin } from './config/origins.js';
 import v1Routes from './routes/v1/index.js';
 import trackRoutes from './routes/v1/track.routes.js';
@@ -72,9 +75,11 @@ const createApp = () => {
     'https://accounts.google.com',
     'https://*.googleapis.com',
     // Platform domains
-    'https://*.webpulseanalytics.tech',
-    'https://webpulseanalytics.tech',
-    'wss://*.webpulseanalytics.tech',
+    ...(env.cloudMode ? [
+      'https://*.webpulseanalytics.tech',
+      'https://webpulseanalytics.tech',
+      'wss://*.webpulseanalytics.tech',
+    ] : []),
     // Exact deployment origins from config
     ...configuredFrontendOrigins,
     // Development/test-only local addresses
@@ -113,6 +118,10 @@ const createApp = () => {
     PUBLIC_TRACKING_PATH_PREFIXES.some(
       (prefix) => path === prefix || path.startsWith(`${prefix}/`)
     );
+
+  // The provider authenticates with a signature over the original bytes, never a session cookie.
+  app.post('/api/v1/payment/webhook', limiter,
+    express.raw({ type: 'application/json', limit: '100kb', inflate: false }), paymentController.webhook);
 
   // CSRF protection for cookie-authenticated state-changing requests
   app.use((req, res, next) => {
@@ -185,6 +194,10 @@ const createApp = () => {
   );
 
   // Routes
+  app.get('/api/config', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(200).json(getPublicConfig(env.deployment));
+  });
   app.use('/api/v1', v1Routes);
   app.use('/api/track', trackRoutes);
 

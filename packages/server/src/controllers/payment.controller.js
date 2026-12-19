@@ -4,7 +4,8 @@ import { env } from '../config/env.js';
 import crypto from 'crypto';
 import supabase from '../config/supabase.js';
 import ActivityLogService from '../services/activity.service.js';
-import { getPlanLimits, listPublicPlans, normalizePlanId } from '../config/plans.js';
+import { checkout } from '../services/checkout.js';
+import { listPublicPlans } from '../config/plans.js';
 import EmailService from '../services/email.service.js';
 import ReceiptService from '../services/receipt.service.js';
 import asyncHandler from '../utils/asyncHandler.js';
@@ -15,51 +16,39 @@ export const getPlans = asyncHandler(async (req, res) => {
     res.json(plans);
 });
 
+export const preview = asyncHandler(async (req, res) => {
+    res.json({ success: true, ...await checkout(supabase, razorpay, req.user.id, req.body, false) });
+});
+
 export const createOrder = asyncHandler(async (req, res) => {
-    const rawPlanId = req.body?.planId;
-    const planId = normalizePlanId(rawPlanId);
-    const userId = req.user.id;
+    res.json({ success: true, ...await checkout(supabase, razorpay, req.user.id, req.body, true) });
+});
 
-    const planLimits = getPlanLimits(planId);
-    const amount = planLimits.amount;
-
-    if (amount === 'custom' || amount === undefined) {
-        throw AppError.badRequest('Invalid plan or custom pricing required');
+export const webhook = asyncHandler(async (req, res) => {
+    if (!env.deployment.billingEnabled) throw new AppError(503, 'Billing disabled', 'BILLING_DISABLED');
+    const secret = env.razorpayWebhookSecret;
+    if (!secret) throw new AppError(503, 'Webhook disabled', 'WEBHOOK_DISABLED');
+    const signature = req.get('x-razorpay-signature');
+    if (!Buffer.isBuffer(req.body) || !/^[a-f0-9]{64}$/.test(signature) ||
+        !crypto.timingSafeEqual(crypto.createHmac('sha256', secret).update(req.body).digest(), Buffer.from(signature, 'hex'))) {
+        throw AppError.unauthorized('Invalid webhook signature');
     }
-
-    if (amount === 0) {
-        throw AppError.badRequest('Nano plan cannot be purchased');
-    }
-
-    console.log('Creating order for:', { userId, planId, amount });
-
-    const options = {
-        amount: amount * 100, // Amount in paise
-        currency: 'INR',
-        receipt: `rcpt_${Date.now().toString().slice(-10)}_${Math.floor(Math.random() * 1000)}`,
-        notes: {
-            userId,
-            planId
-        }
-    };
-
-    if (!razorpay) {
-        throw new AppError(503, 'Razorpay payment gateway is not configured', 'PAYMENT_NOT_CONFIGURED');
-    }
-
-    let order;
+    let event;
     try {
-        order = await razorpay.orders.create(options);
-    } catch (rpErr) {
-        const desc = rpErr?.error?.description || rpErr?.message || 'Payment gateway unavailable';
-        throw new AppError(502, `Payment gateway error: ${desc}`, 'PAYMENT_GATEWAY_ERROR');
+        event = JSON.parse(req.body.toString('utf8'));
+    } catch {
+        throw AppError.badRequest('Invalid webhook body');
     }
-
-    res.json({
-        success: true,
-        order,
-        keyId: (env.razorpayKeyId || process.env.RAZORPAY_KEY_ID || '').trim() || null
-    });
+    if (event?.event !== 'payment.captured') return res.sendStatus(204);
+    const payment = event.payload?.payment?.entity;
+    if (typeof payment?.order_id !== 'string' || typeof payment.id !== 'string' ||
+        !/^order_[a-zA-Z0-9]+$/.test(payment.order_id) || !/^pay_[a-zA-Z0-9]+$/.test(payment?.id) ||
+        payment.status !== 'captured' || payment.currency !== 'INR' || !Number.isSafeInteger(payment.amount)) {
+        throw AppError.badRequest('Invalid capture event');
+    }
+    const result = await applyPayment(razorpay, supabase, null, payment.order_id, payment.id, payment);
+    if (result.state) return res.status(202).json({ success: true, ...result });
+    res.json({ success: true, applied: result.applied });
 });
 
 export const verifyPayment = asyncHandler(async (req, res) => {
@@ -67,7 +56,7 @@ export const verifyPayment = asyncHandler(async (req, res) => {
         razorpay_order_id,
         razorpay_payment_id,
         razorpay_signature
-    } = req.body;
+    } = req.body ?? {};
     const userId = req.user.id;
 
     if (typeof razorpay_order_id !== 'string' || !/^order_[a-zA-Z0-9]+$/.test(razorpay_order_id) ||
@@ -233,4 +222,4 @@ export const emailReceipt = asyncHandler(async (req, res) => {
     res.json({ success: true, message: 'Receipt sent to email' });
 });
 
-export default { getPlans, createOrder, verifyPayment, getPaymentHistory, getReceipt, downgradePlan, emailReceipt };
+export default { preview, webhook, getPlans, createOrder, verifyPayment, getPaymentHistory, getReceipt, downgradePlan, emailReceipt };

@@ -1,4 +1,5 @@
 import { CANONICAL_DOMAINS } from '@webpulse/constants';
+import { parseDeploymentConfig } from './deployment.js';
 
 function requireUrl(value, protocols, key) {
   let url;
@@ -9,6 +10,7 @@ function requireUrl(value, protocols, key) {
 
 // Validate the actual listener separately from offline build verification.
 export function runtimeConfig(config) {
+  const deployment = parseDeploymentConfig(config);
   const hosted = config.VERCEL === '1' || ['production', 'preview'].includes(config.VERCEL_ENV);
   const functions = config.WP_RUNTIME === 'vercel-functions';
   if (hosted !== functions || (config.WP_RUNTIME && !functions && config.WP_RUNTIME !== 'persistent')) {
@@ -24,7 +26,13 @@ export function runtimeConfig(config) {
   if (!validTiers.includes(tier)) {
     throw new Error('Invalid WP_ENVIRONMENT for NODE_ENV');
   }
-  if (tier === 'production') {
+  if (prod && !deployment.cloudMode) {
+    for (const key of ['FRONTEND_URL', 'BACKEND_URL']) {
+      const url = requireUrl(config[key], ['https:'], key);
+      if (url.origin !== config[key].replace(/\/$/, '')) throw new Error('Invalid ' + key);
+    }
+  }
+  if (tier === 'production' && deployment.cloudMode) {
     for (const [key, expected] of [['FRONTEND_URL', CANONICAL_DOMAINS.APP_V1], ['BACKEND_URL', CANONICAL_DOMAINS.API]]) {
       if (config[key] && config[key] !== expected && config[key] !== expected + '/') {
         throw new Error(key + ' must match the canonical production origin');
@@ -37,7 +45,10 @@ export function runtimeConfig(config) {
     for (const name of ['FRONTEND_URLS', 'V1_FRONTEND_URL', 'V2_FRONTEND_URL', 'MARKETING_FRONTEND_URL']) {
       for (const origin of (config[name] || '').split(',').map(item => item.trim()).filter(Boolean)) {
         const url = requireUrl(origin, ['https:'], name);
-        if (url.hostname.endsWith('.') || url.origin !== origin || (tier === 'production' ? !trusted.includes(origin)
+        if (url.hostname.endsWith('.') || url.origin !== origin) {
+          throw new Error('Unexpected trusted browser origin for ' + name);
+        }
+        if (deployment.cloudMode && (tier === 'production' ? !trusted.includes(origin)
           : /(^|\.)webpulseanalytics\.tech$/.test(url.hostname))) {
           throw new Error('Unexpected trusted browser origin for ' + name);
         }
@@ -57,6 +68,12 @@ export function runtimeConfig(config) {
     }
   }
 
+  if (config.WP_LOCAL_REDIS_URL) {
+    if (functions || deployment.cloudMode || config.WP_REDIS_REST_URL || config.WP_REDIS_REST_TOKEN) {
+      throw new Error('Local Redis requires standalone Community mode without a REST store');
+    }
+    requireUrl(config.WP_LOCAL_REDIS_URL, ['redis:', 'rediss:'], 'WP_LOCAL_REDIS_URL');
+  }
   const socketUrl = config.WP_SOCKET_REDIS_URL;
   const cleanup = config.WP_CLEANUP_MODE || 'inline';
   if (!['inline', 'external'].includes(cleanup)) throw new Error('Invalid WP_CLEANUP_MODE');
@@ -70,5 +87,5 @@ export function runtimeConfig(config) {
       throw new Error('Distributed sockets require external cleanup and shared rate limits');
     }
   }
-  return { socketUrl, tier, cleanup };
+  return { socketUrl, tier, cleanup, deployment };
 }

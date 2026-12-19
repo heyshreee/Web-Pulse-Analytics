@@ -30,24 +30,53 @@ redis.call('PEXPIRE',key,math.ceil(burst*1000/rate))
 return {allowed,math.floor(tokens),1-allowed}
 `;
 
+let localClient;
+async function localEval(url, args) {
+    if (!localClient) {
+        const { default: Redis } = await import('ioredis');
+        // Concurrent callers can all be waiting on the same module import.
+        if (localClient) return localClient.eval(...args);
+        localClient = new Redis(url, {
+            connectTimeout: 1500, commandTimeout: 1500, maxRetriesPerRequest: 1,
+            retryStrategy: attempt => Math.min(100 * attempt, 2000),
+        });
+        // Surface connection failures through the same sanitized 503 as the REST store.
+        localClient.on('error', () => {});
+    }
+    return localClient.eval(...args);
+}
+
+export function closeLocalLimits() {
+    localClient?.disconnect();
+    localClient = undefined;
+}
+
 export function sharedLimit(key, rate, burst = 0, config = process.env, request = fetch) {
     const url = config.WP_REDIS_REST_URL;
     const token = config.WP_REDIS_REST_TOKEN;
-    if (!url && !token) return null;
+    const local = config.WP_LOCAL_REDIS_URL;
+    if (!url && !token && !local) return null;
     return consume();
 
     async function consume() {
         try {
-            if (!token || new URL(url).protocol !== 'https:') throw Error();
             const hash = createHash('sha256').update(key).digest('hex');
             const name = 'wp:' + (burst ? 'events:' : 'api:') + hash;
-            const response = await request(url, {
-                method: 'POST', redirect: 'error', signal: AbortSignal.timeout(1500),
-                headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
-                body: JSON.stringify(['EVAL', limitScript, 1, name, rate, burst, randomUUID()])
-            });
-            if (!response.ok) throw Error();
-            const { result } = await response.json();
+            const args = [limitScript, 1, name, rate, burst, randomUUID()];
+            let result;
+            if (local) {
+                if (url || token || config.WP_RUNTIME === 'vercel-functions' || config.CLOUD_MODE?.trim().toLowerCase() === 'true') throw Error();
+                result = await localEval(local, args);
+            } else {
+                if (!token || new URL(url).protocol !== 'https:') throw Error();
+                const response = await request(url, {
+                    method: 'POST', redirect: 'error', signal: AbortSignal.timeout(1500),
+                    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+                    body: JSON.stringify(['EVAL', ...args])
+                });
+                if (!response.ok) throw Error();
+                result = (await response.json()).result;
+            }
             if (!Array.isArray(result) || result.length !== 3 ||
                 !result.every(n => Number.isSafeInteger(n) && n >= 0) || result[0] > 1) throw Error();
             return { allowed: result[0] === 1, remaining: result[1], retryAfterSec: result[2], limit: rate, burst };

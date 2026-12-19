@@ -1,3 +1,4 @@
+import { useDeployment, hasLiveLogs } from '../context/deployment';
 import { useState, useEffect, useCallback } from 'react';
 import { useParams, useOutletContext, useNavigate } from 'react-router-dom';
 import {
@@ -39,7 +40,8 @@ export default function ProjectActivity() {
     const [totalLogs, setTotalLogs] = useState(0);
     const [isLive, setIsLive] = useState(false);
     const { showToast } = useToast();
-    const { socket, user } = useOutletContext(); // Get user to check plan
+    const { socket, user } = useOutletContext();
+    const canStream = hasLiveLogs(user, useDeployment());
 
     const currentProjectId = project?.id;
 
@@ -50,7 +52,7 @@ export default function ProjectActivity() {
             let projectId = currentProjectId;
             if (idOrName && !projectId) {
                 const p = await apiRequest(`/projects/${encodeURIComponent(idOrName)}`);
-                if (idOrName === p.id) {
+                if (p.isOwner !== false && idOrName === p.id) {
                     navigate(`/dashboard/projects/${encodeURIComponent(p.name)}/activity`, { replace: true });
                 }
                 setProject(p);
@@ -98,7 +100,7 @@ export default function ProjectActivity() {
             }
         };
 
-        if (socket && isLive) {
+        if (socket && isLive && canStream) {
             socket.on('activity_new', handleNewActivity);
         }
 
@@ -107,14 +109,14 @@ export default function ProjectActivity() {
                 socket.off('activity_new', handleNewActivity);
             }
         };
-    }, [idOrName, project, socket, isLive, loadData]);
+    }, [idOrName, project, socket, isLive, canStream, loadData]);
 
     const getIcon = (action) => {
         if (action.includes('API Key')) return <Key className="h-4 w-4 text-blue-500" />;
         if (action.includes('Project Disabled')) return <AlertTriangle className="h-4 w-4 text-yellow-500" />;
         if (action.includes('Origin')) return <Shield className="h-4 w-4 text-emerald-500" />;
         if (action.includes('Login')) return <Lock className="h-4 w-4 text-rose-500" />;
-        if (action.includes('Settings')) return <Settings className="h-4 w-4 text-purple-500" />;
+        if (action.includes('Settings')) return <Settings className="h-4 w-4 text-neutral-500" />;
         return <Activity className="h-4 w-4 text-slate-400" />;
     };
 
@@ -171,22 +173,22 @@ export default function ProjectActivity() {
                 </div>
                 <button
                     onClick={() => {
-                        if (user?.plan === 'pro') {
+                        if (canStream) {
                             setIsLive(!isLive);
                             if (!isLive) showToast('Live mode enabled', 'success');
                         } else {
-                            showToast('Live logs are available on Pro plan', 'info');
+                            showToast('Live logs require Pro, Max or Enterprise', 'info');
                         }
                     }}
                     className={`flex items-center gap-2 px-6 py-3 rounded-xl font-semibold text-sm transition-all border ${isLive
                         ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/20'
                         : 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 border-slate-900 dark:border-white shadow-sm'
                         }`}
-                    title={user?.plan === 'pro' ? 'Toggle Live Mode' : 'Upgrade to Pro for Live Mode'}
+                    title={canStream ? 'Toggle Live Mode' : 'Upgrade to Pro for Live Mode'}
                 >
                     <Zap className={`h-4 w-4 ${isLive ? 'fill-current' : ''}`} />
                     <span>{isLive ? 'Live Tracking' : 'Go Live'}</span>
-                    {user?.plan !== 'pro' && <span className="text-[10px] bg-violet-500 text-white px-2 py-0.5 rounded-md ml-1 font-bold">PRO</span>}
+                    {!canStream && <span className="text-[10px] bg-neutral-500 text-white px-2 py-0.5 rounded-md ml-1 font-bold">PRO</span>}
                 </button>
             </div>
 
@@ -313,7 +315,7 @@ export default function ProjectActivity() {
                                         </td>
                                         <td className="px-4 py-3">
                                             <div className="flex items-center gap-3">
-                                                <div className="w-9 h-9 rounded-full bg-violet-100 dark:bg-violet-500/10 flex items-center justify-center text-xs font-bold text-violet-600 dark:text-violet-400">
+                                                <div className="w-9 h-9 rounded-full bg-neutral-100 dark:bg-neutral-500/10 flex items-center justify-center text-xs font-bold text-neutral-600 dark:text-neutral-400">
                                                     {(log.user?.email || 'S').charAt(0).toUpperCase()}
                                                 </div>
                                                 <span className="text-sm text-slate-600 dark:text-slate-400 font-medium">{log.user?.email || 'System'}</span>
@@ -364,7 +366,7 @@ export default function ProjectActivity() {
                                         key={p}
                                         onClick={() => setPage(p)}
                                         className={`w-9 h-9 rounded-lg text-sm font-semibold transition-all ${page === p
-                                            ? 'bg-slate-900 dark:bg-violet-500 text-white shadow-sm'
+                                            ? 'bg-slate-900 dark:bg-neutral-500 text-white shadow-sm'
                                             : 'bg-white dark:bg-slate-800 text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-700'
                                             }`}
                                     >

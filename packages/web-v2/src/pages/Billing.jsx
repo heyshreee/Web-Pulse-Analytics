@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useDeployment } from '../context/deployment';
 import { useOutletContext } from 'react-router-dom';
 import Icon from '../components/ui/Icon';
 import { getCanonicalAppUrl } from '../utils/auth';
@@ -92,6 +93,7 @@ export default function Billing() {
   const [category, setCategory] = useState('individual');
   const [invoices, setInvoices] = useState(null);
   const [historyError, setHistoryError] = useState(false);
+  const { billing } = useDeployment();
   const billingUrl = getCanonicalAppUrl('v1') + '/dashboard/billing';
 
   useEffect(() => {
@@ -110,8 +112,8 @@ export default function Billing() {
   const planAliasMap = { free: 'Nano', basic: 'Lite', business: 'Max' };
   const activePlanName = planAliasMap[rawPlan.toLowerCase()] || (rawPlan.charAt(0).toUpperCase() + rawPlan.slice(1));
 
-  const { totalViews: eventsUsed, monthlyLimit: eventsLimit, storageUsed, storageLimit } = usageStats;
-  const percent = (used, limit) => Math.min(100, Math.round(used / limit * 1000) / 10);
+  const { totalViews: eventsUsed = 0, monthlyLimit: eventsLimit, storageUsed = 0, storageLimit } = usageStats;
+  const percent = (used, limit) => limit > 0 ? Math.min(100, Math.round(used / limit * 1000) / 10) : 0;
   const eventsPct = percent(eventsUsed, eventsLimit);
   const storagePct = percent(storageUsed, storageLimit);
   const formatMB = bytes => bytes > 0 && bytes < 10486 ? '<0.01' : (bytes / 1048576).toLocaleString('en-US', { maximumFractionDigits: 2 });
@@ -136,7 +138,7 @@ export default function Billing() {
       <PageHead
         title="Billing"
         desc="Plan, usage, and invoices for this workspace."
-        actions={<a className="btn btn--outline" href={billingUrl}>Manage billing in V1</a>}
+        actions={billing ? <a className="btn btn--outline" href={billingUrl}>Manage billing in V1</a> : <span role="status">Checkout is paused</span>}
       />
 
       <div className="space-y-6 mt-4">
@@ -281,7 +283,7 @@ export default function Billing() {
                     <button
                       type="button"
                       className={`btn w-full ${isCurrent ? 'btn--secondary opacity-60 cursor-not-allowed' : isPro ? 'btn--primary' : ''}`}
-                      disabled={isCurrent}
+                      disabled={!billing || isCurrent}
                       onClick={() => window.location.assign(billingUrl + '#' + p.id)}
                     >
                       {isCurrent ? 'Active plan' : 'View ' + p.name + ' in V1'}
@@ -366,6 +368,7 @@ export default function Billing() {
                     {inv.status === 'paid' && <button
                       type="button"
                       className="btn btn--ghost btn--sm"
+                      disabled={!billing}
                       onClick={() => handleDownloadInvoice(inv)}
                       title="Download invoice PDF"
                     >

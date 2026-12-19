@@ -1,6 +1,6 @@
 import React from 'react';
 
-export default function ProjectTabs({ activeTab, onTabChange }) {
+export default function ProjectTabs({ shared, activeTab, onTabChange }) {
   const tabs = [
     { id: 'overview', label: 'Overview' },
     { id: 'analytics', label: 'Project Analytics' },
@@ -9,7 +9,7 @@ export default function ProjectTabs({ activeTab, onTabChange }) {
 
   return (
     <div className="flex gap-6 mb-8 border-b border-slate-200 dark:border-slate-800/50">
-      {tabs.map((tab) => (
+      {tabs.filter(({ id }) => !shared || ['overview', 'analytics'].includes(id)).map((tab) => (
         <button
           key={tab.id}
           onClick={() => onTabChange(tab.id)}

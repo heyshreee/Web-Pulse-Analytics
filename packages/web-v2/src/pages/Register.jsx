@@ -1,3 +1,4 @@
+import { useDeployment } from '../context/deployment';
 import { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import { Mail, Lock, User, Eye, EyeOff, Loader2 } from 'lucide-react';
@@ -23,7 +24,8 @@ export default function Register() {
     const location = useLocation();
 
     const returnUrl = getSafeReturnUrl(searchParams.get('returnUrl') || location.state?.from?.pathname);
-    const selectedPlan = searchParams.get('plan');
+    const { cloud } = useDeployment();
+    const selectedPlan = cloud && searchParams.get('plan');
 
     useEffect(() => {
         if (location.state?.loggedOut || wasJustLoggedOut()) {

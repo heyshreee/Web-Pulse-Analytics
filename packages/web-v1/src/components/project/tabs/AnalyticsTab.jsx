@@ -1,3 +1,4 @@
+import { useDeployment } from '../../../context/deployment';
 import React, { useState } from 'react';
 import { useParams, useOutletContext } from 'react-router-dom';
 import {
@@ -27,9 +28,10 @@ export default function AnalyticsTab({
   const [filteredOverview, setFilteredOverview] = useState(null);
   const [filtering, setFiltering] = useState(false);
 
-  const canFilter = Boolean(usageStats?.features?.advanced_filters);
-  const canCsv = Boolean(usageStats?.features?.csv_export);
-  const canPdf = Boolean(usageStats?.features?.pdf_export);
+  const { community } = useDeployment();
+  const canFilter = community || Boolean(usageStats?.features?.advanced_filters);
+  const canCsv = community || Boolean(usageStats?.features?.csv_export);
+  const canPdf = community || Boolean(usageStats?.features?.pdf_export);
 
   const applyFilters = async (e) => {
     e.preventDefault();

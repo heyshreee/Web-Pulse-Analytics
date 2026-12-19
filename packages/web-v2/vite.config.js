@@ -7,7 +7,7 @@ const backendTarget = process.env.BACKEND_URL || 'http://localhost:3000';
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [deploymentGuard(), react()],
+  plugins: [deploymentGuard({ allowCustom: true }), react()],
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),

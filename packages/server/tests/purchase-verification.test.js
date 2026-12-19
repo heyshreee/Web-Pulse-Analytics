@@ -52,11 +52,20 @@ test('receipt requires an owned, paid ledger entry before contacting Razorpay', 
 const { createCode, consumeCode } = await import('../src/services/verificationCode.js');
 const { getPlanLimits } = await import('../src/config/plans.js');
 const amount = getPlanLimits('pro').amount * 100;
-const order = { id: 'o', notes: { userId: 'u', planId: 'pro' }, amount, currency: 'INR', status: 'paid' };
+const order = { id: 'o', receipt: 'intent', notes: { userId: 'u', planId: 'pro' }, amount, currency: 'INR', status: 'paid' };
 const payment = { id: 'p', order_id: 'o', amount, currency: 'INR', status: 'captured', captured: true, amount_refunded: 0 };
 function verify(db, purchase = order, receipt = payment) {
-    return applyPayment({ orders: { fetch: async () => purchase },
-        payments: { fetch: async () => receipt } }, db, 'u', 'o', 'p');
+    return applyPayment({ orders: { fetch: async () => { if (purchase instanceof Error) throw purchase; return purchase; } },
+        payments: { fetch: async () => receipt } }, { ...db, from(table) {
+            assert.equal(table, 'payment_orders');
+            return {
+                select() { return this; },
+                eq(key, id) { assert.equal(key, 'provider_order_id'); assert.equal(id, 'o'); return this; },
+                maybeSingle() { return { data: { user_id: 'u', plan_id: 'pro', gross_amount: amount / 100,
+                    discount_amount: 0, final_amount: amount / 100, currency: 'INR', status: 'created',
+                    coupon_id: null, offer_id: null } }; }
+            };
+        } }, 'u', 'o', 'p');
 }
 
 test('reject inconsistent provider records before writing', async () => {
@@ -70,20 +79,24 @@ test('reject inconsistent provider records before writing', async () => {
         { amount_refunded: 1 }, { order_id: 'other' }]) {
         await assert.rejects(verify(db, order, { ...payment, ...patch }));
     }
-    await assert.rejects(applyPayment({}, db, 'u', 'o', 'p'), /unavailable/);
+    await assert.rejects(verify(db, new Error('provider down')), /unavailable/);
     assert.equal(writes, 0);
 });
 
 test('payment RPC distinguishes new purchase, duplicate and failed transaction', async () => {
     for (const applied of [true, false]) {
         const result = await verify({ rpc(name, args) {
-            assert.equal(name, 'apply_captured_payment');
-            assert.deepEqual(args, { p_user: 'u', p_plan: 'pro', p_amount: amount / 100, p_payment: 'p', p_order: 'o' });
-            return { data: applied };
+            assert.equal(name, 'reconcile_capture');
+            assert.deepEqual(args, { p_user: 'u', p_plan: 'pro', p_paise: amount, p_payment: 'p', p_order: 'o',
+                p_currency: 'INR', p_status: 'captured', p_receipt: 'intent', p_promotions: false });
+            return { data: applied ? 'applied' : 'duplicate' };
         } });
         assert.equal(result.applied, applied);
     }
-    await assert.rejects(verify({ rpc: () => ({ error: Error('rollback') }) }), /rollback/);
+    await assert.rejects(verify({ rpc: () => ({ error: Error('rollback') }) }), { statusCode: 503, code: 'PAYMENT_RETRY' });
+    for (const [data, code] of [['retry', 'PAYMENT_RETRY'], ['review', 'PAYMENT_REVIEW'], ['refunded', 'PAYMENT_REFUNDED']]) {
+        await assert.rejects(verify({ rpc: () => ({ data }) }), { code });
+    }
 });
 
 test('verification requires matching unexpired digest and successful conditional write', async () => {

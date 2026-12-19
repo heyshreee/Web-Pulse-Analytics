@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import supabase from '../config/supabase.js';
 import NotificationService from './notification.service.js';
 import ActivityLogService from './activity.service.js';
-import { getPlanConfig, normalizePlanId } from '../config/plans.js';
+import { loadOwnerPolicy } from './entitlementPolicy.js';
 import { env } from '../config/env.js';
 import { getClientIp } from '../utils/ip.js';
 import {
@@ -92,25 +92,21 @@ export async function registerOrigin({ projectId, userId, rawOrigin, verificatio
     throw AppError.badRequest('Verification method must be dns_txt or file', 'INVALID_VERIFICATION_METHOD');
   }
 
-  const { data: owner } = await supabase
-    .from('users')
-    .select('plan')
-    .eq('id', userId)
-    .single();
-
-  const plan = normalizePlanId(owner?.plan || 'nano');
-  const planConfig = getPlanConfig(plan);
-  const maxOrigins = planConfig.limits.origins_per_project;
-
   const existing = await listOrigins(projectId);
   if (existing.some((item) => item.origin === parsed.origin)) {
     throw AppError.conflict('This origin is already registered for this project', 'ORIGIN_ALREADY_EXISTS');
   }
 
-  if (existing.length >= maxOrigins) {
-    throw AppError.limitExceeded(
-      `Origin limit reached on ${plan} plan (${existing.length}/${maxOrigins} origins allowed per project). Remove an origin or upgrade your plan.`
-    );
+  if (env.cloudMode) {
+    const planConfig = await loadOwnerPolicy(userId);
+    const plan = planConfig.plan_id;
+    const maxOrigins = planConfig.limits.origins_per_project;
+
+    if (existing.length >= maxOrigins) {
+      throw AppError.limitExceeded(
+        `Origin limit reached on ${plan} plan (${existing.length}/${maxOrigins} origins allowed per project). Remove an origin or upgrade your plan.`
+      );
+    }
   }
 
   const verificationToken = crypto.randomBytes(18).toString('hex');
@@ -548,7 +544,7 @@ export async function resolveProjectByVerifiedOrigin(exactOrigin) {
 
   const { data: project, error: projError } = await supabase
     .from('projects')
-    .select('id, name, user_id, plan, allowed_origins, is_active')
+    .select('id, name, user_id, owner_id, allowed_origins, is_active')
     .eq('id', originRow.project_id)
     .maybeSingle();
 

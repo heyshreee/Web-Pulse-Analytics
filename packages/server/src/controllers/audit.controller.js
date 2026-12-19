@@ -1,18 +1,22 @@
 import supabase from '../config/supabase.js';
-import { getPlanConfig, normalizePlanId } from '../config/plans.js';
+import { env } from '../config/env.js';
+import { policyFor } from '../services/entitlementPolicy.js';
 import asyncHandler from '../utils/asyncHandler.js';
 import AppError from '../errors/AppError.js';
 
 export const getAuditLogs = asyncHandler(async (req, res) => {
-  const plan = normalizePlanId(req.user?.plan || 'nano');
-  const cfg = getPlanConfig(plan);
+  let cfg = null;
+  if (env.cloudMode) {
+    const plan = policyFor(req.user).plan_id;
+    cfg = policyFor(req.user);
 
-  if (!['max', 'enterprise'].includes(plan)) {
-    throw AppError.forbidden(
-      'Advanced audit logs require the Max plan.',
-      'FEATURE_LOCKED',
-      { feature: 'advanced_audit_logs', plan, upgradeRequired: true }
-    );
+    if (!policyFor(req.user).features.advanced_audit_logs) {
+      throw AppError.forbidden(
+        'Advanced audit logs require the Max plan.',
+        'FEATURE_LOCKED',
+        { feature: 'advanced_audit_logs', plan, upgradeRequired: true }
+      );
+    }
   }
 
   const page = Math.max(1, parseInt(req.query.page, 10) || 1);
@@ -52,7 +56,7 @@ export const getAuditLogs = asyncHandler(async (req, res) => {
     page,
     limit,
     totalPages: Math.max(1, Math.ceil((count ?? all.length) / limit)),
-    retentionDays: cfg.limits.retention_days,
+    retentionDays: cfg ? cfg.limits.retention_days : null,
   });
 });
 

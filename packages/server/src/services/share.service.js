@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import supabase from '../config/supabase.js';
-import { getPlanConfig, normalizePlanId } from '../config/plans.js';
+import { env } from '../config/env.js';
+import { policyFor } from './entitlementPolicy.js';
 import NotificationService from './notification.service.js';
 import ActivityLogService from './activity.service.js';
 import AppError from '../errors/AppError.js';
@@ -186,24 +187,65 @@ export async function buildAnonymizedReportSnapshot(project, { range = '7d' } = 
 }
 
 export async function createSharedReport({ project, user, body = {} }) {
-  const plan = normalizePlanId(user.plan || 'nano');
-  const planConfig = getPlanConfig(plan);
+  if (!env.cloudMode) {
+    const range = ['24h', '7d', '30d'].includes(body.range) ? body.range : '7d';
+    const rawToken = crypto.randomBytes(32).toString('hex');
+    const tokenHash = hashShareToken(rawToken);
+    const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+    const snapshot = await buildAnonymizedReportSnapshot(project, { range });
+    const currentMonth = getUtcMonth();
+
+    const { data: created, error: insertErr } = await supabase
+      .from('shared_reports')
+      .insert({
+        project_id: project.id,
+        user_id: user.id,
+        month: currentMonth,
+        token_hash: tokenHash,
+        expires_at: expiresAt,
+        snapshot_data: snapshot,
+        range_key: range,
+      })
+      .select('id, project_id, month, expires_at, created_at')
+      .single();
+
+    if (insertErr) throw insertErr;
+
+    await ActivityLogService.log(
+      project.id,
+      user.id,
+      'project.share.create',
+      `Created shared report link (expires ${expiresAt.slice(0, 10)})`,
+      'success',
+      null,
+      { month: currentMonth, edition: 'community' }
+    );
+
+    return {
+      report: created,
+      share_token: rawToken,
+      quota: { limit: null, remaining: null, expiryDays: 30 },
+    };
+  }
+
+  const planConfig = policyFor(user);
+  const plan = planConfig.plan_id;
 
   if (!planConfig.features.limited_report_sharing) {
     throw AppError.forbidden('Report sharing is not included in your plan', 'FEATURE_LOCKED');
   }
 
   // Reject restricted capabilities cleanly on Nano (or non-entitled plans)
-  if (body.customBranding && plan === 'nano') {
+  if (body.customBranding && !planConfig.features.advanced_sharing) {
     throw AppError.forbidden('Custom branding on shared reports is not available on the Nano plan', 'FEATURE_LOCKED');
   }
   if ((body.schedule || body.automatedEmail) && !planConfig.features.scheduled_reports) {
     throw AppError.forbidden('Scheduled/automated reports require a Pro or Max plan', 'FEATURE_LOCKED');
   }
-  if (body.password && plan === 'nano') {
+  if (body.password && !planConfig.features.advanced_sharing) {
     throw AppError.forbidden('Password-protected shared links are disabled on the Nano plan', 'FEATURE_LOCKED');
   }
-  if (body.advancedBuilder && plan === 'nano') {
+  if (body.advancedBuilder && !planConfig.features.advanced_sharing) {
     throw AppError.forbidden('Advanced report builder is disabled on the Nano plan', 'FEATURE_LOCKED');
   }
 
@@ -211,7 +253,7 @@ export async function createSharedReport({ project, user, body = {} }) {
   const expiryDays = planConfig.limits.share_link_expiry_days;
   const currentMonth = getUtcMonth();
   const range = ['24h', '7d', '30d'].includes(body.range)
-    ? (plan === 'nano' && body.range === '30d' ? '7d' : body.range)
+    ? (!planConfig.features.advanced_sharing && body.range === '30d' ? '7d' : body.range)
     : '7d';
 
   return enqueueShareCheck(`share:${user.id}:${currentMonth}`, async () => {
@@ -311,8 +353,7 @@ export async function createSharedReport({ project, user, body = {} }) {
 }
 
 export async function listProjectSharedReports(projectId, user) {
-  const plan = normalizePlanId(user.plan || 'nano');
-  const planConfig = getPlanConfig(plan);
+  const planConfig = policyFor(user);
   const currentMonth = getUtcMonth();
 
   const { data: reports, error } = await supabase
@@ -341,7 +382,7 @@ export async function listProjectSharedReports(projectId, user) {
     quota: {
       used,
       limit,
-      remaining: Math.max(0, limit - used),
+      remaining: limit == null ? null : Math.max(0, limit - used),
       expiryDays: planConfig.limits.share_link_expiry_days,
     },
   };

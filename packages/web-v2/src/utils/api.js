@@ -14,7 +14,7 @@ export const getApiUrl = () => {
     if (base.endsWith('/api')) return `${base}/v1`;
     return `${base}${API_V1_PREFIX}`;
   }
-  // Default to production backend API domain when hosted on webpulseanalytics.tech
+  // Canonical hosts retain their Cloud API. Other installs default to same-origin.
   if (
     typeof window !== 'undefined' &&
     (window.location.hostname === ROOT_DOMAIN || window.location.hostname.endsWith(`.${ROOT_DOMAIN}`))
@@ -64,6 +64,14 @@ export const isSocketEnabled = () =>
 
 const AUTH_PATHS = ['/login', '/register', '/verify-email', '/forgot-password', '/reset-password', '/auth/', '/share/'];
 
+export function absoluteApiUrl() {
+  const url = new URL(getApiUrl(), globalThis.location?.origin || DEFAULT_DEV_URLS.API);
+  if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) {
+    throw new Error('Invalid API URL');
+  }
+  return url.href.replace(/\/+$/, '');
+}
+
 const API_URL = getApiUrl();
 
 export async function apiRequest(endpoint, options = {}) {
@@ -75,8 +83,8 @@ export async function apiRequest(endpoint, options = {}) {
     'Pragma': 'no-cache',
     'Expires': '0',
     'X-Requested-With': 'XMLHttpRequest', // CSRF Protection
-    'X-WebPulse-App': 'v2_beta',
     ...options.headers,
+    'X-WebPulse-App': 'v2_beta',
   };
 
   const response = await fetch(`${API_URL}${endpoint}`, {

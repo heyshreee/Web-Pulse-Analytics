@@ -1,0 +1,66 @@
+# Test override only. Use with the root Compose file and an empty env file.
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: disposable-only
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-h", "127.0.0.1"]
+      interval: 2s
+      timeout: 2s
+      retries: 25
+  rest:
+    image: postgrest/postgrest:v13.0.7
+    environment:
+      PGRST_DB_URI: postgres://authenticator:local-acceptance@db:5432/postgres
+      PGRST_DB_ANON_ROLE: anon
+      PGRST_JWT_SECRET: ${TEST_REST_SECRET:?fixture secret required}
+      PGRST_LOG_LEVEL: error
+  gateway:
+    image: nginx:alpine
+    volumes:
+      - ./scripts/acceptance/rest.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on: [rest]
+  server: &api
+    image: wp-accept-server
+    command: ["node", "--import=/app/test-mail.mjs", "packages/server/src/server.js"]
+    depends_on: [gateway, redis]
+    environment:
+      NODE_ENV: test
+      CLOUD_MODE: ${CLOUD_MODE:?edition required}
+      WP_RUNTIME: persistent
+      WP_ENVIRONMENT: development
+      WP_SOCKET_REDIS_URL: redis://redis:6379
+      WP_REDIS_REST_URL: https://limits.example.test
+      WP_REDIS_REST_TOKEN: disposable-only
+      RESEND_API_KEY: dummy-transport-only
+      WP_CLEANUP_MODE: external
+      JWT_SECRET: ${TEST_SESSION_SECRET:?fixture secret required}
+      SUPABASE_URL: http://gateway
+      SUPABASE_SERVICE_KEY: ${TEST_REST_JWT:?fixture token required}
+      BILLING_ENABLED: "false"
+      BILLING_HOLD: "true"
+    volumes:
+      - ./scripts/acceptance/test-mail.mjs:/app/test-mail.mjs:ro
+    tmpfs:
+      - /tmp
+  peer:
+    <<: *api
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>{if(!r.ok)process.exit(1)})"]
+      interval: 3s
+      timeout: 4s
+      retries: 25
+  tracker-cdn:
+    image: wp-accept-tracker
+  marketing:
+    image: wp-accept-frontend
+  web-v1:
+    image: wp-accept-frontend
+  web-v2:
+    image: wp-accept-frontend
+networks:
+  default:
+    internal: true

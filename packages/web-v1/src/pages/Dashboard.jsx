@@ -1,3 +1,4 @@
+import { useDeployment } from '../context/deployment';
 import { trackerScriptUrl } from '../utils/snippetGenerator';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useOutletContext, useNavigate, Link } from 'react-router-dom';
@@ -76,6 +77,7 @@ const CustomTrafficTooltip = ({ active, payload, label }) => {
 };
 
 export default function Dashboard() {
+  const { community } = useDeployment();
   const { user, loadUser, usageStats, socket, setIsPageLoading } = useOutletContext();
   const [projects, setProjects] = useState([]);
   const [stats, setStats] = useState(null);
@@ -133,7 +135,7 @@ export default function Dashboard() {
         apiRequest(`/analytics/overview?range=${timeRange}`).catch(() => null)
       ]);
 
-      if (['max', 'enterprise'].includes(String(usageStats?.plan || user?.normalized_plan || '').toLowerCase())) {
+      if ((community || ['max', 'enterprise'].includes(String(usageStats?.plan || user?.normalized_plan || '').toLowerCase()))) {
         Promise.all([
           apiRequest(`/analytics/organization?range=${timeRange}`).catch(() => null),
           apiRequest('/alpha/features').catch(() => null),
@@ -181,7 +183,7 @@ export default function Dashboard() {
         setIsPageLoading?.(false);
       }
     }
-  }, [timeRange, showToast, setIsPageLoading]);
+  }, [timeRange, showToast, setIsPageLoading, community, usageStats?.plan, user?.normalized_plan]);
 
   useEffect(() => {
     if (!user?.id) return;
@@ -354,13 +356,15 @@ export default function Dashboard() {
   }
 
   const totalViewsUsed = stats?.reduce((acc, curr) => acc + (Number(curr.views) || 0), 0) || 0;
-  const viewLimit = Number(usageStats?.monthlyLimit) || 1000;
-  const quotaUsed = Number(usageStats?.totalViews) || totalViewsUsed;
-  const viewPercentage = Math.min(Math.max((quotaUsed / viewLimit) * 100, 0), 100);
+  const viewLimit = Number(usageStats?.monthlyLimit ?? 1000);
+  const ownedProjects = projects.filter(p => p.isOwner !== false);
+  const quotaUsed = usageStats?.totalViews ?? (stats ?? []).filter(p => p.isOwner !== false)
+    .reduce((sum, p) => sum + (Number(p.views) || 0), 0);
+  const viewPercentage = viewLimit ? Math.min(Math.max((quotaUsed / viewLimit) * 100, 0), 100) : 0;
 
-  const projectsUsed = usageStats?.projectCount ?? projects.length;
+  const projectsUsed = usageStats?.projectCount ?? ownedProjects.length;
   const projectLimit = usageStats?.projectLimit ?? 5;
-  const projectLimitReached = projectsUsed >= projectLimit;
+  const projectLimitReached = !community && projectsUsed >= projectLimit;
 
   const openCreateProject = () => {
     if (projectLimitReached) {
@@ -391,8 +395,8 @@ export default function Dashboard() {
   };
 
   const openIntegrationGuide = () => {
-    if (projects.length > 0) {
-      navigate(`/dashboard/projects/${encodeURIComponent(projects[0].name)}/integration`);
+    if (ownedProjects.length > 0) {
+      navigate(`/dashboard/projects/${encodeURIComponent(ownedProjects[0].name)}/integration`);
     } else {
       navigate('/dashboard/projects');
     }
@@ -527,7 +531,7 @@ export default function Dashboard() {
       )}
 
       {/* Quota Warning / Limit Banner (80%, 90%, 100%) */}
-      {viewLimit > 0 && quotaUsed / viewLimit >= 0.8 && (
+      {!community && viewLimit > 0 && quotaUsed / viewLimit >= 0.8 && (
         <div
           className={`wp-panel p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs ${
             quotaUsed >= viewLimit
@@ -568,7 +572,7 @@ export default function Dashboard() {
       )}
 
       {/* Max Workspace: Organization Analytics, Audit Logs & Alpha Flags */}
-      {['max', 'enterprise'].includes(String(usageStats?.plan || user?.normalized_plan || '').toLowerCase()) && (
+      {(community || ['max', 'enterprise'].includes(String(usageStats?.plan || user?.normalized_plan || '').toLowerCase())) && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
           <div className="wp-panel p-3.5 bg-[var(--wp-bg-surface)] space-y-2">
             <div className="flex items-center justify-between">
@@ -677,6 +681,10 @@ export default function Dashboard() {
         </div>
 
         {/* Col 4: Capacity */}
+        {community ? <div className="p-3 sm:p-3.5">
+          <span className="wp-label-section uppercase">Monthly events</span>
+          <div className="wp-kpi-value text-xl tabular-nums">{quotaUsed.toLocaleString()}</div>
+        </div> :
         <div className="p-3 sm:p-3.5 flex flex-col justify-between">
           <div className="flex items-center justify-between text-[11px]">
             <span className="wp-label-section uppercase">Capacity</span>
@@ -703,7 +711,7 @@ export default function Dashboard() {
               Monthly events allowance ({usageStats?.plan ? usageStats.plan.toUpperCase() : 'FREE'})
             </div>
           </div>
-        </div>
+        </div>}
       </div>
 
       {/* 3. Studio Split Workspace (7 / 5 Columns) */}
@@ -792,7 +800,7 @@ export default function Dashboard() {
           </div>
 
           <div className="wp-studio-canvas flex-1 min-h-[380px] relative flex flex-col items-center justify-center p-0 overflow-hidden">
-            {usageStats?.features?.globe_analyze === false ? (
+            {!community && usageStats?.features?.globe_analyze === false ? (
               <div className="w-full h-full min-h-[380px] p-4 flex flex-col justify-between bg-[var(--wp-bg-surface)]">
                 <div className="border border-dashed border-[var(--wp-border-strong)] rounded-lg p-4 text-center space-y-2 bg-[var(--wp-bg-subtle)]">
                   <div className="mx-auto w-8 h-8 rounded-full bg-amber-500/10 border border-amber-500/20 flex items-center justify-center">

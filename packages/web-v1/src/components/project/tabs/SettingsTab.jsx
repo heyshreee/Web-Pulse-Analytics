@@ -1,3 +1,4 @@
+import { useDeployment } from '../../../context/deployment';
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   Settings, Loader2, AlertTriangle, ChevronRight, Save, X, UserPlus, Trash2
@@ -13,6 +14,7 @@ export default function SettingsTab({
   notifications, setNotifications,
   editing, setEditing
 }) {
+  const { community } = useDeployment();
   const { showToast } = useToast();
   const [teamData, setTeamData] = useState({ members: [], invitations: [], used: 1, limit: 1, canInvite: false });
   const [inviteEmail, setInviteEmail] = useState('');
@@ -230,11 +232,11 @@ export default function SettingsTab({
         <div className="wp-panel-header">
           <span className="wp-title-card">Team Access</span>
           <span className="text-[10.5px] font-mono text-[var(--wp-text-muted)]">
-            {teamData.used || 1} / {teamData.limit || 1} Seats
+            {teamData.used || 1}{!community && ` / ${teamData.limit ?? 1}`} Seats
           </span>
         </div>
         <div className="p-3.5 sm:p-4 space-y-3 text-xs">
-          {(teamData.limit || 1) <= 1 ? (
+          {!community && (teamData.limit || 1) <= 1 ? (
             <p className="text-[var(--wp-text-secondary)]">
               Nano includes 1 owner seat. Upgrade to Lite (3 seats) or Pro to invite team members.
             </p>
@@ -257,7 +259,7 @@ export default function SettingsTab({
                   className="h-8 px-2 text-xs font-mono rounded border border-[var(--wp-border-default)] bg-[var(--wp-bg-canvas)]"
                 >
                   <option value="viewer">Viewer</option>
-                  {['max', 'enterprise'].includes(teamData.plan) && (
+                  {(community || ['max', 'enterprise'].includes(teamData.plan)) && (
                     <option value="analyst">Analyst</option>
                   )}
                   <option value="admin">Admin</option>
@@ -288,7 +290,7 @@ export default function SettingsTab({
                           className="h-6 px-1.5 text-[11px] font-mono rounded border border-[var(--wp-border-default)] bg-[var(--wp-bg-canvas)]"
                         >
                           <option value="viewer">viewer</option>
-                          {['max', 'enterprise'].includes(teamData.plan) && (
+                          {(community || ['max', 'enterprise'].includes(teamData.plan)) && (
                             <option value="analyst">analyst</option>
                           )}
                           <option value="admin">admin</option>

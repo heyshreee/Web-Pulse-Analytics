@@ -1,3 +1,4 @@
+import { API_DOMAIN, TRACKER_URL } from '../utils/urls';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -8,7 +9,7 @@ import MarketingShell from '../components/marketing/MarketingShell';
 import Reveal from '../components/marketing/Reveal';
 import CodeSnippet from '../components/marketing/CodeSnippet';
 
-const API_DOMAIN = 'https://api.webpulseanalytics.tech';
+
 
 const navItems = [
     { id: 'overview', label: 'Overview', icon: BookOpen },
@@ -378,7 +379,7 @@ export default function API() {
                                                 <CodePanel
                                                     language="html"
                                                     title="Tracking Snippet"
-                                                    code={`<script src="${API_DOMAIN}/api/v1/track/script.js"></script>\n<script>\n  tracker('init', 'YOUR_TRACKING_ID');\n  tracker('track', 'page_view');\n</script>`}
+                                                    code={`<script src="${TRACKER_URL}" data-api="${API_DOMAIN}/api/v1"></script>\n<script>\n  tracker('init', 'YOUR_TRACKING_ID');\n  tracker('track', 'page_view');\n</script>`}
                                                 />
                                                 <div className="flex items-start gap-3 rounded-[2px] border border-amber-500/20 bg-amber-500/[0.07] p-4">
                                                     <Terminal className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" aria-hidden="true" />

@@ -1,0 +1,58 @@
+.commerce {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  font-size: 12px;
+  color: var(--wp-text-primary);
+}
+.commerce form,
+.commerce-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+}
+.commerce-row {
+  justify-content: space-between;
+  align-items: center;
+  border-top: 1px solid var(--wp-border-default);
+  padding-top: 12px;
+  overflow-wrap: anywhere;
+}
+.commerce label {
+  display: grid;
+  gap: 5px;
+  color: var(--wp-text-secondary);
+  min-width: 0;
+}
+.commerce :is(input, select) {
+  color: var(--wp-text-primary);
+  background: var(--wp-bg-canvas);
+  border: 1px solid var(--wp-border-default);
+  font: inherit;
+  padding: 6px 8px;
+  border-radius: 5px;
+  min-width: 0;
+}
+.commerce :is(input, select, button):focus-visible {
+  outline: 2px solid var(--wp-focus-ring, var(--wp-text-primary));
+  outline-offset: 2px;
+}
+.commerce button {
+  min-height: 32px;
+  padding: 6px 12px;
+}
+.commerce button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.commerce [role='status']:empty {
+  display: none;
+}
+@media (max-width: 768px) {
+  .commerce form,
+  .commerce-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

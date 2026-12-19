@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { useDeployment, canManageBilling } from '../context/deployment';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import {
     LayoutDashboard,
@@ -262,16 +263,19 @@ export default function Layout() {
         }
     };
 
+    const deployment = useDeployment();
+    const { cloud } = deployment;
     const navItems = [
         { path: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
         { path: '/dashboard/projects', label: 'Projects', icon: Folder },
         { path: '/dashboard/activity', label: 'Activity Log', icon: Activity },
         { path: '/dashboard/api-key', label: 'API Keys', icon: Key },
-        { path: '/dashboard/billing', label: 'Billing', icon: CreditCard },
+        ...(cloud ? [{ path: '/dashboard/billing', label: 'Billing', icon: CreditCard }] : []),
+        ...(canManageBilling(deployment,user) ? [{ path: '/dashboard/admin', label: 'Administration', icon: Key }] : []),
     ];
 
     const formatUsagePercent = (used, limit) => {
-        if (!limit || limit === 0) return '0%';
+        if (!Number.isFinite(used) || !limit) return '—';
         const pct = (used / limit) * 100;
         if (pct > 0 && pct < 0.1) return '<0.1%';
         return `${Math.round(pct)}%`;
@@ -357,8 +361,8 @@ export default function Layout() {
         );
     }
 
-    const usagePercentage = Math.min((usageStats.totalViews / usageStats.monthlyLimit) * 100, 100);
-    const storagePct = Math.min((usageStats.storageUsed / usageStats.storageLimit) * 100, 100);
+    const usagePercentage = usageStats.monthlyLimit ? Math.min(((usageStats.totalViews ?? 0) / usageStats.monthlyLimit) * 100, 100) : 0;
+    const storagePct = usageStats.storageLimit ? Math.min(((usageStats.storageUsed ?? 0) / usageStats.storageLimit) * 100, 100) : 0;
 
     const formatBytes = (bytes) => {
         if (!bytes || bytes === 0) return '0.0 MB';
@@ -423,7 +427,7 @@ export default function Layout() {
 
                     {user && (
                         <div className="flex items-center gap-2 pl-1 border-l border-[var(--wp-border-subtle)] ml-1">
-                            <Link
+                            {cloud && <Link
                                 to="/dashboard/billing"
                                 className="wp-metric-mono text-[10px] uppercase font-semibold px-2 py-0.5 rounded border border-[var(--wp-border-default)] bg-[var(--wp-bg-surface)] text-[var(--wp-text-secondary)] hover:text-[var(--wp-text-primary)] hover:border-[var(--wp-border-strong)] transition-all inline-flex items-center gap-1.5 select-none"
                                 title="Subscription plan — click to manage in Billing"
@@ -434,7 +438,7 @@ export default function Layout() {
                                         : 'bg-[var(--wp-text-muted)]'
                                 }`} />
                                 <span>{(user.plan || usageStats?.plan || 'Free').toUpperCase()}</span>
-                            </Link>
+                            </Link>}
 
                             <div className="relative group">
                                 <button className="h-7 w-7 rounded-full border border-[var(--wp-border-default)] bg-[var(--wp-bg-subtle)] flex items-center justify-center text-[var(--wp-text-primary)] overflow-hidden hover:border-[var(--wp-border-strong)] transition-all">
@@ -450,13 +454,13 @@ export default function Layout() {
                                 <div className="absolute right-0 mt-2 w-48 bg-[var(--wp-bg-surface)] border border-[var(--wp-border-default)] rounded-md shadow-2xl py-1 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all origin-top-right z-50">
                                     <div className="px-3 py-1.5 border-b border-[var(--wp-border-subtle)]">
                                         <p className="text-xs font-medium text-[var(--wp-text-primary)] truncate">{user.email}</p>
-                                        <p className="text-[10.5px] text-[var(--wp-text-muted)] font-mono flex items-center gap-1 mt-0.5">
+                                        {cloud && <p className="text-[10.5px] text-[var(--wp-text-muted)] font-mono flex items-center gap-1 mt-0.5">
                                             <span className="wp-live-dot" />
                                             {user.plan ? user.plan.toUpperCase() : 'FREE'} PLAN
-                                        </p>
+                                        </p>}
                                     </div>
                                     <Link to="/dashboard/settings" className="block px-3 py-1.5 text-xs text-[var(--wp-text-secondary)] hover:text-[var(--wp-text-primary)] hover:bg-[var(--wp-bg-hover)]">Profile Settings</Link>
-                                    <Link to="/dashboard/billing" className="block px-3 py-1.5 text-xs text-[var(--wp-text-secondary)] hover:text-[var(--wp-text-primary)] hover:bg-[var(--wp-bg-hover)]">Billing</Link>
+                                    {cloud && <Link to="/dashboard/billing" className="block px-3 py-1.5 text-xs text-[var(--wp-text-secondary)] hover:text-[var(--wp-text-primary)] hover:bg-[var(--wp-bg-hover)]">Billing</Link>}
                                     <div className="my-1 border-t border-[var(--wp-border-subtle)]" />
                                     <button
                                         onClick={handleLogout}
@@ -487,7 +491,7 @@ export default function Layout() {
                                         { path: '/dashboard/projects', labelWidth: 'w-16', isRoute: location.pathname.startsWith('/dashboard/projects') },
                                         { path: '/dashboard/activity', labelWidth: 'w-24', isRoute: location.pathname === '/dashboard/activity' },
                                         { path: '/dashboard/api-key', labelWidth: 'w-16', isRoute: location.pathname === '/dashboard/api-key' },
-                                        { path: '/dashboard/billing', labelWidth: 'w-14', isRoute: location.pathname === '/dashboard/billing' },
+                                        ...(cloud ? [{ path: '/dashboard/billing', labelWidth: 'w-14', isRoute: location.pathname === '/dashboard/billing' }] : []),
                                     ].map((item, idx) => (
                                         <div
                                             key={idx}
@@ -559,7 +563,7 @@ export default function Layout() {
                     </div>
 
                     {/* Recessed Capacity Card */}
-                    <div className="border border-[var(--wp-border-default)] rounded-md p-2.5 space-y-2 bg-[var(--wp-bg-surface)] shrink-0 mt-2">
+                    {cloud && <div className="border border-[var(--wp-border-default)] rounded-md p-2.5 space-y-2 bg-[var(--wp-bg-surface)] shrink-0 mt-2">
                         {isSidebarBusy ? (
                             <div className="space-y-2.5 animate-pulse" aria-label="Loading capacity">
                                 <div>
@@ -619,7 +623,7 @@ export default function Layout() {
                                 </Link>
                             </>
                         )}
-                    </div>
+                    </div>}
                 </aside>
             )}
 

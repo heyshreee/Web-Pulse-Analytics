@@ -33,6 +33,7 @@ export default function ProjectHeader({ project, onShowShare }) {
           )}
         </div>
       </div>
+      {project.isOwner === false ? <span className="text-xs">Shared · {project.memberRole}</span> : (
       <button
         onClick={onShowShare}
         className="wp-btn wp-btn-secondary h-7 px-2.5 text-xs gap-1.5 self-start sm:self-auto"
@@ -40,6 +41,7 @@ export default function ProjectHeader({ project, onShowShare }) {
         <Share2 className="h-3.5 w-3.5" />
         Share
       </button>
+      )}
     </div>
   );
 }

@@ -54,40 +54,29 @@ export const createApiKey = asyncHandler(async (req, res) => {
   res.status(201).json({ key: safeKey, apiKey: raw });
 });
 
+async function revokeActiveKey(projectId, keyId) {
+  const { data, error } = await supabase.from('api_keys')
+    .update({ revoked_at: new Date().toISOString() })
+    .eq('id', keyId)
+    .eq('project_id', projectId)
+    .is('revoked_at', null)
+    .select('id, name')
+    .maybeSingle();
+  if (error) throw new AppError(503, 'API key revocation unavailable');
+  if (!data) throw AppError.notFound('Active API key not found');
+  return data;
+}
+
 export const rotateApiKey = asyncHandler(async (req, res) => {
   const project = await resolveAuthorizedProject(req.params.id, req.user.id, 'admin');
   const { keyId } = req.params;
 
-  const { data: existing } = await supabase
-    .from('api_keys')
-    .select('id, name')
-    .eq('id', keyId)
-    .eq('project_id', project.id)
-    .maybeSingle();
-
-  if (!existing) {
-    throw AppError.notFound('API key not found');
-  }
-
-  await supabase
-    .from('api_keys')
-    .update({ revoked_at: new Date().toISOString() })
-    .eq('id', keyId)
-    .eq('project_id', project.id);
-
   const { raw, prefix, hash } = generateSecretApiKey();
-  const { data: created, error } = await supabase
-    .from('api_keys')
-    .insert({
-      project_id: project.id,
-      name: `${existing.name || 'API Key'} (rotated)`,
-      key_prefix: prefix,
-      key_hash: hash,
-    })
-    .select('id, project_id, name, key_prefix, expires_at, revoked_at, created_at')
-    .single();
-
-  if (error) throw error;
+  const { data: created, error } = await supabase.rpc('rotate_project_api_key', {
+    p_project: project.id, p_actor: req.user.id, p_key: keyId, p_prefix: prefix, p_hash: hash,
+  });
+  if (error) throw new AppError(503, 'API key rotation unavailable');
+  if (!created) throw AppError.notFound('Active API key not found');
 
   await logAction(
     req.user.id,
@@ -104,22 +93,7 @@ export const revokeApiKey = asyncHandler(async (req, res) => {
   const project = await resolveAuthorizedProject(req.params.id, req.user.id, 'admin');
   const { keyId } = req.params;
 
-  const { data: existing } = await supabase
-    .from('api_keys')
-    .select('id')
-    .eq('id', keyId)
-    .eq('project_id', project.id)
-    .maybeSingle();
-
-  if (!existing) {
-    throw AppError.notFound('API key not found');
-  }
-
-  await supabase
-    .from('api_keys')
-    .update({ revoked_at: new Date().toISOString() })
-    .eq('id', keyId)
-    .eq('project_id', project.id);
+  await revokeActiveKey(project.id, keyId);
 
   await logAction(
     req.user.id,

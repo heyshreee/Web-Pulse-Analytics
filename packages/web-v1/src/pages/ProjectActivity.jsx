@@ -1,3 +1,4 @@
+import { useDeployment } from '../context/deployment';
 import { useState, useEffect } from 'react';
 import { useParams, useOutletContext, useNavigate } from 'react-router-dom';
 import {
@@ -38,6 +39,7 @@ export default function ProjectActivity() {
     const [totalLogs, setTotalLogs] = useState(0);
     const [isLive, setIsLive] = useState(false);
     const { showToast } = useToast();
+  const { community } = useDeployment();
     const { socket, user, setIsPageLoading } = useOutletContext() || {}; // Get user to check plan
 
     useEffect(() => {
@@ -78,7 +80,7 @@ export default function ProjectActivity() {
             let projectId = project?.id;
             if (idOrName && !projectId) {
                 const p = await apiRequest(`/projects/${encodeURIComponent(idOrName)}`);
-                if (idOrName === p.id) {
+                if (p.isOwner !== false && idOrName === p.id) {
                     navigate(`/dashboard/projects/${encodeURIComponent(p.name)}/activity`, { replace: true });
                 }
                 setProject(p);
@@ -130,7 +132,8 @@ export default function ProjectActivity() {
         );
     };
 
-    const canExportCsv = user?.entitlements?.features?.csv_export ?? (user?.plan && !['nano', 'free'].includes(String(user.plan).toLowerCase()));
+    const canExportCsv = community || (user?.entitlements?.features?.csv_export ?? (user?.plan && !['nano','free'].includes(user.plan)));
+    const canStream = community || (user?.entitlements?.features?.live_visitor_logs ?? ['pro','max','enterprise'].includes(user?.plan));
 
     const handleExport = () => {
         if (!canExportCsv) {
@@ -208,7 +211,7 @@ export default function ProjectActivity() {
                 </div>
                 <button
                     onClick={() => {
-                        if (user?.plan === 'pro') {
+                        if (canStream) {
                             setIsLive(!isLive);
                             if (!isLive) showToast('Live stream enabled', 'success');
                         } else {
@@ -220,11 +223,11 @@ export default function ProjectActivity() {
                             ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30'
                             : 'wp-btn-secondary'
                     }`}
-                    title={user?.plan === 'pro' ? 'Toggle Live Mode' : 'Upgrade to Pro for Live Mode'}
+                    title={canStream ? 'Toggle Live Mode' : 'Upgrade to Pro for Live Mode'}
                 >
                     {isLive ? <span className="wp-live-dot" /> : <Zap className="h-3.5 w-3.5" />}
                     <span>{isLive ? 'Live Streaming' : 'Go Live'}</span>
-                    {user?.plan !== 'pro' && (
+                    {!canStream && (
                         <span className="text-[9.5px] font-mono px-1 py-0.2 rounded bg-[var(--wp-bg-subtle)] border border-[var(--wp-border-subtle)] ml-0.5">
                             PRO
                         </span>

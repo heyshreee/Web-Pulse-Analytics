@@ -1,6 +1,9 @@
+import { isUuid } from '../utils/uuid.js';
+import { memberRoom } from '../socket/projectRooms.js';
 import crypto from 'crypto';
 import supabase from '../config/supabase.js';
-import { getPlanConfig, normalizePlanId } from '../config/plans.js';
+import { env } from '../config/env.js';
+import { policyFor } from '../services/entitlementPolicy.js';
 import { resolveAuthorizedProject } from '../utils/projectAuth.js';
 import ActivityLogService from '../services/activity.service.js';
 import NotificationService from '../services/notification.service.js';
@@ -12,23 +15,74 @@ function hashInviteToken(rawToken) {
   return crypto.createHash('sha256').update(String(rawToken)).digest('hex');
 }
 
+async function invitationPolicy(ownerId) {
+  let owner = null;
+  if (env.cloudMode) {
+    const { data, error } = await supabase.from('users')
+      .select('plan, custom_limits').eq('id', ownerId).single();
+    if (error || !data?.plan) throw new AppError(503, 'Owner unavailable');
+    owner = data;
+  }
+  const policy = policyFor(owner);
+  return {
+    snapshot: { plan: owner?.plan ?? null, custom_limits: owner?.custom_limits ?? null },
+    limit: policy.limits.team_members,
+    enabled: policy.features.team_collaboration,
+    analyst: policy.features.analyst_role,
+  };
+}
+
+async function transition(projectId, actor, action, options) {
+  const { data, error } = await supabase.rpc('transition_project_invitation', {
+    p_project: projectId, p_actor: actor, p_action: action, p_hash: null,
+    p_invitation: null, p_email: null, p_role: null, p_policy: null, ...options,
+  });
+  if (error || !data) throw new AppError(503, 'Invitation change unavailable');
+  switch (data.error) {
+    case 'missing': throw AppError.notFound('Invitation not found', 'INVITATION_NOT_FOUND');
+    case 'inactive': throw AppError.badRequest('Invitation is no longer pending', 'INVITATION_INACTIVE');
+    case 'expired': throw AppError.badRequest('Invitation has expired', 'INVITATION_EXPIRED');
+    case 'forbidden': throw AppError.forbidden('Invitation not permitted');
+    case 'limit': throw AppError.limitExceeded('Project team member limit reached.');
+    case 'duplicate': throw AppError.conflict('Member or pending invitation already exists');
+    case 'stale': throw AppError.conflict('Team policy changed. Please retry.');
+    case undefined: return data;
+    default: throw new AppError(503, 'Invitation change unavailable');
+  }
+}
+
 export const getProjectMembers = asyncHandler(async (req, res) => {
   const project = await resolveAuthorizedProject(req.params.id, req.user.id, 'viewer');
 
   const ownerId = project.owner_id || project.user_id;
-  const { data: ownerUser } = await supabase
-    .from('users')
-    .select('plan, email, name')
-    .eq('id', ownerId)
-    .maybeSingle();
+  let plan = null;
+  let planConfig = null;
+  let limit = null;
+  let ownerUser = null;
 
-  const plan = normalizePlanId(ownerUser?.plan || req.user.plan || 'nano');
-  const planConfig = getPlanConfig(plan);
-  const limit = planConfig.limits.team_members;
+  if (env.cloudMode) {
+    const { data: ownerData } = await supabase
+      .from('users')
+      .select('plan, custom_limits, email, name')
+      .eq('id', ownerId)
+      .maybeSingle();
+    ownerUser = ownerData;
+    if (!ownerUser?.plan) throw new AppError(503, 'Owner unavailable');
+    planConfig = policyFor(ownerUser);
+    plan = planConfig.plan_id;
+    limit = planConfig.limits.team_members;
+  } else {
+    const { data: ownerData } = await supabase
+      .from('users')
+      .select('email, name')
+      .eq('id', ownerId)
+      .maybeSingle();
+    ownerUser = ownerData;
+  }
 
   const { data: members, error } = await supabase
     .from('project_members')
-    .select('*')
+    .select('id, project_id, user_id, role, status, created_at')
     .eq('project_id', project.id)
     .order('created_at', { ascending: true });
 
@@ -47,15 +101,15 @@ export const getProjectMembers = asyncHandler(async (req, res) => {
           },
         ];
 
-  const { data: invitations } = await supabase
+  const { data: invitations } = project.memberRole !== 'owner' ? { data: [] } : await supabase
     .from('project_invitations')
     .select('id, invited_email, role, status, expires_at, created_at')
     .eq('project_id', project.id)
     .eq('status', 'pending')
     .order('created_at', { ascending: false });
 
-  const pendingList = Array.isArray(invitations) ? invitations : [];
-  const usedSeats = normalizedMembers.length + pendingList.length;
+  const pendingList = (invitations ?? []).filter(inv => Date.parse(inv.expires_at) > Date.now());
+  const usedSeats = 1 + normalizedMembers.filter(m => m.status === 'active' && m.user_id !== ownerId).length + pendingList.length;
 
   res.json({
     members: normalizedMembers,
@@ -64,8 +118,7 @@ export const getProjectMembers = asyncHandler(async (req, res) => {
     limit,
     canInvite:
       project.memberRole === 'owner' &&
-      Boolean(planConfig.features.team_collaboration) &&
-      usedSeats < limit,
+      (!env.cloudMode || (Boolean(planConfig?.features?.team_collaboration) && (limit == null || usedSeats < limit))),
     plan,
     currentRole: project.memberRole,
   });
@@ -75,25 +128,29 @@ export const inviteProjectMember = asyncHandler(async (req, res) => {
   const project = await resolveAuthorizedProject(req.params.id, req.user.id, 'owner');
   const { email, role = 'viewer' } = req.body || {};
 
-  const plan = normalizePlanId(req.user.plan || 'nano');
-  const planConfig = getPlanConfig(plan);
-  const seatLimit = planConfig.limits.team_members;
+  let plan = null;
+  let seatLimit = null;
+  if (env.cloudMode) {
+    plan = policyFor(req.user).plan_id;
+    const planConfig = policyFor(req.user);
+    seatLimit = planConfig.limits.team_members;
 
-  if (!planConfig.features.team_collaboration || seatLimit <= 1) {
-    throw AppError.forbidden(
-      `Team invitations are not enabled on the ${planConfig.name} plan (maximum ${seatLimit} team member). Upgrade to Lite or higher to invite collaborators.`,
-      'TEAM_LIMIT_REACHED',
-      {
-        used: 1,
-        limit: seatLimit,
-        plan,
-        upgradeRequired: true,
-      }
-    );
+    if (!planConfig.features.team_collaboration || seatLimit <= 1) {
+      throw AppError.forbidden(
+        `Team invitations are not enabled on the ${planConfig.name} plan (maximum ${seatLimit} team member). Upgrade to Lite or higher to invite collaborators.`,
+        'TEAM_LIMIT_REACHED',
+        {
+          used: 1,
+          limit: seatLimit,
+          plan,
+          upgradeRequired: true,
+        }
+      );
+    }
   }
 
   // Strictly forbid role escalation to 'owner'
-  const allowedRoles = ['max', 'enterprise'].includes(plan)
+  const allowedRoles = !env.cloudMode || policyFor(req.user).features.analyst_role
     ? ['admin', 'analyst', 'viewer']
     : ['admin', 'viewer'];
   if (!allowedRoles.includes(role)) {
@@ -112,64 +169,15 @@ export const inviteProjectMember = asyncHandler(async (req, res) => {
     throw AppError.badRequest('You cannot invite yourself to your own project');
   }
 
-  const { data: existingMembers } = await supabase
-    .from('project_members')
-    .select('id, user_id')
-    .eq('project_id', project.id);
-
-  const { data: pendingInvites } = await supabase
-    .from('project_invitations')
-    .select('id, invited_email')
-    .eq('project_id', project.id)
-    .eq('status', 'pending');
-
-  const activeCount = Math.max(1, existingMembers?.length || 1);
-  const pendingCount = pendingInvites?.length || 0;
-  const usedSeats = activeCount + pendingCount;
-
-  if (usedSeats >= seatLimit) {
-    throw AppError.limitExceeded(
-      `Team member limit reached (${usedSeats}/${seatLimit} on ${plan} plan). Upgrade your plan to add more members.`
-    );
-  }
-
-  if (pendingInvites?.some((inv) => String(inv.invited_email).toLowerCase() === normalizedEmail)) {
-    throw AppError.conflict('An active invitation is already pending for this email');
-  }
-
-  const { data: invitedUser } = await supabase
-    .from('users')
-    .select('id, email, name')
-    .eq('email', normalizedEmail)
-    .maybeSingle();
-
-  if (invitedUser && existingMembers?.some((m) => m.user_id === invitedUser.id)) {
-    throw AppError.conflict('User is already a member of this project');
-  }
-
   const rawToken = crypto.randomBytes(24).toString('hex');
-  const tokenHash = hashInviteToken(rawToken);
-  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+  const { invitation, recipient } = await transition(project.id, req.user.id, 'create', {
+    p_hash: hashInviteToken(rawToken), p_email: normalizedEmail, p_role: role,
+    p_policy: await invitationPolicy(project.owner_id || project.user_id),
+  });
 
-  const { data: invitation, error } = await supabase
-    .from('project_invitations')
-    .insert({
-      project_id: project.id,
-      invited_by: req.user.id,
-      invited_email: normalizedEmail,
-      role,
-      token_hash: tokenHash,
-      status: 'pending',
-      expires_at: expiresAt,
-    })
-    .select('id, project_id, invited_email, role, status, expires_at, created_at')
-    .single();
-
-  if (error) throw error;
-
-  if (invitedUser) {
+  if (recipient) {
     await NotificationService.create(
-      invitedUser.id,
+      recipient,
       'Project Invitation',
       `You were invited to join "${project.name}" as ${role}.`,
       'info'
@@ -180,10 +188,10 @@ export const inviteProjectMember = asyncHandler(async (req, res) => {
     project.id,
     req.user.id,
     'team.invitation_created',
-    `Invited ${normalizedEmail} as ${role}`,
+    `Invitation created for role ${role}`,
     'success',
     req.ip,
-    { invited_email: normalizedEmail, role }
+    { role }
   );
 
   res.status(201).json({
@@ -192,180 +200,80 @@ export const inviteProjectMember = asyncHandler(async (req, res) => {
   });
 });
 
+async function respond(req, action) {
+  const token = req.params.token || req.body?.token;
+  if (!token) throw AppError.badRequest('Invitation token is required');
+  const hash = hashInviteToken(token);
+  // Discover the lock target only. The transaction verifies the token, actor and state.
+  const { data, error } = await supabase.from('project_invitations')
+    .select('project_id').eq('token_hash', hash).maybeSingle();
+  if (error) throw new AppError(503, 'Invitation lookup unavailable');
+  if (!data) throw AppError.notFound('Invitation not found', 'INVITATION_NOT_FOUND');
+  let policy = null;
+  if (action === 'accept') {
+    const { data: project, error: lookupError } = await supabase.from('projects')
+      .select('owner_id, user_id').eq('id', data.project_id).single();
+    if (lookupError || !project) throw new AppError(503, 'Project unavailable');
+    policy = await invitationPolicy(project.owner_id || project.user_id);
+  }
+  return transition(data.project_id, req.user.id, action, { p_hash: hash, p_policy: policy });
+}
+
 export const acceptProjectInvitation = asyncHandler(async (req, res) => {
-  const rawToken = req.params.token || req.body?.token;
-  if (!rawToken) {
-    throw AppError.badRequest('Invitation token is required');
-  }
-
-  const tokenHash = hashInviteToken(rawToken);
-  const { data: invitation, error } = await supabase
-    .from('project_invitations')
-    .select('*')
-    .eq('token_hash', tokenHash)
-    .maybeSingle();
-
-  if (error) throw error;
-  if (!invitation) {
-    throw AppError.notFound('Invitation not found or invalid', 'INVITATION_NOT_FOUND');
-  }
-
-  if (invitation.status !== 'pending') {
-    throw AppError.badRequest(`Invitation has already been ${invitation.status}`, 'INVITATION_INACTIVE');
-  }
-
-  if (new Date(invitation.expires_at) <= new Date()) {
-    await supabase
-      .from('project_invitations')
-      .update({ status: 'expired' })
-      .eq('id', invitation.id);
-    throw AppError.badRequest('Invitation has expired', 'INVITATION_EXPIRED');
-  }
-
-  if (
-    req.user.email &&
-    String(invitation.invited_email).toLowerCase() !== String(req.user.email).toLowerCase()
-  ) {
-    throw AppError.forbidden('This invitation belongs to a different email address', 'FORBIDDEN');
-  }
-
-  const { data: project } = await supabase
-    .from('projects')
-    .select('id, name, user_id, owner_id')
-    .eq('id', invitation.project_id)
-    .single();
-
-  if (!project) {
-    throw AppError.notFound('Project not found');
-  }
-
-  const ownerId = project.owner_id || project.user_id;
-  const { data: owner } = await supabase
-    .from('users')
-    .select('plan')
-    .eq('id', ownerId)
-    .single();
-
-  const plan = normalizePlanId(owner?.plan || 'nano');
-  const seatLimit = getPlanConfig(plan).limits.team_members;
-
-  const { data: existingMembers } = await supabase
-    .from('project_members')
-    .select('id, user_id')
-    .eq('project_id', project.id);
-
-  const usedSeats = Math.max(1, existingMembers?.length || 1);
-  if (usedSeats >= seatLimit && !existingMembers?.some((m) => m.user_id === req.user.id)) {
-    throw AppError.limitExceeded(`Project team member limit (${seatLimit}) has been reached.`);
-  }
-
-  const assignedRole = ['admin', 'analyst', 'viewer'].includes(invitation.role)
-    ? invitation.role
-    : 'viewer';
-
-  const { data: member, error: memErr } = await supabase
-    .from('project_members')
-    .upsert(
-      {
-        project_id: project.id,
-        user_id: req.user.id,
-        role: assignedRole,
-        status: 'active',
-      },
-      { onConflict: 'project_id,user_id' }
-    )
-    .select('*')
-    .single();
-
-  if (memErr) throw memErr;
-
-  await supabase
-    .from('project_invitations')
-    .update({ status: 'accepted', responded_at: new Date().toISOString() })
-    .eq('id', invitation.id);
-
+  const { member } = await respond(req, 'accept');
   await ActivityLogService.log(
-    project.id,
-    req.user.id,
-    'team.invitation_accepted',
-    `${req.user.email} accepted invitation as ${assignedRole}`,
-    'success',
-    req.ip,
-    { role: assignedRole }
+    member.project_id, req.user.id, 'team.invitation_accepted',
+    `Invitation accepted for role ${member.role}`, 'success', req.ip, { role: member.role }
   );
-
-  res.json({ success: true, member, role: assignedRole, projectId: project.id });
+  res.json({ success: true, member, role: member.role, projectId: member.project_id });
 });
 
 export const rejectProjectInvitation = asyncHandler(async (req, res) => {
-  const rawToken = req.params.token || req.body?.token;
-  if (!rawToken) {
-    throw AppError.badRequest('Invitation token is required');
-  }
-
-  const tokenHash = hashInviteToken(rawToken);
-  const { data: invitation } = await supabase
-    .from('project_invitations')
-    .select('*')
-    .eq('token_hash', tokenHash)
-    .maybeSingle();
-
-  if (!invitation) {
-    throw AppError.notFound('Invitation not found', 'INVITATION_NOT_FOUND');
-  }
-
-  if (
-    req.user.email &&
-    String(invitation.invited_email).toLowerCase() !== String(req.user.email).toLowerCase()
-  ) {
-    throw AppError.forbidden('This invitation belongs to a different email address');
-  }
-
-  await supabase
-    .from('project_invitations')
-    .update({ status: 'rejected', responded_at: new Date().toISOString() })
-    .eq('id', invitation.id);
-
-  res.json({ success: true, status: 'rejected' });
+  const { status } = await respond(req, 'reject');
+  res.json({ success: true, status });
 });
 
 export const revokeProjectInvitation = asyncHandler(async (req, res) => {
   const project = await resolveAuthorizedProject(req.params.id, req.user.id, 'owner');
-  const { invitationId } = req.params;
-
-  const { data: invitation } = await supabase
-    .from('project_invitations')
-    .select('id, status')
-    .eq('id', invitationId)
-    .eq('project_id', project.id)
-    .maybeSingle();
-
-  if (!invitation) {
-    throw AppError.notFound('Invitation not found');
-  }
-
-  await supabase
-    .from('project_invitations')
-    .update({ status: 'revoked', responded_at: new Date().toISOString() })
-    .eq('id', invitationId)
-    .eq('project_id', project.id);
-
-  res.json({ success: true, status: 'revoked' });
+  if (!isUuid(req.params.invitationId)) throw AppError.badRequest('Invalid invitation ID');
+  const { status } = await transition(project.id, req.user.id, 'revoke', {
+    p_invitation: req.params.invitationId,
+  });
+  res.json({ success: true, status });
 });
+
+async function resolveMutableMember(project, targetId) {
+  if (!isUuid(targetId)) throw AppError.badRequest('Invalid project member ID');
+  const { data, error } = await supabase.from('project_members')
+    .select('id, user_id, role')
+    .eq('project_id', project.id)
+    .or(`user_id.eq.${targetId},id.eq.${targetId}`)
+    .maybeSingle();
+  if (error) throw new AppError(503, 'Member lookup unavailable');
+  if (!data) throw AppError.notFound('Project member not found');
+  if (data.role === 'owner' || data.user_id === project.user_id || data.user_id === project.owner_id) {
+    throw AppError.forbidden('The project owner cannot be changed', 'PRIVILEGE_ESCALATION_BLOCKED');
+  }
+  return data;
+}
 
 export const removeProjectMember = asyncHandler(async (req, res) => {
   const project = await resolveAuthorizedProject(req.params.id, req.user.id, 'owner');
   const targetId = req.params.memberId || req.params.memberUserId;
 
-  if (targetId === req.user.id || targetId === project.user_id || targetId === project.owner_id) {
-    throw AppError.badRequest('The project owner cannot be removed');
-  }
-
-  await supabase
-    .from('project_members')
+  const member = await resolveMutableMember(project, targetId);
+  const { data, error } = await supabase.from('project_members')
     .delete()
     .eq('project_id', project.id)
-    .or(`user_id.eq.${targetId},id.eq.${targetId}`);
+    .eq('id', member.id)
+    .eq('user_id', member.user_id)
+    .select('id')
+    .maybeSingle();
+  if (error) throw new AppError(503, 'Member removal unavailable');
+  if (!data) throw AppError.notFound('Project member not found');
+
+  const room = memberRoom(project.id, member.id);
+  global.io?.in(room).socketsLeave(room);
 
   await ActivityLogService.log(
     project.id,
@@ -386,9 +294,8 @@ export const updateProjectMemberRole = asyncHandler(async (req, res) => {
   const project = await resolveAuthorizedProject(req.params.id, req.user.id, 'owner');
   const targetId = req.params.memberId || req.params.memberUserId;
   const { role } = req.body || {};
-  const plan = normalizePlanId(req.user.plan || 'nano');
 
-  const allowedRoles = ['max', 'enterprise'].includes(plan)
+  const allowedRoles = !env.cloudMode || policyFor(req.user).features.analyst_role
     ? ['admin', 'analyst', 'viewer']
     : ['admin', 'viewer'];
 
@@ -399,21 +306,17 @@ export const updateProjectMemberRole = asyncHandler(async (req, res) => {
     );
   }
 
-  if (targetId === req.user.id || targetId === project.user_id || targetId === project.owner_id) {
-    throw AppError.forbidden('The project owner role cannot be modified', 'PRIVILEGE_ESCALATION_BLOCKED');
-  }
-
+  const member = await resolveMutableMember(project, targetId);
   const { data: updated, error } = await supabase
     .from('project_members')
     .update({ role })
     .eq('project_id', project.id)
-    .or(`user_id.eq.${targetId},id.eq.${targetId}`)
-    .select('*')
-    .single();
-
-  if (error || !updated) {
-    throw AppError.notFound('Project member not found');
-  }
+    .eq('id', member.id)
+    .eq('user_id', member.user_id)
+    .select('id, project_id, user_id, role, status, created_at')
+    .maybeSingle();
+  if (error) throw new AppError(503, 'Member update unavailable');
+  if (!updated) throw AppError.notFound('Project member not found');
 
   await logAction(
     req.user.id,

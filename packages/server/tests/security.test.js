@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 // Safe placeholders must be set before importing the app. dotenv does not
 // override existing variables, so a local backend/.env cannot leak into tests.
 process.env.NODE_ENV = 'test';
+process.env.CLOUD_MODE = 'true';
 process.env.JWT_SECRET = 'test-only-secret';
 process.env.SUPABASE_URL = 'https://example.supabase.co';
 process.env.SUPABASE_SERVICE_KEY = 'test-only-service-key';
@@ -300,7 +301,16 @@ test('Socket.IO authentication validates session purpose and accepts both cookie
   assert.equal((await resolveSession({ headers: { cookie: 'token=' + sessionToken } })).status, 503);
 });
 
-test('Socket.IO join_project denies access if user does not own the project', async () => {
+test('Socket.IO join_project denies access if user does not own the project', async t => {
+  const { default: db } = await import('../src/config/supabase.js');
+  const reads = [];
+  t.mock.method(db, 'from', table => ({
+    select() { return this; },
+    eq(key, value) { reads.push([table, key, value]); return this; },
+    async maybeSingle() {
+      return { data: table === 'projects' ? { user_id: 'other', owner_id: 'other' } : null };
+    },
+  }));
   const { default: setupVisitorSocket } = await import('../src/socket/visitorSocket.js');
 
   let connectionHandler;
@@ -335,6 +345,11 @@ test('Socket.IO join_project denies access if user does not own the project', as
 
   assert.equal(joinedRoom, null, 'Socket must not join room for unowned project');
   assert.equal(callbackResponse?.error, 'UNAUTHORIZED');
+  assert.deepEqual(reads, [
+    ['projects', 'id', 'project-unowned-victim'],
+    ['project_members', 'project_id', 'project-unowned-victim'],
+    ['project_members', 'user_id', 'user-alice'],
+  ]);
 });
 
 test('Credential rate limiter normalizes email across casing and whitespace', async () => {

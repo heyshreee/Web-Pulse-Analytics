@@ -40,7 +40,8 @@ export default function Settings() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { user, loadUser } = useOutletContext() || {};
-  const { projects, selectedProjectId, setSelectedProjectId, refreshProjects } = useProject();
+  const { projects: accessible, selectedProjectId, setSelectedProjectId, refreshProjects } = useProject();
+  const projects = useMemo(() => accessible.filter(p => p.isOwner !== false), [accessible]);
 
   const [activeSection, setActiveSection] = useState(
     tab && SECTIONS.some((s) => s.id === tab) ? tab : 'general'
@@ -58,7 +59,7 @@ export default function Settings() {
   // Honour ?project=<id> deep links.
   useEffect(() => {
     const requested = searchParams.get('project');
-    if (requested && projects.some((p) => p.id === requested)) {
+    if (requested) {
       setProjectId(requested);
     }
   }, [searchParams, projects]);
@@ -115,9 +116,10 @@ export default function Settings() {
           <select
             id="settings-project"
             className="select"
-            value={projectId}
+            value={activeProject?.id || ''}
             onChange={(e) => handleProjectChange(e.target.value)}
           >
+            {!activeProject && <option value="" disabled>Select a project you own</option>}
             {projects.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
@@ -144,13 +146,13 @@ export default function Settings() {
         </nav>
 
         <div className="space-y-6" style={{ minWidth: 0 }}>
-          {isProjectScoped && projects.length === 0 ? (
+          {isProjectScoped && !activeProject ? (
             <Card>
               <CardBody>
                 <EmptyState
                   icon="folder"
-                  title="No projects yet"
-                  text="Create a project first, then come back to configure its settings."
+                  title="Select a project you own"
+                  text="Only owners can configure project settings."
                 />
               </CardBody>
             </Card>

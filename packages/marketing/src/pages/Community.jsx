@@ -1,3 +1,4 @@
+import { getCanonicalAppUrl } from '../utils/urls';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -50,7 +51,7 @@ const CONTRIBUTORS_API = 'https://api.github.com/repos/heyshreee/Web-Pulse-Analy
 const SEO_TITLE = 'WebPulse Community — Build WebPulse With Us';
 const SEO_DESCRIPTION =
     'Join the WebPulse open-source community. Share ideas, report bugs, contribute code or documentation, and collaborate on real-time web analytics.';
-const SEO_URL = 'https://www.webpulseanalytics.tech/community';
+const SEO_URL = getCanonicalAppUrl('marketing') + '/community';
 
 const SEO_META = [
     { selector: 'meta[name="description"]', name: 'description', content: SEO_DESCRIPTION },

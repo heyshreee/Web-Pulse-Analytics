@@ -1,7 +1,9 @@
+import { hitRpc, listRpc, projectRpc } from './quota-fixtures.js';
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 
 process.env.NODE_ENV = 'test';
+process.env.CLOUD_MODE = 'true';
 process.env.JWT_SECRET = 'test-only-secret';
 process.env.SUPABASE_URL = 'https://example.supabase.co';
 process.env.SUPABASE_SERVICE_KEY = 'test-only-service-key';
@@ -306,7 +308,41 @@ function createLiteDb() {
   }
 
   function rpc(fnName, args) {
-    if (fnName === 'consume_monthly_event_quota') {
+    if (fnName === 'transition_project_invitation') {
+      const { p_project: project_id, p_actor: user_id, p_hash, p_action, p_policy } = args;
+      const seats = tables.project_members.filter(m => m.project_id === project_id).length;
+      const pending = tables.project_invitations.filter(i => i.project_id === project_id && i.status === 'pending');
+      if (p_action === 'create') {
+        assert.equal(p_policy.limit, 3);
+        if (seats + pending.length >= p_policy.limit) return { data: { error: 'limit' } };
+        const invitation = { project_id, invited_email: args.p_email, role: args.p_role, status: 'pending' };
+        tables.project_invitations.push({ ...invitation, token_hash: p_hash });
+        return { data: { invitation } };
+      }
+      assert.equal(p_action, 'accept');
+      const invite = pending.find(i => i.token_hash === p_hash);
+      assert.equal(invite.invited_email, tables.users.find(u => u.id === user_id).email);
+      if (seats >= p_policy.limit) return { data: { error: 'limit' } };
+      invite.status = 'accepted';
+      const member = { project_id, user_id, role: invite.role, status: 'active' };
+      tables.project_members.push(member);
+      return { data: { member, status: invite.status } };
+    }
+    if (fnName === 'list_accessible_projects') return listRpc(tables, args);
+    if (fnName === 'create_project_with_quota') return projectRpc(tables, args);
+    if (fnName === 'record_analytics_hit') return hitRpc(tables, args);
+    if (fnName === 'cleanup_expired_analytics_v2') {
+      assert.equal(args.p_enforce_plan_ceiling, true);
+      const cutoff = new Date(Date.parse(args.p_now) - 30 * 86400000).toISOString();
+      const data = {};
+      for (const table of ['visitors', 'page_views']) {
+        const before = tables[table].length;
+        tables[table] = tables[table].filter(r => (r.viewed_at || r.last_seen_at || r.created_at) >= cutoff);
+        data[table + '_deleted'] = before - tables[table].length;
+      }
+      return { data };
+    }
+    if (fnName === 'consume_monthly_event_quota_v2') {
       if (args.p_event_id) {
         const dup = tables.ingested_events.find((e) => e.project_id === args.p_project_id && e.event_id === args.p_event_id);
         if (dup) {
@@ -389,7 +425,7 @@ test('Lite Cases 1-2: Lite creates up to 3 projects and 4th project is rejected'
   });
   assert.equal(res4.status, 403);
   const body4 = await res4.json();
-  assert.equal(body4.code, 'LIMIT_EXCEEDED');
+  assert.equal(body4.code, 'PROJECT_LIMIT_REACHED');
 });
 
 test('Lite Cases 3-4: Lite registers up to 10 verified origins per project and rejects 11th', async (t) => {
