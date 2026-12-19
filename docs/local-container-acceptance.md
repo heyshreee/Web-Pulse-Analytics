@@ -60,7 +60,7 @@ The original transaction tests used one API instance. The distributed follow-up 
 
 ## Distributed follow-up
 
-The expanded stack has eleven containers. The proxy sends API mutations to the first server. A real WebSocket connects directly to the second. Both use the application Redis adapter. An observer without a listener checks adapter participation and remote room occupancy. The test expects one activity event, one subscriber before removal, zero subscribers afterward, no further activity on the open socket and a denied rejoin. The test-only rate-limit transport forwards the application's Lua script to local Redis instead of a hosted REST provider.
+The expanded stack has eleven containers. The test gateway serves the tracker over HTTPS with a temporary certificate. The test client verifies the certificate and compares served bytes with the local bundle. Only the local build executes. The proxy sends API mutations to the first server. A real WebSocket connects directly to the second. Both use the application Redis adapter. An observer without a listener checks adapter participation and remote room occupancy. The test expects one activity event, one subscriber before removal, zero subscribers afterward, no further activity on the open socket and a denied rejoin. The test-only rate-limit transport forwards the application's Lua script to local Redis instead of a hosted REST provider.
 
 The catalog checks cover six tables and six function names in Community, twelve of each in Cloud. They verify row-level security, table and column permissions, service access and execution permissions for every matching overload. The upgrade fixture first grants broad privileges to browser roles on the six core tables, then applies the access migration. The separate identity probe fails on recursion or unexpected visibility.
 
@@ -70,7 +70,7 @@ A separate loopback-only process in the Cloud test container used the real API a
 
 ## Repeat locally
 
-Use a local Unix Docker socket, Compose v2, Bash and Node 24. Run from the repository root in a clean copy without private files. Leave loopback ports 3000, 5173–5175, 8080 and 8088 free. The first four image pulls and npm installation require network access unless already cached. Use a dedicated local Docker configuration with no registry credentials.
+Use a local Unix Docker socket, Compose v2, Bash, OpenSSL and Node 24. Run from the repository root in a clean copy without private files. Leave loopback ports 3000, 5173–5175, 8080 and 8088 free. The first four image pulls and npm installation require network access unless already cached. Use a dedicated local Docker configuration with no registry credentials.
 
 ```sh
 docker pull postgres:17-alpine
