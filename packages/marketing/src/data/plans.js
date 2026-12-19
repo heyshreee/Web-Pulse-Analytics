@@ -162,3 +162,11 @@ export const getPlanById = (id) => {
   const normalizedId = normalizePlanId(trimmed);
   return plans.find((plan) => plan.id === normalizedId);
 };
+
+export const cloudPlanRows = plans.map(plan => [
+  plan.name,
+  plan.id === 'enterprise' ? 'Custom' : formatINR(plan.amount),
+  ...['Tracked events / month', 'Projects', 'Allowed domains / project'].map(
+    label => plan.limits.find(limit => limit.label === label).value
+  ),
+]);

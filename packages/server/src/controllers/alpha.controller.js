@@ -1,5 +1,6 @@
 import supabase from '../config/supabase.js';
-import { hasSurfaceAccess, normalizePlanId } from '../config/plans.js';
+import { env } from '../config/env.js';
+import { policyFor } from '../services/entitlementPolicy.js';
 import { logAction } from '../services/audit.service.js';
 import asyncHandler from '../utils/asyncHandler.js';
 import AppError from '../errors/AppError.js';
@@ -32,13 +33,16 @@ export const ALPHA_EXPERIMENTAL_FLAGS = {
 };
 
 async function requireEligibleAlphaAccount(req) {
-  const plan = normalizePlanId(req.user?.plan || 'nano');
-  if (!hasSurfaceAccess(plan, 'alpha')) {
-    throw AppError.forbidden(
-      'Alpha access is restricted to eligible Max accounts.',
-      'SURFACE_ACCESS_DENIED',
-      { surface: 'alpha', plan, upgradeRequired: true }
-    );
+  let plan = null;
+  if (env.cloudMode) {
+    plan = policyFor(req.user).plan_id;
+    if (!policyFor(req.user).access.alpha) {
+      throw AppError.forbidden(
+        'Alpha access is restricted to eligible Max accounts.',
+        'SURFACE_ACCESS_DENIED',
+        { surface: 'alpha', plan, upgradeRequired: true }
+      );
+    }
   }
 
   const { data: userRow } = await supabase

@@ -1,6 +1,8 @@
 import { verifyToken, TOKEN_PURPOSE } from '../utils/jwt.js';
 import { isSessionActive } from '../services/session.service.js';
 import supabase from '../config/supabase.js';
+import { hasActiveMembership } from '../utils/projectAuth.js';
+import { memberRoom } from './projectRooms.js';
 import cookie from 'cookie';
 
 /**
@@ -34,6 +36,17 @@ export const authenticateSocket = async (socket) => {
     }
 };
 
+async function authorizedRoom(projectId, userId) {
+    const { data: project, error } = await supabase.from('projects')
+        .select('id, user_id, owner_id').eq('id', projectId).maybeSingle();
+    if (error || !project) return null;
+    if (project.user_id === userId || project.owner_id === userId) return `project_${project.id}`;
+    const { data: membership, error: denied } = await supabase.from('project_members')
+        .select('id, role, status').eq('project_id', projectId).eq('user_id', userId).maybeSingle();
+    return !denied && membership?.id && hasActiveMembership(membership)
+        ? memberRoom(project.id, membership.id) : null;
+}
+
 export default (io) => {
     io.use(async (socket, next) => {
         const user = await authenticateSocket(socket);
@@ -51,73 +64,77 @@ export default (io) => {
         socket.join(`user_${socket.user.id}`);
         console.log(`User ${socket.user.id} joined room user_${socket.user.id}`);
 
-        // Periodic Auth Revalidation (every 5 minutes)
+        // Leaving or disconnecting invalidates outstanding authorization reads.
+        const pending = new Map();
+        const subscriptions = new Map();
+        function leave(projectId) {
+            pending.delete(projectId);
+            const room = subscriptions.get(projectId);
+            subscriptions.delete(projectId);
+            if (room) socket.leave(room);
+        }
+
         const revalidateInterval = setInterval(async () => {
             const user = await authenticateSocket(socket);
             if (!user) {
                 console.log(`Socket session revoked for user ${socket.user.id}, disconnecting...`);
                 socket.emit('error', { message: 'Session expired' });
                 socket.disconnect();
+                return;
+            }
+            for (const [id, room] of subscriptions) {
+                try {
+                    if (await authorizedRoom(id, user.id) === room) continue;
+                } catch {
+                    // Rejoin requires a fresh successful permission check.
+                }
+                if (subscriptions.get(id) === room) leave(id);
             }
         }, 5 * 60 * 1000);
         revalidateInterval.unref?.();
 
-        // Project rooms: verify ownership or active project membership before allowing
-        // a socket to join, preventing unauthorized subscribers from snooping on live traffic.
         socket.on('join_project', async (projectId, callback) => {
+            const reply = result => { if (typeof callback === 'function') callback(result); };
+            if (typeof projectId !== 'string' || !projectId) return reply({ error: 'MISSING_PROJECT_ID' });
+            const id = projectId.toLowerCase();
+            const request = Symbol();
+            pending.set(id, request);
             try {
-                if (!projectId) {
-                    if (typeof callback === 'function') callback({ error: 'MISSING_PROJECT_ID' });
-                    return;
+                const room = await authorizedRoom(id, socket.user.id);
+                if (pending.get(id) !== request) return reply({ error: 'CANCELLED' });
+                if (!room) {
+                    leave(id);
+                    return reply({ error: 'UNAUTHORIZED' });
                 }
-
-                const { data: project } = await supabase
-                    .from('projects')
-                    .select('id, user_id, owner_id')
-                    .eq('id', projectId)
-                    .maybeSingle();
-
-                let isAuthorized = Boolean(
-                    project &&
-                    (project.user_id === socket.user.id || project.owner_id === socket.user.id)
-                );
-
-                if (project && !isAuthorized) {
-                    const { data: membership } = await supabase
-                        .from('project_members')
-                        .select('id, status')
-                        .eq('project_id', projectId)
-                        .eq('user_id', socket.user.id)
-                        .maybeSingle();
-
-                    isAuthorized = Boolean(
-                        membership && (!membership.status || membership.status === 'active')
-                    );
+                const old = subscriptions.get(id);
+                if (old && old !== room) socket.leave(old);
+                subscriptions.set(id, room);
+                await socket.join(room);
+                const confirmed = await authorizedRoom(id, socket.user.id);
+                if (pending.get(id) !== request) {
+                    if (subscriptions.get(id) !== room) socket.leave(room);
+                    return reply({ error: 'CANCELLED' });
                 }
-
-                if (!isAuthorized) {
-                    console.warn(`[Socket] Unauthorized join attempt for project ${projectId} by user ${socket.user.id}`);
-                    if (typeof callback === 'function') {
-                        callback({ error: 'UNAUTHORIZED', message: 'You do not have access to this project' });
-                    }
-                    return;
+                if (confirmed !== room) {
+                    leave(id);
+                    return reply({ error: 'UNAUTHORIZED' });
                 }
-
-                socket.join(`project_${projectId}`);
-                console.log(`User ${socket.user.id} joined room project_${projectId}`);
-                if (typeof callback === 'function') callback({ success: true });
-            } catch (err) {
-                console.error('[Socket] join_project failed:', err.message);
-                if (typeof callback === 'function') callback({ error: 'SERVER_ERROR' });
+                reply({ success: true });
+            } catch {
+                if (pending.get(id) === request) leave(id);
+                reply({ error: 'SERVER_ERROR' });
+            } finally {
+                if (pending.get(id) === request) pending.delete(id);
             }
         });
 
-        socket.on('leave_project', (projectId) => {
-            socket.leave(`project_${projectId}`);
-            console.log(`User ${socket.user.id} left room project_${projectId}`);
+        socket.on('leave_project', projectId => {
+            if (typeof projectId === 'string') leave(projectId.toLowerCase());
         });
 
         socket.on('disconnect', () => {
+            pending.clear();
+            subscriptions.clear();
             clearInterval(revalidateInterval);
             console.log('Client disconnected');
         });

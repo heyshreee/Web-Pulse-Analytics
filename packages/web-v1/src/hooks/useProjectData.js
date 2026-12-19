@@ -129,6 +129,7 @@ export default function useProjectData(idOrName, timeRange) {
         });
       }
     } catch (err) {
+      setProject(null);
       showToast(err.message, 'error');
     } finally {
       setLoading(false);

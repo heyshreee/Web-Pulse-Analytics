@@ -1,3 +1,4 @@
+import { getCanonicalAppUrl } from '../utils/urls';
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -38,7 +39,7 @@ import Reveal from '../components/marketing/Reveal';
 const SEO_TITLE = 'WebPulse Features — Real-Time Website Analytics';
 const SEO_DESCRIPTION =
   'Explore WebPulse features for real-time website analytics, visitor activity, traffic sources, custom events, and developer-friendly integrations.';
-const SEO_URL = 'https://www.webpulseanalytics.tech/features';
+const SEO_URL = getCanonicalAppUrl('marketing') + '/features';
 
 const SEO_META = [
   { selector: 'meta[name="description"]', name: 'description', content: SEO_DESCRIPTION },

@@ -1,5 +1,5 @@
+import { env } from '../config/env.js';
 import AppError from '../errors/AppError.js';
-import { getPlanLimits, normalizePlanId } from '../config/plans.js';
 
 export async function getReceiptPayment(gateway, db, userId, id) {
     if (typeof id !== 'string' || !/^pay_[a-zA-Z0-9]+$/.test(id)) {
@@ -28,32 +28,62 @@ export async function getReceiptPayment(gateway, db, userId, id) {
     return { ...payment, notes: { ...payment.notes, planId: data.plan_id } };
 }
 
-export async function applyPayment(gateway, db, userId, orderId, paymentId) {
+// Only signed callbacks or a trusted reconciliation job may settle without
+// an authenticated buyer. Always refetch evidence, including on retries.
+export async function applyPayment(gateway, db, userId, orderId, paymentId, eventPayment = null) {
+    if (!userId && !eventPayment) throw AppError.forbidden('Missing payment owner');
     let order, payment;
     try {
-        [order, payment] = await Promise.all([
-            gateway.orders.fetch(orderId),
-            gateway.payments.fetch(paymentId)
-        ]);
+        [order, payment] = await Promise.all([gateway.orders.fetch(orderId), gateway.payments.fetch(paymentId)]);
     } catch {
         throw new AppError(503, 'Payment verification unavailable', 'PAYMENT_UNAVAILABLE');
     }
-    if (!userId || order?.notes?.userId !== userId) {
-        throw AppError.forbidden('Unable to confirm order ownership');
-    }
-    const planId = normalizePlanId(order.notes.planId);
-    const amount = getPlanLimits(planId).amount;
-    if (planId !== order.notes.planId || !Number.isFinite(amount) || amount <= 0 ||
-        order.id !== orderId || payment?.id !== paymentId || payment.order_id !== orderId ||
+    if (order?.id !== orderId || payment?.id !== paymentId || payment.order_id !== orderId ||
         order.status !== 'paid' || payment.status !== 'captured' || payment.captured !== true ||
         payment.amount_refunded !== 0 || order.currency !== 'INR' || payment.currency !== 'INR' ||
-        order.amount !== amount * 100 || payment.amount !== order.amount) {
+        !Number.isSafeInteger(payment.amount) || payment.amount <= 0 || order.amount !== payment.amount ||
+        (eventPayment && eventPayment.amount !== payment.amount)) {
         throw AppError.badRequest('Payment does not match a completed purchase');
     }
-    const { data, error } = await db.rpc('apply_captured_payment', {
-        p_user: userId, p_plan: planId, p_amount: amount, p_payment: paymentId, p_order: orderId
+    const { userId: owner, planId } = order.notes ?? {};
+    if (userId && owner !== userId) throw AppError.forbidden('Unable to confirm order ownership');
+    if (userId) {
+        const { data, error } = await db.from('payment_orders').select('user_id')
+            .eq('provider_order_id', orderId).maybeSingle();
+        if (error) throw new AppError(503, 'Payment lookup unavailable', 'PAYMENT_UNAVAILABLE');
+        if (data && data.user_id !== userId) throw AppError.forbidden('Unable to confirm order ownership');
+    }
+    // PostgreSQL matches provider notes, receipt, price and currency against
+    // the locked intent. It alone determines the promotion IDs and discount.
+    const { data, error } = await db.rpc('reconcile_capture', {
+        p_payment: paymentId, p_order: orderId, p_paise: payment.amount, p_currency: payment.currency,
+        p_status: payment.status, p_user: typeof owner === 'string' ? owner : null,
+        p_plan: typeof planId === 'string' ? planId : null,
+        p_receipt: typeof order.receipt === 'string' ? order.receipt : null,
+        p_promotions: env.deployment.promotionsEnabled
     });
-    if (error) throw error;
-    if (typeof data !== 'boolean') throw new Error('Missing payment result');
-    return { planId, amount, applied: data };
+    if (error || !['applied','duplicate','review','refunded'].includes(data)) {
+        throw new AppError(503, 'Payment reconciliation pending', 'PAYMENT_RETRY');
+    }
+    if (data === 'review' || data === 'refunded') {
+        if (eventPayment) return { applied: false, state: data };
+        throw new AppError(409, data === 'review' ? 'Payment under review. Do not pay again.' : 'Payment refunded',
+            data === 'review' ? 'PAYMENT_REVIEW' : 'PAYMENT_REFUNDED');
+    }
+    return { planId, amount: payment.amount / 100, applied: data === 'applied' };
+}
+
+// Explicit service-side replay only. No public route, timer or refund initiation.
+// Review cases require an operator decision before replay.
+export async function retryCapture(gateway, db, paymentId) {
+    if (!env.deployment.billingEnabled) throw new AppError(503, 'Billing disabled', 'BILLING_DISABLED');
+    if (typeof paymentId !== 'string' || !/^pay_[a-zA-Z0-9]+$/.test(paymentId)) {
+        throw AppError.badRequest('Invalid payment ID');
+    }
+    const { data, error } = await db.from('capture_reconciliation')
+        .select('provider_order_id,amount_paise,state').eq('provider_payment_id', paymentId).maybeSingle();
+    if (error) throw new AppError(503, 'Reconciliation unavailable', 'PAYMENT_UNAVAILABLE');
+    if (!data) throw AppError.notFound('Capture not found');
+    if (data.state === 'settled' || data.state === 'refunded') return { applied: false, state: data.state };
+    return applyPayment(gateway, db, null, data.provider_order_id, paymentId, { amount: Number(data.amount_paise) });
 }

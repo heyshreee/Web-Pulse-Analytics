@@ -2,6 +2,18 @@ import supabase from '../config/supabase.js';
 import { isUuid } from './uuid.js';
 import AppError from '../errors/AppError.js';
 
+export function hasActiveMembership(member) {
+  return member?.status === 'active' && ['viewer', 'analyst', 'editor', 'admin'].includes(member.role);
+}
+
+export async function listAccessibleProjects(userId) {
+  const { data, error } = await supabase.rpc('list_accessible_projects', { p_user: userId });
+  if (error || !Array.isArray(data)) {
+    throw new AppError(503, 'Project list unavailable', 'PROJECT_LIST_UNAVAILABLE');
+  }
+  return data;
+}
+
 const ROLE_RANK = {
   viewer: 1,
   analyst: 2,
@@ -50,31 +62,34 @@ export async function resolveAuthorizedProject(idOrName, userId, requiredRole = 
     return { ...owned, memberRole: 'owner' };
   }
 
-  // Otherwise check project_members for each candidate project
   const minRank = ROLE_RANK[requiredRole] ?? 1;
-  for (const candidate of list) {
-    const { data: member } = await supabase
+  let authorized;
+  if (list.length === 1) {
+    const { data: member, error: membershipError } = await supabase
       .from('project_members')
       .select('role, status')
-      .eq('project_id', candidate.id)
+      .eq('project_id', list[0].id)
       .eq('user_id', userId)
       .maybeSingle();
-
-    if (member && (!member.status || member.status === 'active')) {
-      const memberRole = String(member.role || 'viewer').toLowerCase();
-      const memberRank = ROLE_RANK[memberRole] ?? 0;
-      if (memberRank < minRank) {
-        throw AppError.forbidden(
-          `Insufficient project permissions (${requiredRole} role required).`,
-          'INSUFFICIENT_ROLE',
-          { requiredRole, currentRole: memberRole }
-        );
-      }
-      return { ...candidate, memberRole };
-    }
+    if (membershipError) throw new AppError(503, 'Project access unavailable');
+    if (hasActiveMembership(member)) authorized = { ...list[0], memberRole: member.role };
+  } else {
+    // A legacy name can match many owners. Resolve membership in one read.
+    const accessible = await listAccessibleProjects(userId);
+    const roles = new Map(accessible.map(p => [p.id, p.memberRole]));
+    const matches = list.filter(p => roles.has(p.id));
+    if (matches.length > 1) throw AppError.conflict('Select a project by ID', 'AMBIGUOUS_PROJECT');
+    if (matches.length) authorized = { ...matches[0], memberRole: roles.get(matches[0].id) };
   }
-
-  throw AppError.notFound('Project not found');
+  if (!authorized) throw AppError.notFound('Project not found');
+  if (ROLE_RANK[authorized.memberRole] < minRank) {
+    throw AppError.forbidden(
+      `Insufficient project permissions (${requiredRole} role required).`,
+      'INSUFFICIENT_ROLE',
+      { requiredRole, currentRole: authorized.memberRole }
+    );
+  }
+  return authorized;
 }
 
 export default {

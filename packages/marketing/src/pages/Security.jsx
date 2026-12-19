@@ -1,3 +1,4 @@
+import { getCanonicalAppUrl } from '../utils/urls';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -27,7 +28,7 @@ const DEVELOPER_SECURITY_URL = `${REPO_URL}/blob/HEAD/docs/security.md`;
 const SEO_TITLE = 'Security at WebPulse | Authentication, Data Protection & Disclosure';
 const SEO_DESCRIPTION =
     'Learn how WebPulse handles authentication, project isolation, tracking security, data protection, and responsible vulnerability disclosure.';
-const SEO_URL = 'https://www.webpulseanalytics.tech/security';
+const SEO_URL = getCanonicalAppUrl('marketing') + '/security';
 
 const SEO_META = [
     { selector: 'meta[name="description"]', name: 'description', content: SEO_DESCRIPTION },

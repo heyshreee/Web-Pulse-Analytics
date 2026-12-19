@@ -1,13 +1,14 @@
+import { useDeployment } from '../../../context/deployment';
 import { trackerScriptUrl } from '../../../utils/snippetGenerator';
 import { addWebPulseSources } from '@webpulse/utilities';
 import { useId, useState, useEffect, useCallback } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { CANONICAL_DOMAINS } from '@webpulse/constants';
+
 import {
   AlertTriangle, Settings, Plus, Trash2, Eye, EyeOff,
   CheckCircle, Loader2, BookOpen, Shield, ShieldOff, RefreshCw, KeyRound, Activity
 } from 'lucide-react';
-import { apiRequest } from '../../../utils/api';
+import { apiRequest, getApiUrl } from '../../../utils/api';
 import { useToast } from '../../../context/ToastContext';
 import SyntaxHighlighter from 'react-syntax-highlighter/dist/esm/prism-light';
 import markup from 'react-syntax-highlighter/dist/esm/languages/prism/markup';
@@ -111,9 +112,10 @@ export default function IntegrationTab({
 
   const activeTrackingId = propTrackingId || project?.tracking_id || '';
   const cdnUrl = trackerScriptUrl();
-  const eventsEndpoint = trackingUrl ? trackingUrl.replace(/\/track\/[^/]+$/, '/track/events') : `${CANONICAL_DOMAINS.API}/api/v1/track/events`;
-  const countEndpoint = trackingUrl ? trackingUrl.replace(/\/track\/[^/]+$/, '/analytics/count') : `${CANONICAL_DOMAINS.API}/api/v1/analytics/count`;
-  const originLimit = usageStats?.limits?.origins_per_project ?? usageStats?.allowedOriginsLimit ?? 3;
+  const { community } = useDeployment();
+  const eventsEndpoint = trackingUrl ? trackingUrl.replace(/\/track\/[^/]+$/, '/track/events') : `${getApiUrl()}/track/events`;
+  const countEndpoint = trackingUrl ? trackingUrl.replace(/\/track\/[^/]+$/, '/analytics/count') : `${getApiUrl()}/analytics/count`;
+  const originLimit = community ? Infinity : usageStats?.limits?.origins_per_project ?? usageStats?.allowedOriginsLimit ?? 3;
 
   const isBrowserMethod = BROWSER_METHODS.some((m) => m.id === snippetType);
   const activeMethodMeta = [...BROWSER_METHODS, ...SERVER_METHODS].find((m) => m.id === snippetType) || BROWSER_METHODS[0];
@@ -283,7 +285,7 @@ export default function IntegrationTab({
 
   const [policyInput, setPolicyInput] = useState('');
   const usesApiScript = snippetType === 'html' || snippetType === 'vanilla';
-  const connectOrigin = usesApiScript ? new URL(eventsEndpoint, CANONICAL_DOMAINS.API).origin : CANONICAL_DOMAINS.API;
+  const connectOrigin = new URL(eventsEndpoint, globalThis.location?.origin || 'http://localhost').origin;
   const scriptOrigin = usesApiScript ? connectOrigin : new URL(cdnUrl).origin;
   const csp = addWebPulseSources(policyInput, { script: scriptOrigin, connect: connectOrigin });
   const primaryMeta = trackingState?.primary;
@@ -304,7 +306,7 @@ export default function IntegrationTab({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
           <div>
             <h2 className="text-sm font-medium text-ink mb-1">
-              1. Add your website ({verifiedOrigins.length} / {originLimit})
+              1. Add your website ({verifiedOrigins.length}{!community && ` / ${originLimit}`})
             </h2>
             <p className="text-xs text-ink-muted">
               Enter your website address, then prove you own it. Add www and other subdomains separately.

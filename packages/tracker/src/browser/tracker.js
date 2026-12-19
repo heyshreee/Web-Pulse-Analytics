@@ -218,9 +218,12 @@ export function installTracker(win, doc, nav, bootstrapConfig) {
   var scriptPathSite = '';
   var scriptDerivedApi = '';
   if (rawScriptSrc) {
-    var normalizedSrc = normalizeHttpUrl(rawScriptSrc);
+    var normalizedSrc = normalizeHttpUrl(rawScriptSrc.split(/[?#]/)[0]);
     if (normalizedSrc) {
-      var isCdn = normalizedSrc.indexOf('https://' + CDN_HOST) === 0 || normalizedSrc.indexOf('http://' + CDN_HOST) === 0;
+      var origin = normalizedSrc.split('/').slice(0, 3).join('/');
+      var isCdn = origin === 'https://' + CDN_HOST || origin === 'http://' + CDN_HOST;
+      var isManagedSite = origin === 'https://www.webpulseanalytics.tech' || origin === 'https://webpulseanalytics.tech';
+      if (!isCdn && !isManagedSite) scriptDerivedApi = origin + '/api/v1';
       var siteScriptMatch = normalizedSrc.match(/^(https?:\/\/[^/]+.*\/api(?:\/v1)?)\/track\/([^/]+)\/(?:script|tracker)\.js$/i);
       if (siteScriptMatch) {
         if (!isCdn && isValidSiteId(siteScriptMatch[2])) {
@@ -257,7 +260,7 @@ export function installTracker(win, doc, nav, bootstrapConfig) {
     resolvedSite = scriptPathSite;
   }
 
-  var resolvedBaseApi = DEFAULT_API_BASE_URL;
+  var resolvedBaseApi = normalizeHttpUrl(bootstrapApi) || scriptDerivedApi || DEFAULT_API_BASE_URL;
   if (rawAttrApi) {
     var validAttrApi = normalizeHttpUrl(rawAttrApi);
     if (validAttrApi) {
@@ -265,13 +268,6 @@ export function installTracker(win, doc, nav, bootstrapConfig) {
     } else {
       warn('invalid_data_api', 'Ignored invalid data-api URL; using default collector.');
     }
-  } else if (bootstrapApi) {
-    var validBootstrapApi = normalizeHttpUrl(bootstrapApi);
-    if (validBootstrapApi) {
-      resolvedBaseApi = validBootstrapApi;
-    }
-  } else if (scriptDerivedApi) {
-    resolvedBaseApi = scriptDerivedApi;
   }
 
   // Prevent double initialization & duplicate monkey-patching if script tag loads twice

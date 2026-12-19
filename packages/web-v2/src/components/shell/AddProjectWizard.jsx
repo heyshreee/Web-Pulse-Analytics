@@ -1,3 +1,4 @@
+import { installationSnippet } from '../../utils/snippetGenerator';
 import { useState } from 'react';
 import { Dialog } from '../ui/Overlay';
 import Icon from '../ui/Icon';
@@ -106,10 +107,7 @@ export default function AddProjectWizard({ open, onClose }) {
     }
   };
 
-  const getSnippetCode = () => {
-    const trackingId = createdProject?.tracking_id || 'trk_your_id';
-    return `<!-- WebPulse Analytics · Add before </body> -->\n<script defer src="https://api.webpulseanalytics.tech/api/v1/track/script.js" data-site="${trackingId}"></script>`;
-  };
+  const snippet = installationSnippet(createdProject?.tracking_id);
 
   const renderSteps = () => {
     const labels = ['Project details', 'Install snippet', 'Verify'];
@@ -270,11 +268,11 @@ export default function AddProjectWizard({ open, onClose }) {
 
       {step === 2 && (
         <div className="space-y-4">
-          <CodeBlock
+          {snippet ? <CodeBlock
             lang="html"
-            code={getSnippetCode()}
-            action={<CopyButton value={getSnippetCode()} label="Copy snippet" />}
-          />
+            code={snippet}
+            action={<CopyButton value={snippet} label="Copy snippet" />}
+          /> : <p role="alert">Tracking ID unavailable. Reopen the project to retry.</p>}
           <p className="hint">
             Add it before the closing <code>&lt;/body&gt;</code> tag, then reload the page to start collecting data.
           </p>

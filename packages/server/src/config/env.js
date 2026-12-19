@@ -7,6 +7,7 @@ import dotenv from 'dotenv';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CANONICAL_DOMAINS, DEFAULT_DEV_PORTS, DEFAULT_DEV_URLS } from '@webpulse/constants';
+import { getPublicConfig, parseDeploymentConfig } from './deployment.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 if (process.env.NODE_ENV !== 'test') {
@@ -28,18 +29,30 @@ const splitOrigins = (value) =>
     .filter(Boolean);
 
 const isProdEnv = process.env.NODE_ENV === 'production';
+const deployment = parseDeploymentConfig(process.env);
+
+const readPositiveInt = (key, fallback) => {
+  const n = Number(process.env[key]);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : fallback;
+};
+
+if (process.env.NODE_ENV !== 'test') {
+  console.info('[WebPulse] Deployment mode:', JSON.stringify(getPublicConfig(deployment)));
+}
 
 export const env = {
   nodeEnv: process.env.NODE_ENV || 'development',
   isProd: isProdEnv,
+  cloudMode: deployment.cloudMode,
+  deployment,
   port: Number(process.env.PORT || DEFAULT_DEV_PORTS.API),
   frontendUrl: (
-    read('FRONTEND_URL') ||
-    (isProdEnv ? CANONICAL_DOMAINS.APP_V1 : DEFAULT_DEV_URLS.APP_V1)
+    read('FRONTEND_URL') || read('V1_FRONTEND_URL') || splitOrigins(read('FRONTEND_URLS'))[0] ||
+    (isProdEnv && deployment.cloudMode ? CANONICAL_DOMAINS.APP_V1 : DEFAULT_DEV_URLS.APP_V1)
   ).replace(/\/+$/, ''),
   backendUrl: (
     read('BACKEND_URL') ||
-    (isProdEnv ? CANONICAL_DOMAINS.API : DEFAULT_DEV_URLS.API)
+    (isProdEnv && deployment.cloudMode ? CANONICAL_DOMAINS.API : DEFAULT_DEV_URLS.API)
   ).replace(/\/+$/, ''),
   cookieDomain: read('COOKIE_DOMAIN') || undefined,
   // Trusted browser origins for credentialed API and Socket.IO requests.
@@ -56,6 +69,7 @@ export const env = {
   supabaseUrl: read('SUPABASE_URL', true),
   supabaseServiceKey: read('SUPABASE_SERVICE_KEY', true),
   razorpayKeyId: read('RAZORPAY_KEY_ID'),
+  razorpayWebhookSecret: read('RAZORPAY_WEBHOOK_SECRET'),
   razorpayKeySecret: read('RAZORPAY_KEY_SECRET'),
   resendApiKey: read('RESEND_API_KEY'),
   resendFromEmail: read('RESEND_FROM_EMAIL'),
@@ -67,6 +81,9 @@ export const env = {
   cloudinaryApiKey: read('CLOUDINARY_API_KEY'),
   cloudinaryApiSecret: read('CLOUDINARY_API_SECRET'),
   telegramBotToken: read('TELEGRAM_BOT_TOKEN'),
+  communityApiRpm: readPositiveInt('COMMUNITY_API_RPM', 1200),
+  communityIngestionEps: readPositiveInt('COMMUNITY_INGESTION_EPS', 250),
+  communityIngestionBurst: readPositiveInt('COMMUNITY_INGESTION_BURST', 500),
   get strictOriginVerification() {
     return process.env.STRICT_ORIGIN_VERIFICATION === 'true';
   },

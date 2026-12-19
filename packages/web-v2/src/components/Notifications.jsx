@@ -1,9 +1,11 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Bell, X, Check, Trash2, Info, AlertTriangle, CheckCircle, AlertCircle, Shield, Activity, Settings, ChevronRight } from 'lucide-react';
+import { useDeployment, visibleNotification } from '../context/deployment';
 import { apiRequest } from '../utils/api';
 import { useToast } from '../context/ToastContext';
 
 export default function Notifications() {
+    const { cloud, billing } = useDeployment();
     const [notifications, setNotifications] = useState([]);
     const [isOpen, setIsOpen] = useState(false);
     const [unreadCount, setUnreadCount] = useState(0);
@@ -13,18 +15,19 @@ export default function Notifications() {
 
     const loadNotifications = useCallback(async () => {
         try {
-            const data = await apiRequest('/notifications');
+            const data = (await apiRequest('/notifications')).filter(item => visibleNotification(item, cloud));
             setNotifications(data);
             setUnreadCount(data.filter(n => !n.is_read).length);
         } catch (err) {
             console.error('Failed to load notifications:', err);
         }
-    }, []);
+    }, [cloud]);
 
     useEffect(() => {
         loadNotifications();
 
         const handleNewNotification = (e) => {
+            if (!visibleNotification(e.detail, cloud)) return;
             loadNotifications();
             // Trigger spotlight effect
             if (e.detail) {
@@ -42,7 +45,7 @@ export default function Notifications() {
             clearInterval(interval);
             window.removeEventListener('notification_received', handleNewNotification);
         };
-    }, [loadNotifications, showToast, triggerNotificationSpotlight]);
+    }, [cloud, loadNotifications, showToast, triggerNotificationSpotlight]);
 
     useEffect(() => {
         const handleClickOutside = (event) => {
@@ -252,10 +255,10 @@ export default function Notifications() {
                                                 </p>
 
                                                 {/* Action Link (Example) */}
-                                                {notification.type === 'usage' && (
-                                                    <button className="mt-2 text-[10px] font-bold text-violet-600 dark:text-violet-400 hover:text-violet-700 dark:hover:text-violet-300 flex items-center gap-1 uppercase tracking-widest transition-colors">
-                                                        Upgrade Analytics Hub <ChevronRight className="h-3 w-3" />
-                                                    </button>
+                                                {billing && notification.type === 'usage' && (
+                                                    <a href="/dashboard/billing" className="mt-2 text-[10px] font-bold text-violet-600 dark:text-violet-400 hover:text-violet-700 dark:hover:text-violet-300 flex items-center gap-1 uppercase tracking-widest transition-colors">
+                                                        Manage plan <ChevronRight className="h-3 w-3" />
+                                                    </a>
                                                 )}
                                             </div>
                                         </div>

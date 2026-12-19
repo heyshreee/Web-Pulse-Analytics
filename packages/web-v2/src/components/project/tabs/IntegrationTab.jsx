@@ -2,12 +2,12 @@ import { trackerScriptUrl } from '../../../utils/snippetGenerator';
 import { addWebPulseSources } from '@webpulse/utilities';
 import { useId, useState, useEffect, useCallback } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { CANONICAL_DOMAINS } from '@webpulse/constants';
+import { useDeployment } from '../../../context/deployment';
 import {
   AlertTriangle, Settings, Plus, Trash2, Eye, EyeOff,
   CheckCircle, Loader2, BookOpen, Shield, ShieldOff, RefreshCw, KeyRound, Activity
 } from 'lucide-react';
-import { apiRequest } from '../../../utils/api';
+import { apiRequest, absoluteApiUrl } from '../../../utils/api';
 import { useToast } from '../../../context/ToastContext';
 import SyntaxHighlighter from 'react-syntax-highlighter/dist/esm/prism-light';
 import markup from 'react-syntax-highlighter/dist/esm/languages/prism/markup';
@@ -110,10 +110,11 @@ export default function IntegrationTab({
   const [verifyingInstall, setVerifyingInstall] = useState(false);
 
   const activeTrackingId = propTrackingId || project?.tracking_id || '';
+  const { community } = useDeployment();
   const cdnUrl = trackerScriptUrl();
-  const eventsEndpoint = trackingUrl ? trackingUrl.replace(/\/track\/[^/]+$/, '/track/events') : `${CANONICAL_DOMAINS.API}/api/v1/track/events`;
-  const countEndpoint = trackingUrl ? trackingUrl.replace(/\/track\/[^/]+$/, '/analytics/count') : `${CANONICAL_DOMAINS.API}/api/v1/analytics/count`;
-  const originLimit = usageStats?.limits?.origins_per_project ?? usageStats?.allowedOriginsLimit ?? 3;
+  const eventsEndpoint = trackingUrl ? trackingUrl.replace(/\/track\/[^/]+$/, '/track/events') : `${absoluteApiUrl()}/track/events`;
+  const countEndpoint = trackingUrl ? trackingUrl.replace(/\/track\/[^/]+$/, '/analytics/count') : `${absoluteApiUrl()}/analytics/count`;
+  const originLimit = community ? Infinity : usageStats?.limits?.origins_per_project ?? usageStats?.allowedOriginsLimit ?? 3;
 
   const isBrowserMethod = BROWSER_METHODS.some((m) => m.id === snippetType);
   const activeMethodMeta = [...BROWSER_METHODS, ...SERVER_METHODS].find((m) => m.id === snippetType) || BROWSER_METHODS[0];
@@ -283,7 +284,7 @@ export default function IntegrationTab({
 
   const [policyInput, setPolicyInput] = useState('');
   const usesApiScript = snippetType === 'html' || snippetType === 'vanilla';
-  const connectOrigin = usesApiScript ? new URL(eventsEndpoint, CANONICAL_DOMAINS.API).origin : CANONICAL_DOMAINS.API;
+  const connectOrigin = new URL(eventsEndpoint, absoluteApiUrl()).origin;
   const scriptOrigin = usesApiScript ? connectOrigin : new URL(cdnUrl).origin;
   const csp = addWebPulseSources(policyInput, { script: scriptOrigin, connect: connectOrigin });
   const primaryMeta = trackingState?.primary;
@@ -303,7 +304,7 @@ export default function IntegrationTab({
         <div className="card card-pad">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
             <div>
-              <h3 className="text-sm font-semibold mb-0.5">1. Add your website ({verifiedOrigins.length} / {originLimit})</h3>
+              <h3 className="text-sm font-semibold mb-0.5">1. Add your website ({verifiedOrigins.length}{!community && ` / ${originLimit}`})</h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">Enter your website address, then prove you own it. Add www and other subdomains separately.
               {canEditAllowlist && hasSavedOrigins && <strong className="block mt-2">Adding a website replaces your manual list. Tracking will pause for sites you haven’t verified.</strong>}</p>
             </div>
@@ -634,7 +635,7 @@ export default function IntegrationTab({
           <div>
             <h2 className="section-title mb-1">Allowed websites</h2>
             <p className="text-sm text-slate-500 dark:text-slate-400">
-              Both primary and legacy IDs enforce these exact origin rules, rate limits, and monthly quotas.
+              Both primary and legacy IDs enforce these exact origin rules, rate limits{!community && ', and monthly quotas'}.
             </p>
           </div>
 

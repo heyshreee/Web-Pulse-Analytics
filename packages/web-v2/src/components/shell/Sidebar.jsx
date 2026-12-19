@@ -1,3 +1,4 @@
+import { useDeployment } from '../../context/deployment';
 import { useState, useRef } from 'react';
 import { NavLink, useNavigate, useLocation } from 'react-router-dom';
 import Icon from '../ui/Icon';
@@ -50,6 +51,7 @@ const NAV_GROUPS = [
 ];
 
 export default function Sidebar({ user, plan = 'free', onLogout }) {
+  const { cloud } = useDeployment();
   const { projects, selectedProjectId, setSelectedProjectId, currentProject, openAddProject } = useProject();
   const { theme, toggleTheme } = useTheme();
   const { showToast } = useToast();
@@ -94,7 +96,7 @@ export default function Sidebar({ user, plan = 'free', onLogout }) {
           <span className="brand-text">
             <span className="brand-name flex items-center gap-1.5">
               WebPulse
-              <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider bg-indigo-500/10 text-indigo-500 border border-indigo-500/20">
+              <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider text-muted-foreground border border-border">
                 Beta
               </span>
             </span>
@@ -118,8 +120,8 @@ export default function Sidebar({ user, plan = 'free', onLogout }) {
             style={{ background: currentProject?.installed ? 'var(--success)' : 'var(--warning)' }}
           />
           <span className="project-switch-text">
-            <span className="project-switch-name">{currentProject?.name || 'My Website'}</span>
-            <span className="project-switch-env">{currentProject?.env || 'Production'}</span>
+            <span className="project-switch-name">{currentProject?.name || 'No projects'}</span>
+            <span className="project-switch-env">{currentProject?.env || ''}</span>
           </span>
           <span className="project-switch-caret" aria-hidden="true" style={{ color: 'var(--muted-foreground)' }}>
             <Icon name="chevronDown" size={14} />
@@ -148,7 +150,7 @@ export default function Sidebar({ user, plan = 'free', onLogout }) {
               active={selectedProjectId === p.id}
               onClick={() => handleSelectProject(p.id)}
             >
-              <span className="truncate">{p.name}</span>
+              <span className="truncate">{p.name}{p.isOwner === false && ' · Shared ' + p.memberRole}</span>
             </MenuItem>
           ))}
           <MenuSep />
@@ -189,7 +191,7 @@ export default function Sidebar({ user, plan = 'free', onLogout }) {
               </button>
               {!isCollapsed && (
                 <div className="nav-group-items">
-                  {group.items.map((item) => {
+                  {group.items.filter(item => cloud || item.route !== '/dashboard/billing').map((item) => {
                     const isActive = item.end
                       ? location.pathname === item.route
                       : location.pathname.startsWith(item.route);
@@ -241,15 +243,15 @@ export default function Sidebar({ user, plan = 'free', onLogout }) {
           <span className="user-meta">
             <span className="user-name flex items-center justify-between gap-1.5">
               <span className="truncate">{user?.name || 'Account'}</span>
-              <span className={`badge ${
-                ['pro', 'business', 'enterprise'].includes((plan || user?.plan || '').toLowerCase())
+              {cloud && <span className={`badge ${
+                ['pro', 'business', 'max', 'enterprise'].includes((plan || user?.plan || '').toLowerCase())
                   ? 'badge--success'
                   : 'badge--outline'
               } text-[9px] px-1.5 py-0 leading-tight uppercase font-mono shrink-0`}>
                 {(plan || user?.plan || 'free').toUpperCase()}
-              </span>
+              </span>}
             </span>
-            <span className="user-mail">{user?.email || 'admin@webpulse.io'}</span>
+            <span className="user-mail">{user?.email || ''}</span>
           </span>
           <span aria-hidden="true" style={{ color: 'var(--muted-foreground)' }} className="nav-trailing">
             <Icon name="more" size={16} />
@@ -266,17 +268,17 @@ export default function Sidebar({ user, plan = 'free', onLogout }) {
           <div className="px-3 py-2 border-b border-[var(--border)]">
             <p className="text-xs font-semibold text-foreground truncate">{user?.name || 'Account'}</p>
             <p className="text-[11px] text-muted-foreground truncate">{user?.email || ''}</p>
-            <div className="mt-1.5 flex items-center gap-1.5">
+            {cloud && <div className="mt-1.5 flex items-center gap-1.5">
               <span
                 className={`badge ${
-                  ['pro', 'business', 'enterprise'].includes((plan || user?.plan || '').toLowerCase())
+                  ['pro', 'business', 'max', 'enterprise'].includes((plan || user?.plan || '').toLowerCase())
                     ? 'badge--success'
                     : 'badge--outline'
                 } text-[10px] px-1.5 uppercase font-mono font-semibold`}
               >
                 {(plan || user?.plan || 'free').toUpperCase()} PLAN
               </span>
-            </div>
+            </div>}
           </div>
           <MenuItem
             icon="user"
@@ -287,7 +289,7 @@ export default function Sidebar({ user, plan = 'free', onLogout }) {
           >
             Account settings
           </MenuItem>
-          <MenuItem
+          {cloud && <MenuItem
             icon="card"
             onClick={() => {
               setUserMenuOpen(false);
@@ -295,7 +297,7 @@ export default function Sidebar({ user, plan = 'free', onLogout }) {
             }}
           >
             Billing
-          </MenuItem>
+          </MenuItem>}
           <MenuItem
             icon="book"
             onClick={() => {

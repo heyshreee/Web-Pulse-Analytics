@@ -1,3 +1,5 @@
+import { installationSnippet } from '../../utils/snippetGenerator';
+import { absoluteApiUrl } from '../../utils/api';
 import { Dialog } from '../ui/Overlay';
 import Icon from '../ui/Icon';
 import { CodeBlock, CopyButton } from '../ui/Page';
@@ -5,8 +7,10 @@ import { CodeBlock, CopyButton } from '../ui/Page';
 export default function ProjectCodeModal({ project, open, onClose }) {
   if (!project) return null;
 
-  const trackingId = project.tracking_id || project.trackingId || 'trk_sample';
-  const snippet = `<!-- WebPulse Analytics · Add before </body> -->\n<script defer src="https://api.webpulseanalytics.tech/api/v1/track/script.js" data-site="${trackingId}"></script>`;
+  const snippet = installationSnippet(project.tracking_id || project.trackingId);
+  if (!snippet) return <Dialog open={open} onClose={onClose} title="Tracking ID unavailable">
+    Select a project with a tracking ID to copy its installation snippet.
+  </Dialog>;
 
   return (
     <Dialog
@@ -31,7 +35,7 @@ export default function ProjectCodeModal({ project, open, onClose }) {
           <div className="py-3">
             <div className="font-medium text-sm text-foreground">Content security policy</div>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Allow <code>api.webpulseanalytics.tech</code> in your <code>script-src</code> and <code>connect-src</code> directives.
+              Allow <code>{new URL(absoluteApiUrl()).origin}</code> in your <code>script-src</code> and <code>connect-src</code> directives.
             </p>
           </div>
           <div className="py-3">

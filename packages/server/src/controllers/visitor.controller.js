@@ -13,7 +13,7 @@ import crypto from 'crypto';
 import ActivityLogService from '../services/activity.service.js';
 import originService from '../services/origin.service.js';
 import trackingIdService from '../services/trackingId.service.js';
-import { hasFeature } from '../config/plans.js';
+import { policyFor, loadOwnerPolicy } from '../services/entitlementPolicy.js';
 import { consumeIngestionToken } from '../middlewares/rateLimiter.js';
 import asyncHandler from '../utils/asyncHandler.js';
 import AppError from '../errors/AppError.js';
@@ -22,7 +22,7 @@ const LOCAL_DEV_HOSTNAMES = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
 
 const getAllowedTrackerHosts = (isProd) => {
     const candidates = [
-        ...Object.values(CANONICAL_DOMAINS),
+        ...(env.cloudMode ? Object.values(CANONICAL_DOMAINS) : []),
         env.backendUrl,
         process.env.BACKEND_URL,
         env.frontendUrl,
@@ -117,9 +117,13 @@ async function isIpAnonymizationEnabled(projectId) {
 }
 
 async function enforceIngestionGuards({ project, req, res, hasSecretApiKey = false }) {
+    const ownerId = project.owner_id || project.user_id;
+    const policy = await loadOwnerPolicy(ownerId);
+    project.entitlements = policy;
+    project.user_id = ownerId;
     const rateResult = await consumeIngestionToken({
         bucketKey: `project:${project.id}`,
-        planId: project.plan || 'nano'
+        policy
     });
     if (!rateResult.allowed) {
         res?.setHeader('Retry-After', String(rateResult.retryAfterSec));
@@ -146,25 +150,6 @@ async function enforceIngestionGuards({ project, req, res, hasSecretApiKey = fal
     if (originResult.unverifiedFallback && res && typeof res.setHeader === 'function') {
         res.setHeader('X-WebPulse-Origin-Warning', 'unverified-fallback');
     }
-
-    const rawEventId = req.body?.event_id || req.body?.eventId || null;
-    const quotaResult = await usageService.consumeEventQuota(
-        project.user_id,
-        project.id,
-        rawEventId
-    );
-    if (!quotaResult.allowed) {
-        throw AppError.limitExceeded(
-            quotaResult.reason || 'Monthly event quota reached',
-            quotaResult.usage
-        );
-    }
-
-    return {
-        duplicate: Boolean(quotaResult.duplicate),
-        eventId: rawEventId,
-        quotaResult
-    };
 }
 
 // Simple in-memory cache for deduplication (rolling TTL)
@@ -270,7 +255,9 @@ const recordAnalyticsHit = async ({
     const visitorHash = crypto.createHash('sha256')
         .update(`${ip}-${userAgent}-${project.id}`)
         .digest('hex');
-    const sessionId = customSessionId || visitorHash.substring(0, 20);
+    const sessionId = crypto.createHash('sha256')
+        .update(project.id + ':' + (customSessionId || visitorHash.substring(0, 20)))
+        .digest('hex');
 
     // 4. Upsert Visitor
     const visitorPayload = {
@@ -299,168 +286,21 @@ const recordAnalyticsHit = async ({
         last_seen_at: new Date()
     };
 
-    const { data: visitor, error: vErr } = await supabase
-        .from('visitors')
-        .upsert(visitorPayload, { onConflict: 'session_id' })
-        .select()
-        .single();
-
-    if (vErr || !visitor) {
-        console.error('[Analytics] Visitor upsert error:', vErr);
-        return { visitor: null, session: null };
-    }
-
-    // 5. Upsert Session
-    let sessionRecord = null;
-    let isNewSession = false;
-    try {
-        const { data: existingSession } = await supabase
-            .from('sessions')
-            .select('id, page_views, event_count, started_at')
-            .eq('project_id', project.id)
-            .eq('session_id', sessionId)
-            .maybeSingle();
-
-        const now = new Date();
-        if (existingSession) {
-            const durationSec = existingSession.started_at
-                ? Math.max(0, Math.floor((now.getTime() - new Date(existingSession.started_at).getTime()) / 1000))
-                : 0;
-
-            const { data: updSession } = await supabase
-                .from('sessions')
-                .update({
-                    last_activity_at: now,
-                    ended_at: now,
-                    duration_seconds: durationSec,
-                    exit_page: path,
-                    page_views: type === 'pageview' ? (existingSession.page_views || 0) + 1 : (existingSession.page_views || 0),
-                    event_count: type === 'event' ? (existingSession.event_count || 0) + 1 : (existingSession.event_count || 0)
-                })
-                .eq('id', existingSession.id)
-                .select()
-                .single();
-            sessionRecord = updSession;
-        } else {
-            isNewSession = true;
-            const { data: newSession } = await supabase
-                .from('sessions')
-                .insert({
-                    project_id: project.id,
-                    visitor_id: visitor.id,
-                    session_id: sessionId,
-                    started_at: now,
-                    last_activity_at: now,
-                    ended_at: now,
-                    duration_seconds: 0,
-                    page_views: type === 'pageview' ? 1 : 0,
-                    event_count: type === 'event' ? 1 : 0,
-                    entry_page: path,
-                    exit_page: path,
-                    referrer: cleanReferrer,
-                    utm_source: utmSource,
-                    utm_medium: utmMedium,
-                    utm_campaign: utmCampaign,
-                    device_type: deviceType,
-                    browser: browserName,
-                    operating_system: osName,
-                    country_code: countryCode
-                })
-                .select()
-                .single();
-            sessionRecord = newSession;
-        }
-    } catch (sErr) {
-        console.error('[Analytics] Session upsert error:', sErr);
-    }
-
-    // 6. Record Page View or Custom Event (mutually exclusive unless explicit)
-    if (type === 'pageview') {
-        await supabase.from('page_views').insert({
-            visitor_id: visitor.id,
-            user_id: project.user_id,
-            project_id: project.id,
-            session_id: sessionRecord?.id || null,
-            path: path,
-            url: cleanUrl,
-            page_url: cleanUrl,
-            title: cleanTitle,
-            referrer: cleanReferrer,
-            viewed_at: new Date()
-        });
-    } else {
-        await supabase.from('events').insert({
-            project_id: project.id,
-            visitor_id: visitor.id,
-            session_id: sessionRecord?.id || null,
-            event_name: cleanEventName || 'custom_event',
-            event_category: eventCategory || 'general',
-            page_path: path,
+    const result = await usageService.consumeEventQuota(
+        project.owner_id || project.user_id, project.id, req.body?.event_id || req.body?.eventId,
+        project.entitlements, {
+            visitor: visitorPayload, type, path, title: cleanTitle, utmSource, utmMedium, utmCampaign,
+            eventName: cleanEventName || 'custom_event', eventCategory: eventCategory || 'general',
             properties: typeof properties === 'object' && properties !== null ? properties : {},
-            occurred_at: new Date()
-        });
-    }
-
-    // 7. Update Daily Aggregation Rollup
-    try {
-        const today = new Date().toISOString().slice(0, 10);
-        const { data: dailyRow } = await supabase
-            .from('analytics_daily')
-            .select('id, page_views, events')
-            .eq('project_id', project.id)
-            .eq('date', today)
-            .maybeSingle();
-
-        if (dailyRow) {
-            await supabase.from('analytics_daily').update({
-                page_views: type === 'pageview' ? (dailyRow.page_views || 0) + 1 : dailyRow.page_views,
-                events: type === 'event' ? (dailyRow.events || 0) + 1 : dailyRow.events
-            }).eq('id', dailyRow.id);
-        } else {
-            await supabase.from('analytics_daily').insert({
-                project_id: project.id,
-                date: today,
-                visitors: 1,
-                sessions: 1,
-                page_views: type === 'pageview' ? 1 : 0,
-                events: type === 'event' ? 1 : 0
-            });
         }
-    } catch {
-        // Daily rollup update non-blocking
-    }
+    );
+    if (!result.allowed) throw AppError.limitExceeded(result.reason || 'Monthly event quota reached');
+    if (result.duplicate) return { duplicate: true };
+    const { visitor, isNewSession } = result;
 
-    // 8. Update Project Lifetime Counter (monthly usage is incremented atomically by usageService.consumeEventQuota)
-    try {
-        const { error: counterError } = await supabase.rpc('increment_project_counter', {
-            p_id: project.id
-        });
-
-        if (counterError) {
-            const { data: counter } = await supabase
-                .from('counters')
-                .select('count')
-                .eq('project_id', project.id)
-                .single();
-
-            if (counter) {
-                await supabase
-                    .from('counters')
-                    .update({ count: (counter.count || 0) + 1, updated_at: new Date() })
-                    .eq('project_id', project.id);
-            } else {
-                await supabase
-                    .from('counters')
-                    .insert({ project_id: project.id, count: 1 });
-            }
-        }
-    } catch (cErr) {
-        console.error('[Analytics] Counter error:', cErr);
-    }
-
-    // 9. Realtime WebSocket Broadcast (strip raw IP and gate lat/lng on globe_analyze entitlement)
+    // 5. Realtime WebSocket Broadcast (strip raw IP and gate lat/lng on globe_analyze entitlement)
     if (global.io && project.user_id) {
-        const allowGlobe = hasFeature(project.plan || 'nano', 'globe_analyze');
+        const allowGlobe = !env.cloudMode || project.entitlements?.features.globe_analyze;
         const { ip_address: _omittedIp, ...safeVisitor } = visitor || {};
         global.io.to(`user_${project.user_id}`).emit('visitor_update', {
             ...safeVisitor,
@@ -473,7 +313,7 @@ const recordAnalyticsHit = async ({
         global.io.to(`user_${project.user_id}`).emit('usage_update', updatedUsage);
     }
 
-    // 10. Activity Log
+    // 6. Activity Log
     if (project.user_id && isNewSession) {
         await ActivityLogService.log(
             project.id,
@@ -497,7 +337,7 @@ const recordAnalyticsHit = async ({
         );
     }
 
-    return { visitor, session: sessionRecord, lat, lng, country: countryName, city };
+    return { duplicate: false };
 };
 
 export const trackVisitor = asyncHandler(async (req, res) => {
@@ -514,7 +354,7 @@ export const trackVisitor = asyncHandler(async (req, res) => {
 
     // 3. Tracking Abuse Prevention (Hashing + Rolling TTL)
     const { project, revoked } = await trackingIdService.resolveProjectByTrackingId(
-        trackingCode, 'id, name, user_id, plan, tracking_id, allowed_origins, is_active'
+        trackingCode, 'id, name, user_id, owner_id, tracking_id, allowed_origins, is_active'
     );
     if (revoked) throw AppError.forbidden('This tracking ID has been revoked', 'TRACKING_ID_REVOKED');
     if (!project) throw AppError.notFound('Project not found', 'INVALID_TRACKING_ID');
@@ -522,13 +362,12 @@ export const trackVisitor = asyncHandler(async (req, res) => {
     const hitHash = generateHitHash(ip, userAgent, project.id);
     const now = Date.now();
 
-    if (requestCache.has(hitHash)) {
+    if (!req.body?.event_id && !req.body?.eventId && requestCache.has(hitHash)) {
         const lastHit = requestCache.get(hitHash);
         if (now - lastHit < 2000) {
             return res.json({ success: true, ignored: 'DUPLICATE_HIT' });
         }
     }
-    requestCache.set(hitHash, now);
 
     // Cleanup cache periodically
     if (requestCache.size > 10000) {
@@ -541,12 +380,9 @@ export const trackVisitor = asyncHandler(async (req, res) => {
         throw AppError.forbidden('Project is disabled');
     }
 
-    const guard = await enforceIngestionGuards({ project, req, res, hasSecretApiKey: false });
-    if (guard.duplicate) {
-        return res.json({ success: true, ignored: 'DUPLICATE_EVENT_ID' });
-    }
+    await enforceIngestionGuards({ project, req, res, hasSecretApiKey: false });
 
-    await recordAnalyticsHit({
+    const hit = await recordAnalyticsHit({
         project,
         ip,
         userAgent,
@@ -557,6 +393,8 @@ export const trackVisitor = asyncHandler(async (req, res) => {
         customSessionId: sessionId || hitHash.substring(0, 20),
         req
     });
+    if (hit.duplicate) return res.json({ success: true, ignored: 'DUPLICATE_EVENT_ID' });
+    requestCache.set(hitHash, now);
 
     await trackingIdService.recordTrackingIdEvent(project.id, trackingCode);
     res.json({ success: true });
@@ -738,7 +576,7 @@ export const getDashboardStats = asyncHandler(async (req, res) => {
         .order('created_at', { ascending: false })
         .limit(activityLimit);
 
-    const allowGlobe = hasFeature(req.user?.plan || 'nano', 'globe_analyze');
+    const allowGlobe = !env.cloudMode || policyFor(req.user).features.globe_analyze;
     const liveActivity = await Promise.all((recentActivity || []).map(async v => {
         const visitor = v.visitors || {};
         const city = visitor.city === 'Unknown' ? '' : visitor.city;
@@ -979,7 +817,7 @@ export const trackVisitorPublic = asyncHandler(async (req, res) => {
     // Fetch Project (supports active primary and active legacy tracking IDs)
     const resolvedTracking = await trackingIdService.resolveProjectByTrackingId(
         trackingId,
-        'id, user_id, tracking_id, allowed_origins, is_active'
+        'id, user_id, owner_id, tracking_id, allowed_origins, is_active'
     );
 
     if (resolvedTracking.revoked) {
@@ -1013,24 +851,20 @@ export const trackVisitorPublic = asyncHandler(async (req, res) => {
         throw AppError.forbidden('Project is disabled');
     }
 
-    const guard = await enforceIngestionGuards({ project, req, res, hasSecretApiKey: false });
-    if (guard.duplicate) {
-        return res.json({ success: true, ignored: 'DUPLICATE_EVENT_ID' });
-    }
+    await enforceIngestionGuards({ project, req, res, hasSecretApiKey: false });
 
     // 3. Tracking Abuse Prevention (Hashing + Rolling TTL)
     const hitHash = generateHitHash(ip, userAgent, project.id);
     const now = Date.now();
 
-    if (requestCache.has(hitHash)) {
+    if (!req.body?.event_id && !req.body?.eventId && requestCache.has(hitHash)) {
         const lastHit = requestCache.get(hitHash);
         if (now - lastHit < 5000) { // 5 seconds TTL
             return res.json({ success: true, ignored: 'DUPLICATE_HIT' });
         }
     }
-    requestCache.set(hitHash, now);
 
-    await recordAnalyticsHit({
+    const hit = await recordAnalyticsHit({
         project,
         ip,
         userAgent,
@@ -1041,6 +875,8 @@ export const trackVisitorPublic = asyncHandler(async (req, res) => {
         customSessionId: req.body?.sessionId || hitHash.substring(0, 20),
         req
     });
+    if (hit.duplicate) return res.json({ success: true, ignored: 'DUPLICATE_EVENT_ID' });
+    requestCache.set(hitHash, now);
 
     // Fetch the updated count to return to the frontend
     const { data: counter } = await supabase
@@ -1401,7 +1237,7 @@ export const trackEvent = asyncHandler(async (req, res) => {
         if (keyRecord && !keyRecord.revoked_at && (!keyRecord.expires_at || new Date(keyRecord.expires_at) > new Date())) {
             const { data: proj } = await supabase
                 .from('projects')
-                .select('id, name, user_id, plan, allowed_origins, is_active')
+                .select('id, name, user_id, owner_id, allowed_origins, is_active')
                 .eq('id', keyRecord.project_id)
                 .single();
             project = proj;
@@ -1413,7 +1249,7 @@ export const trackEvent = asyncHandler(async (req, res) => {
     if (!project) {
         const resolvedTracking = await trackingIdService.resolveProjectByTrackingId(
             apiKey,
-            'id, name, user_id, plan, tracking_id, allowed_origins, is_active'
+            'id, name, user_id, owner_id, tracking_id, allowed_origins, is_active'
         );
         if (resolvedTracking.revoked) {
             throw AppError.forbidden('This tracking ID has been revoked', 'TRACKING_ID_REVOKED');
@@ -1429,19 +1265,15 @@ export const trackEvent = asyncHandler(async (req, res) => {
         throw AppError.forbidden('Project is disabled');
     }
 
-    const guard = await enforceIngestionGuards({ project, req, res, hasSecretApiKey });
-    if (guard.duplicate) {
-        return res.json({ success: true, ignored: 'DUPLICATE_EVENT_ID' });
-    }
+    await enforceIngestionGuards({ project, req, res, hasSecretApiKey });
 
     // Deduplication (keyed by canonical project.id so simultaneous primary/legacy hits dedupe)
     const hitHash = generateHitHash(ip, userAgent, project.id);
     const now = Date.now();
-    if (requestCache.has(hitHash)) {
+    if (!req.body?.event_id && !req.body?.eventId && requestCache.has(hitHash)) {
         const lastHit = requestCache.get(hitHash);
         if (now - lastHit < 1000) return res.json({ success: true, ignored: 'DUPLICATE_HIT' });
     }
-    requestCache.set(hitHash, now);
 
     const normalizedEvent = typeof event === 'string' ? event.trim() : '';
     const isPageView =
@@ -1452,7 +1284,7 @@ export const trackEvent = asyncHandler(async (req, res) => {
     const resolvedType = isPageView ? 'pageview' : 'event';
     const resolvedEventName = isPageView ? null : (normalizedEvent || 'custom_event');
 
-    await recordAnalyticsHit({
+    const hit = await recordAnalyticsHit({
         project,
         ip,
         userAgent,
@@ -1466,6 +1298,8 @@ export const trackEvent = asyncHandler(async (req, res) => {
         customSessionId: session_id || sessionId || hitHash.substring(0, 20),
         req
     });
+    if (hit.duplicate) return res.json({ success: true, ignored: 'DUPLICATE_EVENT_ID' });
+    requestCache.set(hitHash, now);
 
     await trackingIdService.recordTrackingIdEvent(project.id, apiKey);
 
@@ -1505,7 +1339,7 @@ export const getEventCount = asyncHandler(async (req, res) => {
         if (keyRecord && !keyRecord.revoked_at && (!keyRecord.expires_at || new Date(keyRecord.expires_at) > new Date())) {
             const { data: proj } = await supabase
                 .from('projects')
-                .select('id, name, user_id, allowed_origins, is_active')
+                .select('id, name, user_id, owner_id, allowed_origins, is_active')
                 .eq('id', keyRecord.project_id)
                 .maybeSingle();
             project = proj;
@@ -1518,7 +1352,7 @@ export const getEventCount = asyncHandler(async (req, res) => {
             throw AppError.unauthorized('A private wpk_ API key is required for analytics retrieval');
         }
         const resolved = await trackingIdService.resolveProjectByTrackingId(
-            apiKey, 'id, name, user_id, tracking_id, allowed_origins, is_active'
+            apiKey, 'id, name, user_id, owner_id, tracking_id, allowed_origins, is_active'
         );
         project = resolved.project;
     }

@@ -1,11 +1,12 @@
 import React, { Suspense, lazy, useState, useEffect } from 'react';
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useOutletContext } from 'react-router-dom';
 import ErrorBoundary from './components/ErrorBoundary';
 import Layout from './components/Layout';
 import Spinner from './components/Spinner';
 import ScrollToTop from './components/ScrollToTop';
 import ExternalRedirect from './components/ExternalRedirect';
-import { probeSession } from './utils/api';
+import { Deployment, capabilities, useDeployment, canManageBilling } from './context/deployment';
+import { apiRequest, probeSession } from './utils/api';
 import { isAuthenticated, setSession, clearSession, SESSION_FLAG } from './utils/auth';
 
 const ShareReport = lazy(() => import('./pages/ShareReport'));
@@ -100,10 +101,29 @@ function PrivateRoute({ children }) {
     return children;
 }
 
+const Admin = lazy(() => import('./pages/Admin'));
+
+function AdminRoute() {
+    const { user } = useOutletContext();
+    return canManageBilling(useDeployment(), user) ? <Admin /> : <Navigate to="/dashboard" replace />;
+}
+
 function App() {
+    const [deployment, setDeployment] = useState(null);
+    useEffect(() => {
+        let active = true;
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 8000);
+        apiRequest('/meta', {signal: controller.signal}).catch(() => null).then(meta => {
+            clearTimeout(timer);
+            if (active) setDeployment(capabilities(meta));
+        });
+        return () => { active = false; clearTimeout(timer); controller.abort(); };
+    }, []);
+    if (!deployment) return <Spinner />;
     return (
         <ErrorBoundary>
-            <ToastProvider>
+            <Deployment.Provider value={deployment}><ToastProvider>
                 <BrowserRouter>
                     <div className="min-h-screen">
                         <ScrollToTop />
@@ -134,7 +154,8 @@ function App() {
                                     <Route path="/dashboard/projects" element={<Projects />} />
                                     <Route path="/dashboard/projects/:idOrName/:tab?" element={<ProjectDetail />} />
                                     <Route path="/dashboard/api-key" element={<APIKeys />} />
-                                    <Route path="/dashboard/billing" element={<Billing />} />
+                                    <Route path="/dashboard/billing" element={deployment.cloud ? <Billing /> : <Navigate to="/dashboard" replace />} />
+                                    <Route path="/dashboard/admin" element={<AdminRoute />} />
                                     <Route path="/dashboard/settings/:tab?" element={<Settings />} />
                                     <Route path="/dashboard/projects/:idOrName/activity" element={<ProjectActivity />} />
                                     <Route path="/dashboard/activity" element={<ProjectActivity />} />
@@ -162,7 +183,7 @@ function App() {
                         </Suspense>
                     </div>
                 </BrowserRouter>
-            </ToastProvider>
+            </ToastProvider></Deployment.Provider>
         </ErrorBoundary>
     );
 }

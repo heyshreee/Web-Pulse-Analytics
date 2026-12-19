@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { apiRequest, getApiUrl } from '../utils/api';
 import { useToast } from '../context/ToastContext';
+import { useDeployment, canUseTelegram } from '../context/deployment';
 import { formatINR, getPlanById } from '../data/plans';
 
 export default function Settings() {
@@ -15,7 +16,8 @@ export default function Settings() {
     const { user, loadUser } = context;
     const { tab } = useParams();
     const navigate = useNavigate();
-    const activeTab = tab || 'profile';
+    const { cloud } = useDeployment();
+    const activeTab = !cloud && ['billing','usage'].includes(tab) ? 'profile' : tab || 'profile';
     const { showToast } = useToast();
 
     const tabs = [
@@ -26,7 +28,7 @@ export default function Settings() {
         { id: 'projects', label: 'Projects & Teams', icon: Briefcase },
         { id: 'billing', label: 'Billing & Invoices', icon: CreditCard },
         { id: 'linked_accounts', label: 'Linked Accounts', icon: MessageSquare },
-    ];
+    ].filter(item => cloud || !['billing','usage'].includes(item.id));
 
     return (
         <div className="space-y-3 font-sans">
@@ -751,7 +753,7 @@ function ProjectsSection() {
 
     const loadProjects = () => {
         apiRequest('/projects')
-            .then(setProjects)
+            .then(data => setProjects(data.filter(p => p.isOwner !== false)))
             .catch(console.error)
             .finally(() => setLoading(false));
     };
@@ -893,6 +895,7 @@ function ProjectsSection() {
 }
 
 function BillingSection({ user }) {
+    const { billing } = useDeployment();
     const [paymentHistory, setPaymentHistory] = useState([]);
     const [loading, setLoading] = useState(true);
     const { showToast } = useToast();
@@ -1046,7 +1049,7 @@ function BillingSection({ user }) {
                                                 <div className="flex items-center justify-end gap-1.5">
                                                     <button
                                                         type="button"
-                                                        onClick={() => handleDownloadReceipt(payment.id)}
+                                                        disabled={!billing} onClick={() => handleDownloadReceipt(payment.id)}
                                                         className="wp-btn wp-btn-secondary h-6 w-6 p-0 justify-center text-[var(--wp-text-muted)] hover:text-[var(--wp-text-primary)]"
                                                         title="Download Receipt"
                                                     >
@@ -1054,7 +1057,7 @@ function BillingSection({ user }) {
                                                     </button>
                                                     <button
                                                         type="button"
-                                                        onClick={() => handleEmailReceipt(payment.id)}
+                                                        disabled={!billing} onClick={() => handleEmailReceipt(payment.id)}
                                                         className="wp-btn wp-btn-secondary h-6 w-6 p-0 justify-center text-[var(--wp-text-muted)] hover:text-[var(--wp-text-primary)]"
                                                         title="Email Receipt"
                                                     >
@@ -1080,18 +1083,15 @@ function LinkedAccountsSection({ showToast }) {
     const [telegramChatId, setTelegramChatId] = useState('');
     const [telegramUsername, setTelegramUsername] = useState('');
     const [botToken, setBotToken] = useState('');
-    const [isPro, setIsPro] = useState(false);
+
 
     const context = useOutletContext();
     const usageStats = context?.usageStats;
+    const isPro = canUseTelegram(useDeployment(),usageStats);
 
     useEffect(() => {
         loadLinkedAccounts();
-        if (usageStats) {
-            const PLAN_LEVELS = { free: 0, basic: 1, pro: 2, business: 3 };
-            setIsPro((PLAN_LEVELS[usageStats.plan] || 0) >= 2);
-        }
-    }, [usageStats]);
+    }, []);
 
     const loadLinkedAccounts = async () => {
         try {
@@ -1170,7 +1170,7 @@ function LinkedAccountsSection({ showToast }) {
                                 <Lock className="h-5 w-5 text-[var(--wp-text-primary)]" />
                             </div>
                             <h4 className="wp-title-card mb-1">Pro Feature</h4>
-                            <p className="text-[var(--wp-text-muted)] text-xs mb-4">Telegram telemetry alerts are available on Pro and Business tiers.</p>
+                            <p className="text-[var(--wp-text-muted)] text-xs mb-4">Telegram telemetry alerts are available on Pro, Max and Enterprise.</p>
                             <button
                                 type="button"
                                 onClick={() => window.location.href = '/dashboard/billing'}

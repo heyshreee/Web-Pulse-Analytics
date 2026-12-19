@@ -1,7 +1,11 @@
+import { loadOwnerPolicy } from './entitlementPolicy.js';
+import AppError from '../errors/AppError.js';
 import supabase from '../config/supabase.js';
+import { env } from '../config/env.js';
 import NotificationService from './notification.service.js';
 import ActivityLogService from './activity.service.js';
 import {
+  COMMUNITY_ENTITLEMENTS,
   PLAN_ALIASES,
   PLANS,
   getPlanConfig,
@@ -11,8 +15,6 @@ import {
 
 export { PLAN_ALIASES, PLANS, getPlanLimits, getPlanConfig, normalizePlanId };
 
-// Per-user in-process async mutex for environments where DB RPC is absent (e.g., tests or un-migrated DB)
-const userQuotaQueues = new Map();
 const sentMonthlyAlerts = new Map();
 
 function getUtcMonthKey(date = new Date()) {
@@ -23,13 +25,6 @@ export function getNextUtcMonthResetDate(date = new Date()) {
   const year = date.getUTCFullYear();
   const month = date.getUTCMonth();
   return new Date(Date.UTC(year, month + 1, 1, 0, 0, 0, 0)).toISOString();
-}
-
-function enqueueForUser(key, task) {
-  const prev = userQuotaQueues.get(key) || Promise.resolve();
-  const next = prev.then(task, task);
-  userQuotaQueues.set(key, next.catch(() => {}));
-  return next;
 }
 
 async function emitQuotaThresholdNotification(userId, totalViews, monthlyLimit, resetDate) {
@@ -76,37 +71,33 @@ export const calculateUsage = async (userId) => {
   const now = new Date();
   const currentMonth = getUtcMonthKey(now);
   const resetDate = getNextUtcMonthResetDate(now);
+  const isCloud = env.cloudMode;
 
-  const { data: user } = await supabase
-    .from('users')
-    .select('plan')
-    .eq('id', userId)
-    .single();
+  const cfg = await loadOwnerPolicy(userId);
+  const plan = cfg.plan_id;
+  const limits = cfg.limits;
 
-  const rawPlan = user?.plan || 'nano';
-  const plan = normalizePlanId(rawPlan);
-  const cfg = getPlanConfig(plan);
-  const limits = getPlanLimits(plan);
-
-  const { data: projects } = await supabase
+  const { data: projects, error: projectsError } = await supabase
     .from('projects')
     .select('id')
     .eq('user_id', userId);
 
+  if (projectsError) throw new AppError(503, 'Project usage unavailable');
   let totalViews = 0;
   if (projects && projects.length > 0) {
     const projectIds = projects.map((p) => p.id);
-    const { data: usages } = await supabase
+    const { data: usages, error: usageError } = await supabase
       .from('usages')
       .select('views, count')
       .in('project_id', projectIds)
       .eq('month', currentMonth);
 
+    if (usageError) throw new AppError(503, 'Monthly usage unavailable');
     if (usages) {
-      totalViews = usages.reduce((acc, curr) => acc + (curr.views ?? curr.count ?? 0), 0);
+      totalViews = usages.reduce((acc, curr) => acc + Number(curr.views ?? curr.count ?? 0), 0);
     }
 
-    if (totalViews === 0) {
+    if (!usages?.length) {
       const monthStartIso = `${currentMonth}-01T00:00:00.000Z`;
       const { count: monthPageViewCount } = await supabase
         .from('page_views')
@@ -129,20 +120,22 @@ export const calculateUsage = async (userId) => {
   const viewStorage = (viewCount || 0) * 2048;
   const storageUsed = visitorStorage + viewStorage;
 
-  // Non-blocking background sync of cached user storage columns
-  supabase
-    .from('users')
-    .update({
-      storage_used: Math.round(storageUsed),
-      storage_limit: Math.round(limits.storageLimit),
-    })
-    .eq('id', userId)
-    .then(({ error }) => {
-      if (error && !error.message?.includes('fetch failed') && error.code !== 'UND_ERR_CONNECT_TIMEOUT') {
-        console.error('Failed to update storage stats in supabase:', error);
-      }
-    })
-    .catch(() => {});
+  // Non-blocking background sync of cached user storage columns (Cloud only)
+  if (isCloud) {
+    supabase
+      .from('users')
+      .update({
+        storage_used: Math.round(storageUsed),
+        storage_limit: Math.round(limits.storage_limit_bytes),
+      })
+      .eq('id', userId)
+      .then(({ error }) => {
+        if (error && !error.message?.includes('fetch failed') && error.code !== 'UND_ERR_CONNECT_TIMEOUT') {
+          console.error('Failed to update storage stats in supabase:', error);
+        }
+      })
+      .catch(() => {});
+  }
 
   // Count shared reports created during the current UTC billing month
   let shareReportCount = 0;
@@ -167,42 +160,85 @@ export const calculateUsage = async (userId) => {
     shareReportCount = 0;
   }
 
-  const shareLimit = limits.share_report || 0;
+  if (!isCloud) {
+    return {
+      edition: 'community',
+      commercialLimits: false,
+      totalViews,
+      monthlyLimit: null,
+      monthlyViews: null,
+      usagePercent: null,
+      quotaExceeded: false,
+      billingMonth: currentMonth,
+      resetDate,
+      storageUsed,
+      storageLimit: null,
+      storageBreakdown: {
+        visitors: visitorStorage,
+        pageViews: viewStorage,
+      },
+      plan: null,
+      projectLimit: null,
+      liveLogs: true,
+      emailIntegrity: true,
+      allowedOriginsLimit: null,
+      teamMembersLimit: null,
+      retentionDays: null,
+      refreshRate: COMMUNITY_ENTITLEMENTS.limits.dashboard_refresh_seconds,
+      apiRequestsPerMinute: env.communityApiRpm,
+      ingestionEventsPerSecond: env.communityIngestionEps,
+      ingestionBurst: env.communityIngestionBurst,
+      share_report: {
+        used: shareReportCount,
+        limit: null,
+        remaining: null,
+        expiryDays: COMMUNITY_ENTITLEMENTS.limits.share_link_expiry_days,
+      },
+      limits: { ...COMMUNITY_ENTITLEMENTS.limits },
+      features: { ...COMMUNITY_ENTITLEMENTS.features },
+      access: { ...COMMUNITY_ENTITLEMENTS.access },
+      projectCount: projects?.length || 0,
+    };
+  }
+
+  const shareLimit = limits.shared_reports_per_month || 0;
   const usagePercent =
-    limits.monthlyViews > 0
-      ? Math.min(100, Math.round((totalViews / limits.monthlyViews) * 1000) / 10)
+    limits.monthly_events > 0
+      ? Math.min(100, Math.round((totalViews / limits.monthly_events) * 1000) / 10)
       : 0;
 
   return {
+    edition: 'cloud',
+    commercialLimits: true,
     totalViews,
-    monthlyLimit: limits.monthlyViews,
-    monthlyViews: limits.monthlyViews,
+    monthlyLimit: limits.monthly_events,
+    monthlyViews: limits.monthly_events,
     usagePercent,
-    quotaExceeded: totalViews >= limits.monthlyViews,
+    quotaExceeded: totalViews >= limits.monthly_events,
     billingMonth: currentMonth,
     resetDate,
     storageUsed,
-    storageLimit: limits.storageLimit,
+    storageLimit: limits.storage_limit_bytes,
     storageBreakdown: {
       visitors: visitorStorage,
       pageViews: viewStorage,
     },
     plan,
-    projectLimit: limits.projectLimit,
-    liveLogs: limits.liveLogs,
-    emailIntegrity: limits.emailIntegrity,
-    allowedOriginsLimit: limits.allowedOriginsLimit,
-    teamMembersLimit: limits.teamMembersLimit,
-    retentionDays: limits.retentionDays,
-    refreshRate: limits.refreshRate,
-    apiRequestsPerMinute: limits.apiRequestsPerMinute,
-    ingestionEventsPerSecond: limits.ingestionEventsPerSecond,
-    ingestionBurst: limits.ingestionBurst,
+    projectLimit: limits.projects,
+    liveLogs: cfg.features.live_visitor_logs,
+    emailIntegrity: cfg.features.email_integrity,
+    allowedOriginsLimit: limits.origins_per_project,
+    teamMembersLimit: limits.team_members,
+    retentionDays: limits.retention_days,
+    refreshRate: limits.dashboard_refresh_seconds,
+    apiRequestsPerMinute: limits.api_requests_per_minute,
+    ingestionEventsPerSecond: limits.ingestion_events_per_second,
+    ingestionBurst: limits.ingestion_burst,
     share_report: {
       used: shareReportCount,
       limit: shareLimit,
       remaining: Math.max(0, shareLimit - shareReportCount),
-      expiryDays: limits.shareLinkExpiryDays,
+      expiryDays: limits.share_link_expiry_days,
     },
     limits: { ...cfg.limits },
     features: { ...cfg.features },
@@ -247,146 +283,36 @@ export const calculateProjectUsage = async (projectId) => {
  * Atomically checks and consumes 1 billable event from the owner's monthly quota.
  * Duplicate eventIds return `{ allowed: true, duplicate: true }` without consuming quota.
  */
-export const consumeEventQuota = async (userId, projectId, eventId = null) => {
+export const consumeEventQuota = async (userId, projectId, eventId = null, ownerPolicy = null, hit = null) => {
   const now = new Date();
   const currentMonth = getUtcMonthKey(now);
   const resetDate = getNextUtcMonthResetDate(now);
-
-  const { data: user } = await supabase
-    .from('users')
-    .select('plan')
-    .eq('id', userId)
-    .single();
-
-  const plan = normalizePlanId(user?.plan || 'nano');
-  const limits = getPlanLimits(plan);
-  const monthlyLimit = limits.monthlyViews;
-
+  const isCloud = env.cloudMode;
   const cleanEventId = eventId ? String(eventId).trim().slice(0, 128) : null;
 
-  // Try database-level advisory-locked RPC first
-  const { data: rpcResult, error: rpcError } = await supabase.rpc('consume_monthly_event_quota', {
-    p_user_id: userId,
-    p_project_id: projectId,
-    p_month: currentMonth,
-    p_limit: monthlyLimit,
-    p_event_id: cleanEventId,
-  });
-
-  if (!rpcError && rpcResult && typeof rpcResult.allowed === 'boolean') {
-    const total = Number(rpcResult.current_total ?? 0);
-    await emitQuotaThresholdNotification(userId, total, monthlyLimit, resetDate);
-
-    return {
-      allowed: rpcResult.allowed,
-      duplicate: Boolean(rpcResult.duplicate),
-      currentTotal: total,
-      monthlyLimit,
-      plan,
-      resetDate,
-      reason: rpcResult.allowed
-        ? null
-        : `Monthly event limit reached on ${plan} plan (${total.toLocaleString()}/${monthlyLimit.toLocaleString()}). Upgrade to continue tracking.`,
-    };
+  const policy = ownerPolicy ?? await loadOwnerPolicy(userId);
+  const plan = policy.plan_id;
+  const monthlyLimit = policy.limits.monthly_events;
+  let result;
+  try {
+    const { data, error } = await supabase.rpc(hit ? 'record_analytics_hit' : 'consume_monthly_event_quota_v2', {
+      ...(hit ? { p_hit: hit } : {}),
+      p_user_id: userId, p_project_id: projectId, p_month: currentMonth,
+      p_limit: monthlyLimit, p_event_id: cleanEventId, p_enforce_limit: isCloud,
+    });
+    if (error || typeof data?.allowed !== 'boolean' || typeof data.duplicate !== 'boolean' ||
+        (hit && data.allowed && !data.duplicate && !data.visitor?.id) || !Number.isSafeInteger(data.current_total) || (!isCloud && !data.allowed)) throw new Error();
+    result = data;
+  } catch {
+    throw new AppError(503, 'Event accounting unavailable', 'QUOTA_UNAVAILABLE');
   }
-
-  // Serialized per-user fallback when RPC is unavailable (local un-migrated schema or unit tests)
-  return enqueueForUser(`${userId}:${currentMonth}`, async () => {
-    if (cleanEventId) {
-      const { data: existingDedup } = await supabase
-        .from('ingested_events')
-        .select('id')
-        .eq('project_id', projectId)
-        .eq('event_id', cleanEventId)
-        .maybeSingle();
-
-      if (existingDedup) {
-        const usage = await calculateUsage(userId);
-        return {
-          allowed: true,
-          duplicate: true,
-          currentTotal: usage.totalViews,
-          monthlyLimit,
-          plan,
-          resetDate,
-          reason: null,
-        };
-      }
-    }
-
-    const usage = await calculateUsage(userId);
-    if (usage.totalViews >= monthlyLimit) {
-      await emitQuotaThresholdNotification(userId, usage.totalViews, monthlyLimit, resetDate);
-      return {
-        allowed: false,
-        duplicate: false,
-        currentTotal: usage.totalViews,
-        monthlyLimit,
-        plan,
-        resetDate,
-        reason: `Monthly event limit reached on ${plan} plan (${usage.totalViews.toLocaleString()}/${monthlyLimit.toLocaleString()}). Upgrade to continue tracking.`,
-      };
-    }
-
-    if (cleanEventId) {
-      const { error: dedupErr } = await supabase.from('ingested_events').insert({
-        project_id: projectId,
-        event_id: cleanEventId,
-        month: currentMonth,
-      });
-
-      if (dedupErr && dedupErr.code === '23505') {
-        return {
-          allowed: true,
-          duplicate: true,
-          currentTotal: usage.totalViews,
-          monthlyLimit,
-          plan,
-          resetDate,
-          reason: null,
-        };
-      }
-    }
-
-    const { data: existingRow } = await supabase
-      .from('usages')
-      .select('views, count')
-      .eq('project_id', projectId)
-      .eq('month', currentMonth)
-      .maybeSingle();
-
-    if (existingRow) {
-      const nextViews = (existingRow.views ?? existingRow.count ?? 0) + 1;
-      await supabase
-        .from('usages')
-        .update({ views: nextViews, count: nextViews, updated_at: new Date().toISOString() })
-        .eq('project_id', projectId)
-        .eq('month', currentMonth);
-    } else {
-      await supabase.from('usages').insert({
-        user_id: userId,
-        project_id: projectId,
-        event_type: 'event',
-        count: 1,
-        period: currentMonth,
-        month: currentMonth,
-        views: 1,
-      });
-    }
-
-    const newTotal = usage.totalViews + 1;
-    await emitQuotaThresholdNotification(userId, newTotal, monthlyLimit, resetDate);
-
-    return {
-      allowed: true,
-      duplicate: false,
-      currentTotal: newTotal,
-      monthlyLimit,
-      plan,
-      resetDate,
-      reason: null,
-    };
-  });
+  const total = result.current_total;
+  if (isCloud) await emitQuotaThresholdNotification(userId, total, result.limit ?? monthlyLimit, resetDate);
+  return {
+    ...(hit ? { visitor: result.visitor, isNewSession: result.new_session } : {}),
+    allowed: result.allowed, duplicate: result.duplicate, currentTotal: total, monthlyLimit, plan, resetDate,
+    reason: result.allowed ? null : `Monthly event limit reached on ${plan} plan (${total.toLocaleString()}/${monthlyLimit.toLocaleString()}). Upgrade to continue tracking.`,
+  };
 };
 
 /**
@@ -394,6 +320,14 @@ export const consumeEventQuota = async (userId, projectId, eventId = null) => {
  */
 export const checkLimit = async (userId, type = 'track') => {
   const usage = await calculateUsage(userId);
+
+  if (!env.cloudMode) {
+    return {
+      canTrack: true,
+      reason: null,
+      usage,
+    };
+  }
 
   if (type === 'create_project') {
     const { count } = await supabase
@@ -486,7 +420,6 @@ export const checkLimit = async (userId, type = 'track') => {
 
 export const __resetAlertCacheForTests = () => {
   sentMonthlyAlerts.clear();
-  userQuotaQueues.clear();
 };
 
 export default {

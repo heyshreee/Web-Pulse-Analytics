@@ -1,7 +1,7 @@
 import supabase from '../config/supabase.js';
-import usageService from '../services/usage.service.js';
+import { env } from '../config/env.js';
 import TelegramService, { isTelegramBotToken } from '../services/telegram.service.js';
-import { PLAN_ORDER, normalizePlanId } from '../config/plans.js';
+import { policyFor } from '../services/entitlementPolicy.js';
 import asyncHandler from '../utils/asyncHandler.js';
 import AppError from '../errors/AppError.js';
 
@@ -11,8 +11,8 @@ const sanitizeLinkedAccounts = (accounts = {}) => {
     const safe = {};
     for (const [platform, value] of Object.entries(accounts || {})) {
         if (!value || typeof value !== 'object' || Array.isArray(value)) continue;
-        const { bot_token: _botToken, ...publicFields } = value;
-        safe[platform] = publicFields;
+        const { chat_id, username, linked_at } = value;
+        safe[platform] = { chat_id, username, linked_at };
     }
     return safe;
 };
@@ -39,17 +39,14 @@ export const linkTelegram = asyncHandler(async (req, res) => {
         throw AppError.badRequest('Invalid Telegram bot token');
     }
 
-    // Check Plan - Telegram is Pro and above
-    const usage = await usageService.calculateUsage(req.user.id);
-    const normalizedPlan = normalizePlanId(usage.plan || req.user?.plan || 'nano');
-    const currentRank = PLAN_ORDER.indexOf(normalizedPlan);
-    const proRank = PLAN_ORDER.indexOf('pro');
-
-    if (currentRank < proRank) {
-        return res.status(403).json({
-            error: 'Telegram integration is available on Pro plan and above.',
-            required_plan: 'pro'
-        });
+    // Check Plan - Telegram is Pro and above in Cloud mode
+    if (env.cloudMode) {
+        if (!policyFor(req.user).features.telegram) {
+            return res.status(403).json({
+                error: 'Telegram integration is available on Pro plan and above.',
+                required_plan: 'pro'
+            });
+        }
     }
 
     // Fetch existing

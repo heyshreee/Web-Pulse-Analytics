@@ -1,3 +1,5 @@
+import { cloudPlanRows } from '../data/plans';
+import { API_DOMAIN, TRACKER_URL } from '../utils/urls';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -32,7 +34,7 @@ import MarketingShell from '../components/marketing/MarketingShell';
 import Reveal from '../components/marketing/Reveal';
 import CodeSnippet from '../components/marketing/CodeSnippet';
 
-const API_DOMAIN = 'https://api.webpulseanalytics.tech';
+
 const ISSUES_URL = 'https://github.com/heyshreee/Web-Pulse-Analytics/issues';
 
 const SEARCH_STOPWORDS = new Set([
@@ -56,11 +58,11 @@ const categories = [
                 steps: [
                     'Sign in to the console and open Projects.',
                     'Choose New project, enter a name (letters, numbers, hyphens, and underscores only), and optionally add an allowed domain.',
-                    'Open the project to copy its Tracking ID. Plan limits apply: Free includes 1 project; paid plans include 5, 15, or 100.',
+                    'Open the project to copy its Tracking ID. See pricing for Managed Cloud project limits.',
                 ],
                 note: {
                     tone: 'info',
-                    text: 'Project names must use only letters, numbers, hyphens, and underscores. Each account starts on the Free plan.',
+                    text: 'Project names must use only letters, numbers, hyphens, and underscores. Managed Cloud accounts start on Nano.',
                 },
                 links: [
                     { to: '/docs/getting-started#quick-start', label: 'Quick start guide' },
@@ -73,14 +75,14 @@ const categories = [
                 id: 'install-tracker',
                 q: 'How do I install tracking on my website?',
                 summary: "Load the tracker from your WebPulse API domain, initialize it with the project's Tracking ID, and send a page view. Place the snippet on every page you want to measure.",
-                code: `<script src="${API_DOMAIN}/api/v1/track/script.js"></script>
+                code: `<script src="${TRACKER_URL}" data-api="${API_DOMAIN}/api/v1"></script>
 <script>
   tracker('init', 'YOUR_TRACKING_ID');
   tracker('track', 'page_view');
 </script>`,
                 note: {
                     tone: 'info',
-                    text: 'If you self-host the API, replace `https://api.webpulseanalytics.tech` with your own API origin. The script must load before `tracker(...)` is called.',
+                    text: `If you self-host the API, replace \`${API_DOMAIN}\` with your own API origin. The script must load before \`tracker(...)\` is called.`,
                 },
                 links: [
                     { to: '/docs/tracking#installation', label: 'Installation guide' },
@@ -131,7 +133,7 @@ const categories = [
                 summary: 'Accepted events are written immediately. The console listens for Socket.IO updates and also polls project stats every 10 seconds, so a new event normally appears within a few seconds while the dashboard is open.',
                 note: {
                     tone: 'info',
-                    text: 'There is no plan-based refresh SLA in V1. Free, Basic, Pro, and Business all use the same 10-second polling fallback; real-time delivery depends on the Socket.IO connection.',
+                    text: 'There is no plan-based refresh SLA in V1. Cloud plans all use the same 10-second polling fallback; real-time delivery depends on the Socket.IO connection.',
                 },
                 links: [
                     { to: '/docs/api/analytics', label: 'Analytics API reference' },
@@ -153,7 +155,7 @@ const categories = [
                 q: "Why aren't my events appearing in the dashboard?",
                 summary: 'Work through the request path in order: the script must load, the ID must match, the project must be active, and the event must be accepted.',
                 steps: [
-                    'Check DevTools → Network for `GET /api/v1/track/script.js` returning 200.',
+                    'Check DevTools → Network for `GET /tracker.js` returning 200.',
                     "Confirm `tracker('init', ...)` runs before `tracker('track', ...)`, and the ID matches project Settings exactly. Tracking IDs are case-sensitive.",
                     'Look at the `POST /api/v1/track/events` response. `401` means the key is missing; `404` means it was not recognized; `403` means the project is disabled or over its limit.',
                     'Make sure the project is active and your monthly event allowance is not exhausted.',
@@ -277,7 +279,7 @@ tracker('track', 'page_view');`,
                 summary: "A 404 or blocked script means no events can be sent. Check the URL, the API origin, and the browser's content policy.",
                 steps: [
                     'Open the script URL directly in a new tab. It should return JavaScript, not a 404 page.',
-                    'Use the API origin your deployment actually serves. The default snippet points at `https://api.webpulseanalytics.tech`.',
+                    `Use the API origin your deployment actually serves. The default snippet points at \`${API_DOMAIN}\`.`,
                     'Check the browser console for CSP violations and allow the API origin in `script-src` and `connect-src`.',
                     'Disable ad blockers or privacy extensions for the test, and confirm the request is HTTPS if your site is HTTPS.',
                 ],
@@ -357,7 +359,7 @@ tracker('track', 'page_view');`,
                 steps: [
                     "Open the project's Integration tab and add the exact production origin, including `https://` and any non-default port.",
                     'Remove trailing paths. Allowed entries are origins such as `https://example.com`, not full URLs.',
-                    'Keep the list within your plan limit: 1 on Free, 3 on Basic, 10 on Pro, 100 on Business.',
+                    'Check the allowed domain limit for your Cloud plan.',
                 ],
                 note: {
                     tone: 'warning',
@@ -632,7 +634,7 @@ export default function usePageViews() {
                 steps: [
                     'Include the scheme and port but not a path: `https://app.example.com:8443`.',
                     "The browser's origin must match an entry for legacy path-based tracking. Wildcards are not supported.",
-                    'Plan limits apply per project: 1 on Free, 3 on Basic, 10 on Pro, 100 on Business.',
+                    'Cloud domain limits apply per project.',
                 ],
                 note: {
                     tone: 'warning',
@@ -689,7 +691,7 @@ export default function usePageViews() {
                 ],
                 note: {
                     tone: 'info',
-                    text: 'Public reports are available on Pro (up to 5) and Business (up to 100). Free and Basic do not include them. Anyone with the link can view the report.',
+                    text: 'Check the shared report allowance on your Cloud plan. Anyone with the link can view the report.',
                 },
                 links: [
                     { to: '/pricing', label: 'Compare plans' },
@@ -930,26 +932,20 @@ export default function usePageViews() {
             {
                 id: 'plans',
                 q: 'What plans are available?',
-                summary: 'WebPulse has four plans. All prices are in INR per month; paid plans are purchased as one-time Razorpay orders.',
+                summary: 'Self-hosted Community Edition has no commercial quotas. You manage hosting, backups and upgrades. Managed Cloud includes hosting and has five plans. Prices below are in INR.',
                 table: {
                     headers: ['Plan', 'Price', 'Events / month', 'Projects', 'Allowed domains / project'],
-                    rows: [
-                        ['Free', '₹0', '1,000', '1', '1'],
-                        ['Basic', '₹299', '50,000', '5', '3'],
-                        ['Pro', '₹999', '500,000', '15', '10'],
-                        ['Business', '₹2,999', '5,000,000', '100', '100'],
-                    ],
+                    rows: cloudPlanRows,
                 },
                 note: {
                     tone: 'info',
-                    text: 'There is no subscription, no annual billing and no automatic renewal. A paid plan stays active until you change it or close your account; the monthly event allowance resets on the first day of each calendar month. Storage limits also apply: 1 GB, 5 GB, 15 GB, and 100 GB.',
+                    text: 'Managed Cloud uses one-time orders. Monthly allowances reset on the first day of each calendar month.',
                 },
                 links: [
                     { to: '/pricing', label: 'View pricing' },
-                    { to: '/dashboard/billing', label: 'Open billing' },
                 ],
                 seeAlso: ['billing--usage-reset'],
-                keywords: ['plans', 'pricing', 'cost', 'free', 'basic', 'pro', 'business', 'limits'],
+                keywords: ['plans', 'pricing', 'cost', 'nano', 'lite', 'pro', 'max', 'enterprise', 'limits'],
             },
             {
                 id: 'upgrade',
@@ -964,19 +960,16 @@ export default function usePageViews() {
                     tone: 'info',
                     text: 'If you already have a paid plan, selecting a different paid plan creates a new full-price order. There is no proration or credit for the unused portion.',
                 },
-                links: [
-                    { to: '/dashboard/billing', label: 'Open billing' },
-                ],
                 seeAlso: ['billing--downgrade', 'billing--receipts'],
                 keywords: ['upgrade', 'payment', 'razorpay', 'checkout', 'plan change'],
             },
             {
                 id: 'downgrade',
                 q: 'How do I downgrade my plan?',
-                summary: 'The console supports a direct downgrade to Free. Moving from one paid plan to another is handled as a new paid order, not a prorated downgrade.',
+                summary: 'The console supports a direct downgrade to Nano. Moving from one paid plan to another is handled as a new paid order, not a prorated downgrade.',
                 steps: [
-                    'Open Dashboard → Billing and select the Free plan.',
-                    'Confirm the downgrade. Free limits apply immediately: 1 project, 1 allowed domain, and 1,000 events per month.',
+                    'Open Dashboard → Billing and select Nano.',
+                    'Confirm the downgrade. Nano limits apply immediately.',
                     'Existing projects and data are not deleted automatically when the plan changes.',
                 ],
                 note: {
@@ -984,7 +977,6 @@ export default function usePageViews() {
                     text: 'Paid-to-paid changes do not prorate or credit the unused part of your current plan. Complete a new order for the target plan.',
                 },
                 links: [
-                    { to: '/dashboard/billing', label: 'Open billing' },
                     { to: '/pricing', label: 'Compare plans' },
                 ],
                 seeAlso: ['billing--plans'],
@@ -1001,7 +993,6 @@ export default function usePageViews() {
                     'Project, allowed-domain, and storage limits also apply to your plan.',
                 ],
                 links: [
-                    { to: '/dashboard/billing', label: 'View usage in billing' },
                     { to: '/docs/tracking#page-views', label: 'How page views are counted' },
                 ],
                 seeAlso: ['billing--limit-reached'],
@@ -1021,7 +1012,6 @@ export default function usePageViews() {
                     text: 'Bot-filtered and duplicate requests never consume usage, but accepted custom events count toward the same limit as page views.',
                 },
                 links: [
-                    { to: '/dashboard/billing', label: 'Open billing' },
                     { to: '/pricing', label: 'Compare plans' },
                 ],
                 seeAlso: ['billing--downgrade'],
@@ -1041,7 +1031,6 @@ export default function usePageViews() {
                     text: 'Refunds are reviewed case by case under the Terms of Service; there is no automatic refund flow.',
                 },
                 links: [
-                    { to: '/dashboard/billing', label: 'Open billing' },
                     { to: '/terms#billing', label: 'Billing terms' },
                 ],
                 seeAlso: ['billing--upgrade'],

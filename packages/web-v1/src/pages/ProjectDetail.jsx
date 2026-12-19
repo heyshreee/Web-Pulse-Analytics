@@ -29,13 +29,18 @@ import PagesModal from '../components/project/modals/PagesModal';
 import ActivityModal from '../components/project/modals/ActivityModal';
 
 export default function ProjectDetail() {
+  const { idOrName } = useParams();
+  return <ProjectView key={idOrName} />;
+}
+
+function ProjectView() {
   const { idOrName, tab } = useParams();
   const navigate = useNavigate();
   const { user, loadUser, usageStats, setIsPageLoading } = useOutletContext();
   const { showToast } = useToast();
 
   // Tab State
-  const [activeTab, setActiveTab] = useState(tab || 'overview');
+  const [requestedTab, setActiveTab] = useState(tab || 'overview');
   const [snippetType, setSnippetType] = useState('cdn');
 
   // Time Range Management
@@ -48,7 +53,9 @@ export default function ProjectDetail() {
     targetUrl, setTargetUrl, isActive, timezone, setTimezone,
     notifications, setNotifications, shareToken, setShareToken,
     loadStats, handleSaveSettings, handleDelete, handleLiveUpdate
-  } = useProjectData(idOrName, timeRange);
+   } = useProjectData(idOrName, timeRange);
+  const shared = project?.isOwner === false;
+  const activeTab = shared && !['overview', 'analytics'].includes(requestedTab) ? 'overview' : requestedTab;
 
   // WebSocket Hook
   useProjectSocket(project?.id, handleLiveUpdate);
@@ -260,7 +267,8 @@ export default function ProjectDetail() {
         onShowShare={() => setShowShareModal(true)} 
       />
 
-      <ProjectTabs 
+      <ProjectTabs
+        shared={shared}
         activeTab={activeTab} 
         onTabChange={handleTabChange} 
       />

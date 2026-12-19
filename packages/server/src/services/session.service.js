@@ -148,7 +148,7 @@ export const listSessions = async (userId) => {
 
     const { data, error } = await supabase
         .from(TABLE)
-        .select('*')
+        .select('id,token_id,user_agent,ip,last_seen_at,created_at,expires_at')
         .eq('user_id', userId)
         .eq('purpose', SESSION_PURPOSE.SESSION)
         .is('revoked_at', null)

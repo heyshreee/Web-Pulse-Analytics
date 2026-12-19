@@ -1,4 +1,5 @@
-export const API_DOMAIN = 'https://api.webpulseanalytics.tech';
+import { API_DOMAIN, TRACKER_URL } from '../../utils/urls';
+export { API_DOMAIN };
 
 export const docsContent = {
     'getting-started': {
@@ -35,7 +36,7 @@ export const docsContent = {
                                 desc: 'Add the tracking script and initialize it with your tracking ID.',
                                 code: {
                                     lang: 'html',
-                                    code: `<script src="${API_DOMAIN}/api/v1/track/script.js"></script>\n<script>\n  tracker('init', 'YOUR_TRACKING_ID');\n  tracker('track', 'page_view');\n</script>`
+                                    code: `<script src="${TRACKER_URL}" data-api="${API_DOMAIN}/api/v1"></script>\n<script>\n  tracker('init', 'YOUR_TRACKING_ID');\n  tracker('track', 'page_view');\n</script>`
                                 }
                             },
                             {
@@ -94,7 +95,7 @@ export const docsContent = {
                         type: 'code',
                         lang: 'html',
                         title: 'Tracking snippet',
-                        code: `<script src="${API_DOMAIN}/api/v1/track/script.js"></script>\n<script>\n  tracker('init', 'YOUR_TRACKING_ID');\n  tracker('track', 'page_view');\n</script>`
+                        code: `<script src="${TRACKER_URL}" data-api="${API_DOMAIN}/api/v1"></script>\n<script>\n  tracker('init', 'YOUR_TRACKING_ID');\n  tracker('track', 'page_view');\n</script>`
                     },
                     {
                         type: 'p',
@@ -104,7 +105,7 @@ export const docsContent = {
                         type: 'callout',
                         tone: 'info',
                         title: 'Served from your API',
-                        text: `The tracking script is served at ${API_DOMAIN}/api/v1/track/script.js. Replace the domain with the one your deployment actually uses.`
+                        text: `The tracking script is served at ${TRACKER_URL}. Replace the domain with the one your deployment actually uses.`
                     }
                 ]
             },
@@ -619,7 +620,7 @@ export const docsContent = {
                         type: 'code',
                         lang: 'html',
                         title: 'index.html',
-                        code: `<script src="${API_DOMAIN}/api/v1/track/script.js"></script>\n<script>\n  tracker('init', 'YOUR_TRACKING_ID');\n  tracker('track', 'page_view');\n\n  document.getElementById('download').addEventListener('click', () => {\n    tracker('track', 'download_clicked', { version: 'v2' });\n  });\n</script>`
+                        code: `<script src="${TRACKER_URL}" data-api="${API_DOMAIN}/api/v1"></script>\n<script>\n  tracker('init', 'YOUR_TRACKING_ID');\n  tracker('track', 'page_view');\n\n  document.getElementById('download').addEventListener('click', () => {\n    tracker('track', 'download_clicked', { version: 'v2' });\n  });\n</script>`
                     }
                 ]
             },

@@ -1,0 +1,82 @@
+import { expect, test } from 'vitest';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { MemoryRouter } from 'react-router-dom';
+import { Deployment, capabilities, canManageBilling, canUseTelegram } from '../src/context/deployment';
+import { ToastProvider } from '../src/context/ToastContext';
+import PromotionPanel from '../src/components/PromotionPanel';
+import Settings from '../src/pages/Settings';
+import Admin from '../src/pages/Admin';
+import IntegrationTab from '../src/components/project/tabs/IntegrationTab';
+import { validateFrontend } from '../../../scripts/frontend-environment.mjs';
+
+const enabled = capabilities({ cloudMode: true, billingEnabled: true, promotionsEnabled: true });
+const held = capabilities({ cloudMode: true, billingEnabled: false, promotionsEnabled: true });
+const community = capabilities({ cloudMode: false, billingEnabled: true, promotionsEnabled: true });
+const render = (value, children) =>
+  renderToStaticMarkup(
+    <MemoryRouter>
+      <Deployment.Provider value={value}>
+        <ToastProvider>{children}</ToastProvider>
+      </Deployment.Provider>
+    </MemoryRouter>,
+  );
+
+test('Community settings omit commercial tabs and integration has no fallback domain limit', () => {
+  expect(render(community, <Settings />)).not.toMatch(/Billing &amp; Invoices|Usage &amp; Quota/);
+  expect(render(held, <Settings />)).toContain('Billing &amp; Invoices');
+  const html = render(
+    community,
+    <IntegrationTab
+      project={{ name: 'Fixture' }}
+      snippetType="cdn"
+      allowedOrigins={[]}
+      trackingUrl="https://collector.example.test/api/v1/track/demo"
+      activeSnippet="local"
+      snippetLanguage="markup"
+    />,
+  );
+  expect(html).toContain('https://collector.example.test');
+  expect(html).not.toMatch(/Infinity|0 \/ 3|api\.webpulseanalytics\.tech/);
+});
+
+test('admin and checkout controls fail closed on missing, held or Community configuration', () => {
+  for (const value of [community, held, capabilities(null), capabilities({ cloudMode: 'true' })]) {
+    expect(render(value, <PromotionPanel current="nano" />)).toBe('');
+    expect(canManageBilling(value, { platformAdmin: true })).toBe(false);
+  }
+  expect(canManageBilling(enabled, { role: 'admin' })).toBe(false);
+  expect(canManageBilling(enabled, { platformAdmin: true })).toBe(true);
+  expect(render(enabled, <PromotionPanel current="nano" />)).toContain('Preview discount');
+  expect(render(enabled, <Admin />)).toContain('Issue offer');
+  const quotas = render({ ...enabled, promotions: false }, <Admin />);
+  expect(quotas).not.toContain('Issue offer');
+  expect(quotas).toContain('Save limit');
+});
+
+test('Telegram honors explicit entitlements and legacy higher tier names', () => {
+  for (const plan of ['pro', 'business', 'max', 'enterprise'])
+    expect(canUseTelegram(enabled, { plan })).toBe(true);
+  expect(canUseTelegram(enabled, { plan: 'max', features: { telegram: false } })).toBe(false);
+  expect(canUseTelegram(enabled, { plan: 'lite' })).toBe(false);
+  expect(canUseTelegram(community, {})).toBe(true);
+});
+
+test('custom origins require an explicit isolated build and preserve secret and URL checks', () => {
+  const env = Object.fromEntries(
+    ['API', 'MARKETING', 'CDN', 'V1_APP', 'V2_APP'].map((key, i) => [
+      'VITE_' + key + '_URL',
+      'https://host' + i + '.example.test',
+    ]),
+  );
+  expect(() => validateFrontend(env, 'production')).toThrow();
+  expect(() => validateFrontend(env, 'production', true)).not.toThrow();
+  for (const extra of [
+    { VITE_API_URL: 'https://api.webpulseanalytics.tech' },
+    { VITE_API_URL: 'http://insecure.test' },
+    { VITE_API_URL: 'https://user@api.test' },
+    { VITE_JWT_SECRET: 'dummy' },
+    { VITE_RAZORPAY_KEY_ID: 'invalid' },
+  ]) {
+    expect(() => validateFrontend({ ...env, ...extra }, 'production', true)).toThrow();
+  }
+});

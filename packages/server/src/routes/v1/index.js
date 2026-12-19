@@ -1,6 +1,7 @@
 import express from 'express';
 const router = express.Router();
 import csrf from '../../middlewares/csrf.js';
+import { env } from '../../config/env.js';
 import { healthCheck } from '../../utils/ApiResponse.js';
 
 // Import sub-routers
@@ -11,6 +12,7 @@ import trackRoutes from './track.routes.js';
 import usageRoutes from './usage.routes.js';
 import notificationRoutes from './notification.routes.js';
 import activityRoutes from './activity.routes.js';
+import adminRoutes from './admin.routes.js';
 import paymentRoutes from './payment.routes.js';
 import userRoutes from './user.routes.js';
 import metaRoutes from './meta.routes.js';
@@ -36,12 +38,24 @@ router.use('/analytics', analyticsRoutes);
 router.use('/track', trackRoutes);
 router.use('/usage', usageRoutes);
 
+const requireCloudEdition = (message) => (_req, res, next) => {
+    if (!env.cloudMode) {
+        return res.status(403).json({
+            success: false,
+            error: message,
+            code: 'EDITION_FEATURE_DISABLED',
+        });
+    }
+    return next();
+};
+
 router.use('/notifications', notificationRoutes);
 router.use('/activity', activityRoutes);
+router.use('/admin', requireCloudEdition('Administration disabled'), adminRoutes);
 router.use('/payment', paymentRoutes);
 router.use('/user', userRoutes);
 router.use('/meta', metaRoutes);
-router.use('/plans', planRoutes);
+router.use('/plans', requireCloudEdition('Commercial plans are disabled in Community Edition'), planRoutes);
 router.use('/audit-logs', auditRoutes);
 router.use('/alpha', alphaRoutes);
 

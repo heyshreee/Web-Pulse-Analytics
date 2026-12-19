@@ -669,3 +669,16 @@ test('offline queue caps retained events, expires stale data and respects consen
   assert.equal(env.fetchCalls.length, 20);
   assert.equal(JSON.parse(env.fetchCalls[0].opts.body).event_id, 'evt_3');
 });
+
+test('standalone tracker keeps events on the script host unless explicitly configured', () => {
+  for (const host of ['assets.example.test', 'cdn.webpulseanalytics.tech.example.test']) {
+    for (const api of ['', 'invalid', 'https://collector.example.test/api/v1']) {
+      const env = createBrowserEnv({
+        currentScript: makeScriptTag({ 'data-site': 'auto', 'data-api': api }, 'https://' + host + '/tracker.js?v=1'),
+      });
+      env.run(readFileSync(DIST_TRACKER_MIN_PATH, 'utf8'));
+      const expected = api.startsWith('https:') ? api : 'https://' + host + '/api/v1';
+      assert.deepEqual(env.fetchCalls.map(call => call.url), [expected + '/track/events']);
+    }
+  }
+});

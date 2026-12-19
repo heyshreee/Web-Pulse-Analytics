@@ -1,7 +1,9 @@
+import { profileColumns, publicProfile } from '../utils/publicUser.js';
 import { parse } from 'cookie';
 import { verifyToken, TOKEN_PURPOSE } from '../utils/jwt.js';
 import { isSessionActive, touchSession } from '../services/session.service.js';
-import { getPlanConfig, normalizePlanId } from '../config/plans.js';
+import { env } from '../config/env.js';
+import { resolveEntitlementPolicy } from '../services/entitlementPolicy.js';
 import supabase from '../config/supabase.js';
 
 export async function resolveSession(req) {
@@ -34,9 +36,11 @@ export async function resolveSession(req) {
             return { authenticated: false, status: 401, error: 'Session has been revoked' };
         }
 
+        const selectCols = env.cloudMode ? profileColumns + ',custom_limits,role' : profileColumns;
+
         const { data: user, error } = await supabase
             .from('users')
-            .select('id, email, name, plan, avatar_url, bio, timezone, language, job_title, notification_preferences')
+            .select(selectCols)
             .eq('id', decoded.id)
             .single();
 
@@ -56,18 +60,12 @@ export async function resolveSession(req) {
             touchSession(tokenId).catch(() => {});
         }
 
-        const normalizedPlan = normalizePlanId(user.plan || 'nano');
-        const planConfig = getPlanConfig(normalizedPlan);
+        const policy = resolveEntitlementPolicy(user, env.deployment);
         const enrichedUser = {
-            ...user,
-            normalized_plan: normalizedPlan,
-            entitlements: {
-                plan_id: planConfig.plan_id,
-                name: planConfig.name,
-                limits: { ...planConfig.limits },
-                features: { ...planConfig.features },
-                access: { ...planConfig.access },
-            },
+            ...publicProfile(user),
+            ...(env.cloudMode ? { platformAdmin: user.role === 'admin' } : {}),
+            normalized_plan: policy.plan_id,
+            entitlements: policy,
         };
 
         return { authenticated: true, tokenId, user: enrichedUser };

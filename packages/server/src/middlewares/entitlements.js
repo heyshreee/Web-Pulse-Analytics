@@ -1,4 +1,5 @@
-import { getPlanConfig, hasFeature, hasSurfaceAccess, normalizePlanId } from '../config/plans.js';
+import { policyFor } from '../services/entitlementPolicy.js';
+import { env } from '../config/env.js';
 import AppError from '../errors/AppError.js';
 
 /**
@@ -18,7 +19,13 @@ export function detectRequestedSurface(req) {
     try {
       const url = new URL(originHeader);
       const host = url.hostname.toLowerCase();
-      if (host === 'beta.webpulseanalytics.tech' || (host === 'localhost' && url.port === '5175') || (host === '127.0.0.1' && url.port === '5175')) {
+      let v2Host = '';
+      try {
+        if (process.env.V2_FRONTEND_URL) v2Host = new URL(process.env.V2_FRONTEND_URL).hostname.toLowerCase();
+      } catch {
+        // Ignore invalid V2_FRONTEND_URL
+      }
+      if (host === 'beta.webpulseanalytics.tech' || (v2Host && host === v2Host) || (host === 'localhost' && url.port === '5175') || (host === '127.0.0.1' && url.port === '5175')) {
         return 'v2_beta';
       }
     } catch {
@@ -33,12 +40,16 @@ export function detectRequestedSurface(req) {
  * Middleware enforcing a boolean feature entitlement from the centralized plan matrix.
  */
 export const requireFeature = (featureKey, message = null) => (req, res, next) => {
-  const plan = normalizePlanId(req.user?.plan || 'nano');
-  if (hasFeature(plan, featureKey)) {
+  if (!env.cloudMode) {
     return next();
   }
 
-  const cfg = getPlanConfig(plan);
+  const plan = policyFor(req.user).plan_id;
+  if (policyFor(req.user).features[featureKey] === true) {
+    return next();
+  }
+
+  const cfg = policyFor(req.user);
   return next(
     AppError.forbidden(
       message || `Feature "${featureKey}" is not included in the ${cfg.name} plan. Upgrade to unlock it.`,
@@ -57,17 +68,18 @@ export const requireFeature = (featureKey, message = null) => (req, res, next) =
  * When `forcedSurface` is omitted, checks the request headers (`X-WebPulse-App` / `Origin`).
  */
 export const requireSurfaceAccess = (forcedSurface = null) => (req, res, next) => {
+  if (!env.cloudMode) {
+    return next();
+  }
+
   const surface = forcedSurface || detectRequestedSurface(req);
-  if (surface === 'v1' || surface === 'marketing') {
+
+  const plan = policyFor(req.user).plan_id;
+  if (policyFor(req.user).access[surface] === true) {
     return next();
   }
 
-  const plan = normalizePlanId(req.user?.plan || 'nano');
-  if (hasSurfaceAccess(plan, surface)) {
-    return next();
-  }
-
-  const cfg = getPlanConfig(plan);
+  const cfg = policyFor(req.user);
   return next(
     AppError.forbidden(
       `Your ${cfg.name} plan does not include access to ${surface === 'v2_beta' ? 'V2 Beta' : surface}. Upgrade to Pro or Max to continue.`,

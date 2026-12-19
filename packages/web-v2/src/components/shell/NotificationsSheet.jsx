@@ -1,3 +1,4 @@
+import { useDeployment, visibleNotification } from '../../context/deployment';
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { Sheet } from '../ui/Overlay';
 import Icon from '../ui/Icon';
@@ -20,6 +21,7 @@ const ICONS = {
 };
 
 export default function NotificationsSheet({ open, onClose, onCountChange }) {
+  const { cloud } = useDeployment();
   const [tab, setTab] = useState('all');
   const [notifications, setNotifications] = useState([]);
   const [loadError, setLoadError] = useState(false);
@@ -31,7 +33,7 @@ export default function NotificationsSheet({ open, onClose, onCountChange }) {
       const data = await apiRequest('/notifications');
       if (!Array.isArray(data)) throw new Error('Invalid notifications');
       setLoadError(false);
-      const formatted = data.map((n) => ({
+      const formatted = data.filter(item => visibleNotification(item, cloud)).map((n) => ({
         id: n.id,
         cat: Object.hasOwn(ICONS, n.type) ? n.type : 'system',
         title: n.title,
@@ -43,7 +45,7 @@ export default function NotificationsSheet({ open, onClose, onCountChange }) {
     } catch {
       setLoadError(true);
     }
-  }, []);
+  }, [cloud]);
 
   useEffect(() => {
     loadNotifications();
@@ -103,7 +105,7 @@ export default function NotificationsSheet({ open, onClose, onCountChange }) {
       }
     >
       <div className="tabs mb-4" role="tablist">
-        {TABS.map((t) => (
+        {TABS.filter(t => cloud || t.id !== 'billing').map((t) => (
           <button
             key={t.id}
             type="button"

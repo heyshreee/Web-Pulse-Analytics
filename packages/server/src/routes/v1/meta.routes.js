@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { getPublicConfig } from '../../config/deployment.js';
 import env from '../../config/env.js';
 import EmailService from '../../services/email.service.js';
 import limiter from '../../middlewares/rateLimiter.js';
@@ -15,6 +16,7 @@ const REPOSITORY = 'https://github.com/heyshreee/Web-Pulse-Analytics';
  */
 router.get('/', asyncHandler(async (req, res) => {
     res.json({
+        ...getPublicConfig(env.deployment),
         name: 'WebPulse',
         repository: REPOSITORY,
         issues: `${REPOSITORY}/issues`,

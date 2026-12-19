@@ -1,3 +1,4 @@
+import { getCanonicalAppUrl } from '../utils/urls';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { ChevronDown, Clock, ExternalLink, ShieldCheck } from 'lucide-react';
@@ -7,7 +8,7 @@ import { apiRequest } from '../utils/api';
 import { LEGAL_POLICIES, getPolicySections } from './legal/policies';
 import LegalContact from './legal/LegalContact';
 
-const SITE_URL = 'https://www.webpulseanalytics.tech';
+const SITE_URL = getCanonicalAppUrl('marketing');
 
 /* ---------------------------------------------------------------------------
    SEO — the SPA has a single static <head>, so each legal route sets its own

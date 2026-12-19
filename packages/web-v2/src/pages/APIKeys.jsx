@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { getApiUrl } from '../utils/api';
+import { absoluteApiUrl } from '../utils/api';
 import Icon from '../components/ui/Icon';
 import { Button } from '../components/ui/Button';
 import { PageHead, PageToolbar, CodeBlock, CopyButton } from '../components/ui/Page';
@@ -12,14 +12,15 @@ import { useToast } from '../context/ToastContext';
 import { getApiKeys, createApiKey, revokeApiKey } from '../lib/supabase/apiKeys';
 
 export default function APIKeys() {
-  const { projects, selectedProjectId, setSelectedProjectId } = useProject();
+  const { projects: accessible, selectedProjectId, setSelectedProjectId } = useProject();
+  const projects = useMemo(() => accessible.filter(p => p.isOwner !== false || p.memberRole === 'admin'), [accessible]);
   const { showToast } = useToast();
 
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [createdKey, setCreatedKey] = useState(null);
   const [newKeyName, setNewKeyName] = useState('');
-  const project = projects.find(p => p.id === selectedProjectId || p.name === selectedProjectId)
-    ?? (projects.length === 1 ? projects[0] : null);
+  const project = projects.find(p => p.id === selectedProjectId)
+    ?? (selectedProjectId === 'all' && projects.length === 1 ? projects[0] : null);
   const projectId = project?.id;
   const [saving, setSaving] = useState(false);
   const [revision, setRevision] = useState(0);
@@ -144,7 +145,7 @@ export default function APIKeys() {
   );
 
   const activeTrackingId = project?.tracking_id;
-  const curlCode = `curl -X POST "${getApiUrl()}/track/events" \\\n  -H "Content-Type: application/json" \\\n  -H "x-api-key: ${activeTrackingId}" \\\n  -d '{"event":"signup_button_clicked","properties":{"plan":"pro"}}'`;
+  const curlCode = `curl -X POST "${absoluteApiUrl()}/track/events" \\\n  -H "Content-Type: application/json" \\\n  -H "x-api-key: ${activeTrackingId}" \\\n  -d '{"event":"signup_button_clicked","properties":{"plan":"pro"}}'`;
 
   return (
     <div className="page animate-fade-in">

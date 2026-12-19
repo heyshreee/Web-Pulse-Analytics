@@ -1,7 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate, useOutletContext } from 'react-router-dom';
-import { apiRequest, getApiUrl } from '../utils/api';
+import { apiRequest, absoluteApiUrl } from '../utils/api';
 import { useToast } from '../context/ToastContext';
 import Spinner from '../components/Spinner';
 
@@ -29,13 +29,18 @@ import PagesModal from '../components/project/modals/PagesModal';
 import ActivityModal from '../components/project/modals/ActivityModal';
 
 export default function ProjectDetail() {
+  const { idOrName } = useParams();
+  return <ProjectView key={idOrName} />;
+}
+
+function ProjectView() {
   const { idOrName, tab } = useParams();
   const navigate = useNavigate();
   const { user, loadUser, usageStats } = useOutletContext();
   const { showToast } = useToast();
 
   // Tab State
-  const [activeTab, setActiveTab] = useState(tab || 'overview');
+  const [requestedTab, setActiveTab] = useState(tab || 'overview');
   const [snippetType, setSnippetType] = useState('cdn');
 
   // Time Range Management
@@ -47,7 +52,9 @@ export default function ProjectDetail() {
     allowedOrigins, setAllowedOrigins,
     isActive, shareToken, setShareToken,
     loadStats, handleSaveSettings, handleDelete, handleLiveUpdate
-  } = useProjectData(idOrName, timeRange);
+   } = useProjectData(idOrName, timeRange);
+  const shared = project?.isOwner === false;
+  const activeTab = shared && !['overview', 'analytics'].includes(requestedTab) ? 'overview' : requestedTab;
 
   // WebSocket Hook
   useProjectSocket(project?.id, handleLiveUpdate);
@@ -74,24 +81,10 @@ export default function ProjectDetail() {
   // Derived Values
   const trackingId = project?.tracking_id;
   
-  // Construct absolute tracking URL
-  const getAbsoluteTrackingUrl = () => {
-    if (!project) return '';
-    const apiUrl = getApiUrl();
-    
-    // If it's a relative path, use the current origin
-    if (apiUrl.startsWith('/')) {
-      return `${window.location.protocol}//${window.location.host}${apiUrl}/track/${trackingId}`;
-    }
-    
-    // If it's already an absolute URL (typical for production/remote API)
-    return `${apiUrl}/track/${trackingId}`;
-  };
-
-  const trackingUrl = getAbsoluteTrackingUrl();
+  const trackingUrl = trackingId ? `${absoluteApiUrl()}/track/${trackingId}` : '';
   const scriptUrl = trackingUrl ? `${trackingUrl}/script.js` : '';
 
-  const snippets = project ? getSnippets({ trackingId, trackingUrl, user, project }) : {};
+  const snippets = trackingId ? getSnippets({ trackingId, trackingUrl, user, project }) : {};
   const activeSnippet = snippets[snippetType] || '';
   const snippetLanguage = getSnippetLanguage(snippetType);
 
@@ -196,7 +189,8 @@ export default function ProjectDetail() {
         onOpenSettings={handleOpenSettings}
       />
 
-      <ProjectTabs 
+      <ProjectTabs
+        shared={shared}
         activeTab={activeTab} 
         onTabChange={handleTabChange} 
       />

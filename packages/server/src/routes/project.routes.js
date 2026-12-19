@@ -4,7 +4,10 @@ import projectController from '../controllers/project.controller.js';
 import visitorController from '../controllers/visitor.controller.js';
 import auth from '../middlewares/auth.js';
 
-router.use(auth); // Protect all project routes
+import { dashboardIpLimiter, apiPlanLimiter } from '../middlewares/rateLimiter.js';
+
+router.use(dashboardIpLimiter);
+router.use(auth, apiPlanLimiter);
 
 router.post('/', projectController.createProject);
 router.get('/', projectController.getProjects);

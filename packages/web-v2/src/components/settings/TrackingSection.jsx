@@ -5,7 +5,7 @@ import { Badge } from '../ui/Display';
 import { Select, Switch, SettingRow } from '../ui/Field';
 import { CodeBlock, CopyButton } from '../ui/Page';
 import { useToast } from '../../context/ToastContext';
-import { apiRequest, getApiUrl } from '../../utils/api';
+import { apiRequest, absoluteApiUrl } from '../../utils/api';
 import { getSnippets } from '../../utils/snippetGenerator';
 
 const SNIPPET_TYPES = [
@@ -37,17 +37,10 @@ export default function TrackingSection({ project, user, onSaved }) {
   const trackingId = project?.tracking_id;
   const isActive = project?.is_active !== false;
 
-  const trackingUrl = useMemo(() => {
-    if (!project) return '';
-    const apiUrl = getApiUrl();
-    if (apiUrl.startsWith('/')) {
-      return `${window.location.protocol}//${window.location.host}${apiUrl}/track/${trackingId}`;
-    }
-    return `${apiUrl}/track/${trackingId}`;
-  }, [project, trackingId]);
+  const trackingUrl = trackingId ? `${absoluteApiUrl()}/track/${trackingId}` : '';
 
   const snippet = useMemo(() => {
-    if (!project) return '';
+    if (!project || !trackingId) return '';
     const snippets = getSnippets({ trackingId, trackingUrl, user, project });
     return snippets[snippetType] || '';
   }, [project, trackingId, trackingUrl, user, snippetType]);

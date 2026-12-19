@@ -121,7 +121,7 @@ Web-Pulse-Analytics/
 ├── assets/brand/             # Canonical brand marks and logos
 ├── AGENTS.md                 # Engineering & AI agent conventions
 ├── DESIGN.md                 # v0 Playground Studio monochrome design specification
-├── docker-compose.yml        # Docker Compose stack (server, cdn, full profiles)
+├── docker-compose.yml        # Docker Compose stack (server, cdn, full, redis and proxy options)
 ├── package.json              # Root npm workspaces manifest
 ├── VERSION                   # Single version anchor (1.0.0)
 ├── CONTRIBUTING.md           # Contributor quickstart & governance
@@ -244,7 +244,7 @@ See [docs/database/migrations.md](docs/database/migrations.md), [docs/database/s
 
 ## 12. Docker Self-Hosting
 
-[`packages/server/Dockerfile`](packages/server/Dockerfile) builds a multi-stage `node:22-alpine` runtime running as non-root `USER node` on port `3000` with a `/health` check. Root [`docker-compose.yml`](docker-compose.yml) supports three profiles:
+[`packages/server/Dockerfile`](packages/server/Dockerfile) builds a multi-stage `node:24-alpine` runtime running as non-root `USER node` on port `3000` with a `/health` check. Root [`docker-compose.yml`](docker-compose.yml) supports the following local configurations:
 
 ```bash
 # Backend API + Socket.IO server only (default)
@@ -257,7 +257,7 @@ docker compose --profile cdn up -d --build
 docker compose --profile full up -d --build
 ```
 
-Provide external Supabase (`SUPABASE_URL`, `SUPABASE_SERVICE_KEY`) and optional integration credentials in root `.env`. See [docs/deployment/deployment.md](docs/deployment/deployment.md).
+Use the [Community installation guide](docs/deployment/community.md) for the local database API, Redis, reverse proxy, tracker configuration and backup procedures. The [release runbook](docs/deployment/dual-release.md) records the separate approval steps for hosted changes.
 
 ---
 

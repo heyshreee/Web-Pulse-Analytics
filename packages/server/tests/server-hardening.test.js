@@ -1,3 +1,4 @@
+import { hitRpc, listRpc, projectRpc, eventRpc } from './quota-fixtures.js';
 import './provider-fixtures.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -5,13 +6,15 @@ import crypto from 'node:crypto';
 import vm from 'node:vm';
 
 process.env.NODE_ENV = 'test';
+process.env.CLOUD_MODE = 'true';
 process.env.JWT_SECRET = 'test-only-secret';
 process.env.SUPABASE_URL = 'https://example.supabase.co';
 process.env.SUPABASE_SERVICE_KEY = 'test-only-service-key';
 process.env.FRONTEND_URL = 'http://localhost:5173';
 process.env.FRONTEND_URLS = 'http://localhost:5173';
-delete process.env.RAZORPAY_KEY_ID;
-delete process.env.RAZORPAY_KEY_SECRET;
+Object.assign(process.env, {
+  BILLING_ENABLED: 'true', BILLING_HOLD: 'true', RAZORPAY_KEY_ID: 'rzp_test_hold', RAZORPAY_KEY_SECRET: 'dummy',
+});
 
 const { default: supabase } = await import('../src/config/supabase.js');
 const { default: createApp } = await import('../src/app.js');
@@ -341,6 +344,10 @@ function createMemoryDb({ plan = 'pro', verifiedOrigin = null } = {}) {
     visitorSelects,
     from: (tableName) => makeQuery(tableName),
     rpc: async (fnName, params) => {
+      if (fnName === 'list_accessible_projects') return listRpc(tables, params);
+      if (fnName === 'create_project_with_quota') return projectRpc(tables, params);
+    if (fnName === 'record_analytics_hit') return hitRpc(tables, params);
+      if (fnName === 'consume_monthly_event_quota_v2') return eventRpc(tables, params);
       if (fnName === 'increment_project_counter') {
         const c = tables.counters.find((r) => r.project_id === params.p_id);
         if (c) c.count += 1;
@@ -587,7 +594,8 @@ test('Socket.IO join_project permits owner and active project_members while reje
 
   const memberRes = await attemptJoin(MEMBER_ID);
   assert.deepEqual(memberRes.ack, { success: true });
-  assert.ok(memberRes.joined.includes(`project_${PROJECT_ID}`));
+  assert.ok(memberRes.joined.includes(`project_${PROJECT_ID}:member:mem-active`));
+  assert.ok(!memberRes.joined.includes(`project_${PROJECT_ID}`));
 
   const outsiderRes = await attemptJoin(OUTSIDER_ID);
   assert.equal(outsiderRes.ack?.error, 'UNAUTHORIZED');
@@ -657,36 +665,29 @@ test('Linked accounts Telegram enforces canonical plan rank (nano/lite=403, pro/
   }
 });
 
-test('Payment downgrade accepts nano/free, rejects invalid tiers, and guards null razorpay client', async (t) => {
+test('Cloud billing hold blocks mutations and provider calls with test credentials but permits local history', async t => {
   const db = createMemoryDb({ plan: 'pro' });
-  const baseUrl = await startServer(t, db);
+  db.tables.payments = [{ user_id: OWNER_ID, plan_id: 'pro', provider_payment_id: 'pay_history', status: 'paid' }];
+  const base = await startServer(t, db);
   const headers = makeAuthHeaders(db, OWNER_ID);
-
-  const downNano = await fetch(`${baseUrl}/api/v1/payment/downgrade`, {
-    method: 'POST',
-    headers,
-    body: JSON.stringify({ planId: 'nano' }),
-  });
-  assert.equal(downNano.status, 200);
-  const downBody = await downNano.json();
-  assert.equal(downBody.plan, 'nano');
-  assert.equal(db.tables.users.find((u) => u.id === OWNER_ID).plan, 'nano');
-
-  const badPlan = await fetch(`${baseUrl}/api/v1/payment/downgrade`, {
-    method: 'POST',
-    headers,
-    body: JSON.stringify({ planId: 'max' }),
-  });
-  assert.equal(badPlan.status, 400);
-
-  const receiptRes = await fetch(`${baseUrl}/api/v1/payment/receipt/pay_123`, { headers });
-  assert.equal(receiptRes.status, 503);
-
-  const emailReceiptRes = await fetch(`${baseUrl}/api/v1/payment/receipt/pay_123/email`, {
-    method: 'POST',
-    headers,
-  });
-  assert.equal(emailReceiptRes.status, 503);
+  assert.equal((await import('../src/config/razorpay.js')).default, null);
+  const https = (await import('node:https')).default;
+  const request = t.mock.method(https, 'request', () => { throw new Error('Unexpected provider call'); });
+  db.tables.users.find(u => u.id === OWNER_ID).role = 'admin';
+  const denied = await fetch(base + '/api/v1/admin/coupons', { method:'POST', headers, body:'{}' });
+  assert.equal(denied.status, 503);
+  assert.equal((await denied.json()).code, 'BILLING_DISABLED');
+  for (const path of ['order', 'verify', 'offers/test/claim', 'downgrade', 'receipt/pay_123', 'receipt/pay_123/email']) {
+    const res = await fetch(base + '/api/v1/payment/' + path, path === 'receipt/pay_123' ? { headers } :
+      { method: 'POST', headers, body: JSON.stringify({ planId: path === 'downgrade' ? 'nano' : 'lite', couponCode: 'TEST' }) });
+    assert.equal(res.status, 503);
+    assert.equal((await res.json()).code, 'BILLING_DISABLED');
+  }
+  assert.equal(db.tables.users.find(u => u.id === OWNER_ID).plan, 'pro');
+  const history = await fetch(base + '/api/v1/payment/history', { headers });
+  assert.equal(history.status, 200);
+  assert.equal((await history.json())[0].id, 'pay_history');
+  assert.equal(request.mock.callCount(), 0);
 });
 
 test('Webhook delivery blocks DNS-rebinding private/loopback/metadata IPs before fetching', async (t) => {
@@ -781,4 +782,142 @@ test('cookie sessions require the CSRF header and never replace a rejected beare
   assert.equal((await post({ Authorization: 'Bearer invalid' })).status, 401);
   assert.equal((await post({ 'X-Requested-With': 'XMLHttpRequest' })).status, 400);
   assert.equal(db.tables.users.find(user => user.id === OWNER_ID).linked_accounts?.telegram, undefined);
+});
+
+test('Profile and session responses never serialize private columns or accept custom limit writes', async t => {
+  const db = createMemoryDb({ plan: 'nano' });
+  const user = db.tables.users.find(u => u.id === OWNER_ID);
+  const hidden = ['otp_code', 'otp_expires_at', 'password_hash', 'reset_token', 'reset_token_expires_at',
+    'telegram_bot_token', 'linked_accounts', 'role', 'alpha_flags', 'custom_limits', 'razorpay_customer_id'];
+  Object.assign(user, Object.fromEntries(hidden.map(key => [key, 'private-value'])), {
+    custom_limits: { projects: 8, team_members: 6, monthly_events: 75, origins_per_project: 7, retention_days: 45,
+      features: { globe_analyze: true, team_collaboration: true }, access: { v2_beta: true }, internal: 'private-value' },
+  });
+  const base = await startServer(t, db);
+  const headers = makeAuthHeaders(db, OWNER_ID);
+  const profile = await fetch(base + '/api/v1/user/profile', {
+    method: 'PUT', headers, body: JSON.stringify({ name: 'New name', custom_limits: { projects: 900 }, role: 'admin' }),
+  });
+  assert.equal(profile.status, 200);
+  const updated = (await profile.json()).user;
+  assert.equal(updated.name, 'New name');
+  const session = (await (await fetch(base + '/api/v1/auth/session', { headers })).json()).user;
+  for (const body of [updated, session]) {
+    for (const key of hidden) assert.equal(Object.hasOwn(body, key), false, key);
+    assert.doesNotMatch(JSON.stringify(body), /private-value/);
+  }
+  assert.equal(session.entitlements.limits.projects, 8);
+  assert.equal(session.entitlements.features.globe_analyze, true);
+  assert.equal(session.entitlements.access.v2_beta, true);
+  const usage = await (await fetch(base + '/api/v1/usage', { headers })).json();
+  assert.deepEqual([usage.projectLimit, usage.teamMembersLimit, usage.monthlyLimit, usage.allowedOriginsLimit, usage.retentionDays],
+    [8, 6, 75, 7, 45]);
+  const members = await (await fetch(base + '/api/v1/projects/' + PROJECT_ID + '/members', { headers })).json();
+  assert.equal(members.limit, 6);
+});
+
+test('Project creation and event accounting fail closed on RPC failures', async t => {
+  const db = createMemoryDb();
+  db.rpc = async () => ({ error: { code: 'PGRST202' } });
+  const base = await startServer(t, db);
+  const headers = makeAuthHeaders(db, OWNER_ID);
+  const before = db.tables.projects.length;
+  const res = await fetch(base + '/api/v1/projects', { headers, method: 'POST', body: JSON.stringify({ name: 'no_fallback' }) });
+  assert.equal(res.status, 503);
+  assert.equal((await res.json()).code, 'PROJECT_CREATION_UNAVAILABLE');
+  assert.equal(db.tables.projects.length, before);
+  const { consumeEventQuota } = await import('../src/services/usage.service.js');
+  await assert.rejects(consumeEventQuota(OWNER_ID, PROJECT_ID, 'retry'), { code: 'QUOTA_UNAVAILABLE' });
+  assert.equal(db.tables.usages[0].views, 0);
+});
+
+test('shared discovery respects ownership, revocation and failed reads', async (t) => {
+  const db = createMemoryDb({ plan: 'pro' });
+  const base = await startServer(t, db) + '/api/v1/projects';
+  const headers = makeAuthHeaders(db, MEMBER_ID);
+  const project = db.tables.projects.find((p) => p.id === PROJECT_ID);
+  project.share_token = 'private';
+  const own = '66666666-6666-4666-8666-666666666666';
+  db.tables.projects.push({ name: project.name, id: own, user_id: MEMBER_ID });
+  const list = async () => (await fetch(base, { headers })).json();
+  const accessible = await list();
+  assert.deepEqual(accessible.filter((p) => p.isOwner).map((p) => p.id), [own]);
+  assert.equal(accessible.find((p) => p.id === PROJECT_ID).memberRole, 'viewer');
+  const url = base + '/' + PROJECT_ID;
+  const detail = await (await fetch(url, { headers })).json();
+  assert.equal(detail.isOwner, false);
+  assert.equal(detail.id, PROJECT_ID);
+  assert.equal(detail.share_token, undefined);
+  assert.equal(detail.user_id, undefined);
+  const byName = base + '/' + project.name;
+  assert.equal((await (await fetch(byName, { headers })).json()).id, own);
+  const before = structuredClone(db.tables.visitors);
+  assert.equal((await fetch(url, { method: 'DELETE', headers })).status, 403);
+  assert.deepEqual(db.tables.visitors, before);
+  const twin = '77777777-7777-4777-8777-777777777777';
+  db.tables.projects.push({ name: 'Other', id: twin, user_id: OUTSIDER_ID });
+  db.tables.project_members.push({ project_id: twin, user_id: MEMBER_ID, role: 'admin', status: 'active' });
+  project.name = 'Other';
+  assert.equal((await fetch(base + '/Other', { headers })).status, 409);
+  db.tables.project_members.find(m => m.project_id === twin).status = null;
+  assert.equal((await (await fetch(base + '/Other', { headers })).json()).id, PROJECT_ID);
+  db.tables.project_members.find((m) => m.user_id === MEMBER_ID).status = 'revoked';
+  assert.equal((await fetch(base.replace('/projects', '/activity/') + PROJECT_ID, { headers })).status, 404);
+  assert.equal((await fetch(url, { headers })).status, 404);
+  assert.deepEqual((await list()).map((p) => p.id), [own]);
+  supabase.rpc = async () => ({ error: { message: 'unavailable' } });
+  assert.equal((await fetch(base, { headers })).status, 503);
+});
+
+test('delayed socket joins cannot receive activity after removal or override a leave', async t => {
+  const { emitProjectActivity } = await import('../src/socket/projectRooms.js');
+  const db = createMemoryDb();
+  t.mock.method(supabase, 'from', db.from);
+  let connect;
+  const handlers = {};
+  const rooms = new Set();
+  const messages = [];
+  const io = {
+    use() {},
+    on(event, fn) { if (event === 'connection') connect = fn; },
+    to(targets) {
+      return { emit(_, data) { if (targets.some(room => rooms.has(room))) messages.push(data); } };
+    },
+  };
+  setupVisitorSocket(io);
+  let resume;
+  let started;
+  const joining = new Promise(resolve => { started = resolve; });
+  connect({
+    user: { id: MEMBER_ID },
+    join(room) {
+      rooms.add(room);
+      if (room.startsWith('project_')) {
+        started();
+        return new Promise(resolve => { resume = resolve; });
+      }
+    },
+    leave(room) { rooms.delete(room); },
+    on(event, fn) { handlers[event] = fn; },
+  });
+  const results = [];
+  const attempt = handlers.join_project(PROJECT_ID, r => results.push(r));
+  await joining;
+  await emitProjectActivity(io, PROJECT_ID, 'allowed');
+  const membership = db.tables.project_members.find(m => m.id === 'mem-active');
+  membership.status = 'inactive';
+  await emitProjectActivity(io, PROJECT_ID, 'removed');
+  membership.id = 'replacement';
+  membership.status = 'active';
+  await emitProjectActivity(io, PROJECT_ID, 'reinvited');
+  resume();
+  await attempt;
+  assert.deepEqual(messages, ['allowed']);
+  assert.equal(results[0].error, 'UNAUTHORIZED');
+  const second = handlers.join_project(PROJECT_ID, r => results.push(r));
+  handlers.leave_project(PROJECT_ID);
+  await second;
+  assert.equal(results[1].error, 'CANCELLED');
+  assert.deepEqual([...rooms], [`user_${MEMBER_ID}`]);
+  handlers.disconnect();
 });
