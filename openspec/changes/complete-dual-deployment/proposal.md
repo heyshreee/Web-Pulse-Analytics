@@ -25,4 +25,4 @@ None in this fresh OpenSpec root.
 
 ## Impact
 
-The API, both dashboard builds, marketing, tracker, database functions, environment checks, Compose and CI are in scope. Submit the feature branch to development for review. Maintain deployment holds and keep live billing disabled. Hosted SQL updates require the approved release sequence and verified backup.
+The API, both dashboard builds, marketing, tracker, database functions, environment checks, Compose and CI are in scope. The owner approved the development merge and a gated release to main. Require successful checks and verified backup restoration before applying the hosted Cloud migrations. Verify database permissions and API readiness before promoting deployments. Keep automatic deployment holds in place and live billing disabled.

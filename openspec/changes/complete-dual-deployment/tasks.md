@@ -10,7 +10,7 @@ Work through Phase 6.5 is the baseline. Phases 7 and 8 passed local verification
 | Phase 6 · V2 dashboard | [V2 report](../../../docs/phase-6-v2.md) |
 | Phase 6.5 · Shared-project discovery | [Discovery report](../../../docs/phase-6-5-shared-projects.md) |
 
-The feature branch is approved for commit, push and review against development. Keep deployment holds active. Use disposable databases and dummy provider credentials for tests. Hosted rollout and live billing are separate gates.
+The owner approved the development merge, release PR, hosted Cloud migrations and deployment after checks and database prerequisites pass. Keep automatic deployment holds active and live billing disabled. Use disposable databases and dummy provider credentials for tests. Hosted rollout and live billing are separate gates.
 
 ## 7. Marketing website
 
@@ -54,7 +54,16 @@ The feature branch is approved for commit, push and review against development. 
 
 ## 11. Hosted rollout and activation
 
-- [ ] 11.1 Verify CI, security, dependency review and CodeQL for the submitted revision. Obtain approval for merging and the development-to-main review.
-- [ ] 11.2 Verify backup restoration, the authenticated Cloud target and its migration ledger. Apply only approved missing SQL and verify permissions and PostgREST cache before traffic cutover.
-- [ ] 11.3 Verify staging and promote approved deployments in API, V1, V2 and marketing order. Check aliases, sessions and performance.
+- [x] 11.1 Verify CI, security, dependency review and CodeQL. [PR #136](https://github.com/heyshreee/Web-Pulse-Analytics/pull/136) merged at `c9acdbd`. The development and [release PR #137](https://github.com/heyshreee/Web-Pulse-Analytics/pull/137) checks passed on that revision. The release merged to main at `628021f` with the same source tree.
+- [x] 11.2 Restore the encrypted application and migration ledger snapshot in isolation. Verify all 30 original table counts, the separate media backup and the migration rehearsal. Apply eight missing Cloud migrations atomically, bringing the ledger from 13 to 21 entries. Verify permissions for twelve tables and twelve function names, then check PostgREST discovery and the service role.
+- [x] 11.3 Verify staged builds and promote the API, V1, Beta and marketing in order. All 13 checks on main passed, including [CI](https://github.com/heyshreee/Web-Pulse-Analytics/actions/runs/50461624325), [CodeQL](https://github.com/heyshreee/Web-Pulse-Analytics/actions/runs/50461624327) and [security](https://github.com/heyshreee/Web-Pulse-Analytics/actions/runs/50461624338). Confirm all six production domains, anonymous session handling, both dashboard CORS origins, WebSocket handshake, tracker delivery and the billing hold.
 - [ ] 11.4 Obtain separate live billing approval and validate provider credentials, reconciliation and rollback before any activation.
+
+
+### Production verification
+
+The eight hosted migration statements matched the release files by SHA-256. Pre-existing application table counts were unchanged during the transaction. The post-deployment check confirmed no drop in user, session, project, membership, usage or payment counts. Keep the encrypted application archive and media backup outside source control.
+
+The API reported Cloud mode enabled with billing and promotions disabled. Anonymous projects returned 401 and the held offers endpoint returned 503. Five sequential client health checks before rollout measured p50 409 ms and p95 1,003 ms. Five after rollout measured p50 340 ms and p95 910 ms. These small samples include network time and do not establish cold-start performance.
+
+Anonymous Chrome checks at 390 and 1280 pixels covered both login pages, pricing and getting started. No page errors, horizontal overflow or broken local images were observed. Tracking writes and third-party requests were blocked in these checks. No real user login or provider charge was attempted. Live billing remains outside the approved release.
