@@ -20,7 +20,8 @@ import NotificationsSheet from './shell/NotificationsSheet';
 import AddProjectWizard from './shell/AddProjectWizard';
 import ProjectCodeModal from './shell/ProjectCodeModal';
 import GlobalLoader from './GlobalLoader';
-import { useProject } from '../context/ProjectContext';
+import { hasBetaAccess, useDeployment, visibleNotification } from '../context/deployment';
+import { ProjectProvider, useProject } from '../context/ProjectContext';
 
 export default function Layout() {
   const [user, setUser] = useState(null);
@@ -43,13 +44,7 @@ export default function Layout() {
   const [notificationsSheetOpen, setNotificationsSheetOpen] = useState(false);
   const [unreadNotifications, setUnreadNotifications] = useState(0);
 
-  const {
-    addProjectOpen,
-    closeAddProject,
-    installSnippetTarget,
-    closeInstallSnippet,
-  } = useProject();
-
+  const deployment = useDeployment();
   const location = useLocation();
   const navigate = useNavigate();
   const [socket, setSocket] = useState(null);
@@ -156,7 +151,7 @@ export default function Layout() {
   }, [navigate]);
 
   // Usage + Sockets connection (strictly gated on verified user & v2_beta surface access)
-  const hasV2BetaAccess = user?.entitlements?.access?.v2_beta !== false;
+  const hasV2BetaAccess = hasBetaAccess(user, deployment);
 
   useEffect(() => {
     if (!user || isLoggingOut || !hasV2BetaAccess) return;
@@ -188,7 +183,8 @@ export default function Layout() {
         }));
       });
 
-      nextSocket.on('new_notification', () => {
+      nextSocket.on('new_notification', item => {
+        if (!visibleNotification(item, deployment.cloud)) return;
         setUnreadNotifications((prev) => prev + 1);
       });
 
@@ -204,7 +200,7 @@ export default function Layout() {
         }, 10);
       };
     }
-  }, [user, isLoggingOut, hasV2BetaAccess, loadUsage]);
+  }, [user, isLoggingOut, hasV2BetaAccess, loadUsage, deployment.cloud]);
 
   const handleToggleNav = () => {
     if (isMobile) {
@@ -274,21 +270,28 @@ export default function Layout() {
     );
   }
 
+  if (!deployment.cloud && !deployment.community) {
+    return <main className="min-h-screen grid place-content-center gap-4 text-center">
+      <h1>Workspace configuration unavailable</h1>
+      <button className="btn btn--outline" onClick={() => window.location.reload()}>Retry</button>
+    </main>;
+  }
+
   if (!hasV2BetaAccess) {
     const planLabel = String(user?.normalized_plan || user?.plan || 'nano').toUpperCase();
     const v1Url = getCanonicalAppUrl('v1');
     return (
       <div className="min-h-screen flex items-center justify-center p-6 bg-black text-white">
         <div className="max-w-md w-full rounded-xl border border-zinc-800 bg-zinc-950 p-6 space-y-4 text-center">
-          <div className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-mono bg-amber-500/10 text-amber-400 border border-amber-500/20">
+          <div className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-mono bg-zinc-900 text-zinc-200 border border-zinc-700">
             V2 Beta Restricted · {planLabel} Plan
           </div>
           <h1 className="text-lg font-semibold tracking-tight">
-            V2 Beta requires Pro or higher
+            V2 Beta access is restricted
           </h1>
           <p className="text-xs text-zinc-400 leading-relaxed">
             Your {planLabel} subscription includes full access to the V1 Stable production dashboard at{' '}
-            <span className="font-mono text-zinc-200">{v1Url.replace(/^https?:\/\//, '')}</span>. Upgrade to Pro or Max to unlock the V2 Beta workspace.
+            <span className="font-mono text-zinc-200">{v1Url.replace(/^https?:\/\//, '')}</span>.
           </p>
           <div className="flex flex-col sm:flex-row gap-2 pt-2">
             <a
@@ -297,12 +300,12 @@ export default function Layout() {
             >
               Open V1 Stable
             </a>
-            <a
+            {deployment.billing && <a
               href={`${v1Url}/dashboard/billing`}
               className="flex-1 inline-flex items-center justify-center h-9 px-4 rounded-lg border border-zinc-700 text-zinc-200 text-xs font-medium hover:bg-zinc-900 transition-colors"
             >
               Upgrade Plan
-            </a>
+            </a>}
           </div>
           <button
             type="button"
@@ -317,51 +320,62 @@ export default function Layout() {
   }
 
   return (
-    <div className="app" id="app" data-nav={navState}>
-      <a className="skip-link" href="#main">
-        Skip to main content
-      </a>
+    <ProjectProvider key={user.id}>
+      <div className="app" id="app" data-nav={navState}>
+        <a className="skip-link" href="#main">
+          Skip to main content
+        </a>
 
-      <Sidebar user={user} plan={user?.plan || usageStats?.plan || 'free'} onLogout={handleLogout} />
+        <Sidebar user={user} plan={user?.plan || usageStats?.plan || 'free'} onLogout={handleLogout} />
 
-      <div
-        className="sidebar-scrim"
-        onClick={() => setMobileDrawerOpen(false)}
-        aria-hidden="true"
-      />
-
-      <div className="app-main">
-        <Header
-          isMobile={isMobile}
-          onToggleNav={handleToggleNav}
-          onOpenCommand={() => setCommandPaletteOpen(true)}
-          onOpenNotifications={() => setNotificationsSheetOpen(true)}
-          unreadNotificationsCount={unreadNotifications}
-          user={user}
-          plan={user?.plan || usageStats?.plan || 'free'}
-          onLogout={handleLogout}
+        <div
+          className="sidebar-scrim"
+          onClick={() => setMobileDrawerOpen(false)}
+          aria-hidden="true"
         />
 
-        <main className="app-content" id="main" tabIndex="-1">
-          <Outlet context={{ user, loadUser, usageStats, socket }} />
-        </main>
+        <div className="app-main">
+          <Header
+            isMobile={isMobile}
+            onToggleNav={handleToggleNav}
+            onOpenCommand={() => setCommandPaletteOpen(true)}
+            onOpenNotifications={() => setNotificationsSheetOpen(true)}
+            unreadNotificationsCount={unreadNotifications}
+            user={user}
+            plan={user?.plan || usageStats?.plan || 'free'}
+            onLogout={handleLogout}
+          />
 
-        <MobileNav />
+          <main className="app-content" id="main" tabIndex="-1">
+            <Outlet context={{ user, loadUser, usageStats, socket }} />
+          </main>
+
+          <MobileNav />
+        </div>
+
+        <CommandPalette
+          open={commandPaletteOpen}
+          onClose={() => setCommandPaletteOpen(false)}
+          onToggleNav={handleToggleNav}
+          onMarkAllRead={() => setUnreadNotifications(0)}
+        />
+
+        <NotificationsSheet
+          open={notificationsSheetOpen}
+          onClose={() => setNotificationsSheetOpen(false)}
+          onCountChange={setUnreadNotifications}
+        />
+
+        <ProjectDialogs />
       </div>
+    </ProjectProvider>
+  );
+}
 
-      <CommandPalette
-        open={commandPaletteOpen}
-        onClose={() => setCommandPaletteOpen(false)}
-        onToggleNav={handleToggleNav}
-        onMarkAllRead={() => setUnreadNotifications(0)}
-      />
-
-      <NotificationsSheet
-        open={notificationsSheetOpen}
-        onClose={() => setNotificationsSheetOpen(false)}
-        onCountChange={setUnreadNotifications}
-      />
-
+function ProjectDialogs() {
+  const { addProjectOpen, closeAddProject, installSnippetTarget, closeInstallSnippet } = useProject();
+  return (
+    <>
       <AddProjectWizard open={addProjectOpen} onClose={closeAddProject} />
 
       <ProjectCodeModal
@@ -369,6 +383,6 @@ export default function Layout() {
         open={Boolean(installSnippetTarget)}
         onClose={closeInstallSnippet}
       />
-    </div>
+    </>
   );
 }

@@ -1,3 +1,4 @@
+import { API_DOMAIN, TRACKER_URL } from '../../utils/urls';
 import { useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -10,11 +11,11 @@ const SDK_EXAMPLES = [
     label: 'HTML Script',
     filename: 'index.html',
     summary: 'Drop in <head>. Fires page_view once initialized with zero client cookies.',
-    code: `<script src="https://api.webpulseanalytics.tech/api/v1/track/script.js" async></script>
+    code: `<script src="${TRACKER_URL}" data-api="${API_DOMAIN}/api/v1" async></script>
 <script>
   window.addEventListener('load', function () {
     if (window.tracker) {
-      window.tracker('init', 'wp_live_your_tracking_id');
+      window.tracker('init', 'YOUR_TRACKING_ID');
       window.tracker('track', 'page_view');
     }
   });
@@ -30,7 +31,8 @@ const SDK_EXAMPLES = [
 export function AnalyticsProvider({ trackingId, children }) {
   useEffect(() => {
     const script = document.createElement('script');
-    script.src = 'https://api.webpulseanalytics.tech/api/v1/track/script.js';
+    script.src = '${TRACKER_URL}';
+    script.dataset.api = '${API_DOMAIN}/api/v1';
     script.async = true;
     script.onload = () => {
       window.tracker?.('init', trackingId);
@@ -60,9 +62,9 @@ window.tracker?.('track', 'upgrade_clicked', {
     label: 'REST Ingestion',
     filename: 'ingest.sh',
     summary: 'Post server-side or backend telemetry directly via x-api-key header.',
-    code: `curl -X POST https://api.webpulseanalytics.tech/api/v1/track/events \\
+    code: `curl -X POST ${API_DOMAIN}/api/v1/track/events \\
   -H "Content-Type: application/json" \\
-  -H "x-api-key: wp_live_your_tracking_id" \\
+  -H "x-api-key: YOUR_TRACKING_ID" \\
   -d '{
     "url": "https://example.com/pricing",
     "referrer": "https://github.com/heyshreee/Web-Pulse-Analytics",
@@ -76,7 +78,7 @@ window.tracker?.('track', 'upgrade_clicked', {
     summary: 'Fetch aggregate route hit counts for documentation badges or dashboards.',
     code: `const target = encodeURIComponent('https://example.com/docs/api');
 const res = await fetch(
-  \`https://api.webpulseanalytics.tech/api/v1/analytics/count?url=\${target}\`
+  \`${API_DOMAIN}/api/v1/analytics/count?url=\${target}\`
 );
 const { count } = await res.json();`,
   },

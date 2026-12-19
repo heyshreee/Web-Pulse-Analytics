@@ -1,3 +1,4 @@
+import { closeLocalLimits } from './services/sharedLimits.js';
 import http from 'node:http';
 import { Server } from 'socket.io';
 
@@ -62,6 +63,7 @@ async function shutdown() {
     await Promise.all([stopCleanup?.(), io.close()]);
   } finally {
     closeAdapter();
+    closeLocalLimits();
     delete global.io;
   }
 }

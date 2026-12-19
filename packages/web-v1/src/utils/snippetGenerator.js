@@ -4,7 +4,9 @@ import { getCanonicalAppUrl } from './auth';
 export { getSnippetLanguage } from '@webpulse/utilities';
 
 export function trackerScriptUrl() {
-  const origin = getCanonicalAppUrl(import.meta.env.DEV && !import.meta.env.VITE_CDN_URL ? 'marketing' : 'cdn');
+  const origin = import.meta.env.VITE_CDN_URL ? getCanonicalAppUrl('cdn')
+    : import.meta.env.VITE_MARKETING_URL || import.meta.env.DEV ? getCanonicalAppUrl('marketing')
+    : globalThis.location?.origin;
   const url = new URL(origin);
   if (!['http:', 'https:'].includes(url.protocol) || url.origin !== origin) {
     throw new Error('Invalid tracker origin');

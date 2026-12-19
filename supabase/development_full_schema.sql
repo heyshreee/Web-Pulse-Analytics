@@ -2411,3 +2411,1700 @@ END;
 $$;
 REVOKE ALL ON FUNCTION public.record_dns_check(uuid,timestamptz,text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.record_dns_check(uuid,timestamptz,text) TO service_role;
+
+
+-- ============================================================================
+-- Phase 3: Dual-Deployment Schema, Atomic Project Creation & Promotions
+-- ============================================================================
+ALTER TABLE public.users
+  ADD COLUMN IF NOT EXISTS custom_limits jsonb;
+
+CREATE OR REPLACE FUNCTION public.create_project_with_quota(
+    p_user_id uuid,
+    p_name text,
+    p_tracking_id text,
+    p_allowed_origins text DEFAULT NULL,
+    p_description text DEFAULT NULL,
+    p_enforce_quota boolean DEFAULT true
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+    v_user_plan text;
+    v_custom_limits jsonb;
+    v_normalized_plan text := NULL;
+    v_project_limit integer := NULL;
+    v_existing_count integer := 0;
+    v_project public.projects%ROWTYPE;
+    v_origin text;
+    v_host text;
+BEGIN
+    IF p_user_id IS NULL OR p_name IS NULL OR length(trim(p_name)) = 0 OR p_tracking_id IS NULL OR length(trim(p_tracking_id)) = 0 THEN
+        RETURN jsonb_build_object(
+            'allowed', false,
+            'code', 'INVALID_INPUT',
+            'reason', 'User ID, project name, and tracking ID are required'
+        );
+    END IF;
+
+    PERFORM pg_advisory_xact_lock(pg_catalog.hashtext('create_project:' || p_user_id::text));
+
+    SELECT u.plan, u.custom_limits
+    INTO v_user_plan, v_custom_limits
+    FROM public.users u
+    WHERE u.id = p_user_id;
+
+    IF NOT FOUND THEN
+        RETURN jsonb_build_object(
+            'allowed', false,
+            'code', 'USER_NOT_FOUND',
+            'reason', 'Owner account not found'
+        );
+    END IF;
+
+    IF EXISTS (
+        SELECT 1
+        FROM public.projects p
+        WHERE (p.user_id = p_user_id OR p.owner_id = p_user_id)
+          AND p.name = p_name
+    ) THEN
+        RETURN jsonb_build_object(
+            'allowed', false,
+            'code', 'DUPLICATE_PROJECT_NAME',
+            'reason', 'Project with this name already exists'
+        );
+    END IF;
+
+    IF p_enforce_quota THEN
+        v_normalized_plan := CASE lower(COALESCE(v_user_plan, 'nano'))
+            WHEN 'free' THEN 'nano'
+            WHEN 'basic' THEN 'lite'
+            WHEN 'business' THEN 'max'
+            WHEN 'nano' THEN 'nano'
+            WHEN 'lite' THEN 'lite'
+            WHEN 'pro' THEN 'pro'
+            WHEN 'max' THEN 'max'
+            WHEN 'enterprise' THEN 'enterprise'
+            ELSE 'nano'
+        END;
+
+        IF v_custom_limits IS NOT NULL AND (v_custom_limits ? 'projects') AND NULLIF(v_custom_limits->>'projects', '') IS NOT NULL THEN
+            v_project_limit := (v_custom_limits->>'projects')::integer;
+        ELSE
+            SELECT pl.max_projects
+            INTO v_project_limit
+            FROM public.plans pl
+            WHERE pl.id = v_normalized_plan;
+
+            IF v_project_limit IS NULL AND v_normalized_plan <> 'enterprise' THEN
+                v_project_limit := CASE v_normalized_plan
+                    WHEN 'nano' THEN 1
+                    WHEN 'lite' THEN 3
+                    WHEN 'pro' THEN 10
+                    WHEN 'max' THEN 25
+                    ELSE 1
+                END;
+            END IF;
+        END IF;
+
+        SELECT COALESCE(COUNT(*), 0)::integer
+        INTO v_existing_count
+        FROM public.projects p
+        WHERE p.user_id = p_user_id OR p.owner_id = p_user_id;
+
+        IF v_project_limit IS NOT NULL AND v_existing_count >= v_project_limit THEN
+            RETURN jsonb_build_object(
+                'allowed', false,
+                'code', 'PROJECT_LIMIT_REACHED',
+                'current_count', v_existing_count,
+                'limit', v_project_limit,
+                'plan', v_normalized_plan,
+                'reason', 'Project limit reached (' || v_existing_count || '/' || v_project_limit || ' on ' || v_normalized_plan || ' plan). Upgrade your plan to create more projects.'
+            );
+        END IF;
+    END IF;
+
+    INSERT INTO public.projects (
+        name,
+        user_id,
+        owner_id,
+        tracking_id,
+        allowed_origins,
+        description
+    )
+    VALUES (
+        p_name,
+        p_user_id,
+        p_user_id,
+        p_tracking_id,
+        NULLIF(trim(COALESCE(p_allowed_origins, '')), ''),
+        NULLIF(trim(COALESCE(p_description, '')), '')
+    )
+    RETURNING * INTO v_project;
+
+    INSERT INTO public.project_members (project_id, user_id, role, status)
+    VALUES (v_project.id, p_user_id, 'owner', 'active')
+    ON CONFLICT (project_id, user_id) DO NOTHING;
+
+    INSERT INTO public.counters (project_id, count)
+    VALUES (v_project.id, 0);
+
+    INSERT INTO public.project_settings (project_id)
+    VALUES (v_project.id)
+    ON CONFLICT (project_id) DO NOTHING;
+
+    INSERT INTO public.project_tracking_ids (project_id, tracking_id, status, is_primary, created_by)
+    VALUES (v_project.id, p_tracking_id, 'active', true, p_user_id)
+    ON CONFLICT (tracking_id) DO NOTHING;
+
+    IF p_allowed_origins IS NOT NULL AND length(trim(p_allowed_origins)) > 0 THEN
+        FOR v_origin IN
+            SELECT DISTINCT lower(regexp_replace(trim(item), '/+$', ''))
+            FROM regexp_split_to_table(p_allowed_origins, ',') AS item
+            WHERE length(trim(item)) > 0
+        LOOP
+            v_host := lower(split_part(regexp_replace(v_origin, '^https?://', '', 'i'), ':', 1));
+            INSERT INTO public.project_origins (
+                project_id,
+                origin,
+                hostname,
+                status,
+                verification_method,
+                verification_token
+            )
+            VALUES (
+                v_project.id,
+                v_origin,
+                v_host,
+                'pending',
+                'dns_txt',
+                encode(extensions.gen_random_bytes(16), 'hex')
+            )
+            ON CONFLICT (project_id, origin) DO NOTHING;
+        END LOOP;
+    END IF;
+
+    RETURN jsonb_build_object(
+        'allowed', true,
+        'project', pg_catalog.to_jsonb(v_project),
+        'plan', v_normalized_plan,
+        'limit', v_project_limit
+    );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.create_project_with_quota(uuid, text, text, text, text, boolean)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.create_project_with_quota(uuid, text, text, text, text, boolean)
+  TO service_role;
+
+CREATE OR REPLACE FUNCTION public.consume_monthly_event_quota_v2(
+    p_user_id uuid,
+    p_project_id uuid,
+    p_month text,
+    p_limit bigint DEFAULT NULL,
+    p_event_id text DEFAULT NULL,
+    p_enforce_limit boolean DEFAULT true
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+    v_dedup_inserted integer := 0;
+    v_total bigint := 0;
+    v_new_total bigint := 0;
+BEGIN
+    PERFORM pg_advisory_xact_lock(pg_catalog.hashtext('quota:' || p_user_id::text || ':' || p_month));
+
+    IF p_event_id IS NOT NULL AND length(trim(p_event_id)) > 0 THEN
+        INSERT INTO public.ingested_events (project_id, event_id, month)
+        VALUES (p_project_id, trim(p_event_id), p_month)
+        ON CONFLICT (project_id, event_id) DO NOTHING;
+
+        GET DIAGNOSTICS v_dedup_inserted = ROW_COUNT;
+        IF v_dedup_inserted = 0 THEN
+            SELECT COALESCE(SUM(u.views), 0)
+            INTO v_total
+            FROM public.usages u
+            JOIN public.projects p ON p.id = u.project_id
+            WHERE (p.user_id = p_user_id OR p.owner_id = p_user_id)
+              AND u.month = p_month;
+
+            RETURN jsonb_build_object(
+                'allowed', true,
+                'duplicate', true,
+                'current_total', v_total,
+                'limit', p_limit
+            );
+        END IF;
+    END IF;
+
+    SELECT COALESCE(SUM(u.views), 0)
+    INTO v_total
+    FROM public.usages u
+    JOIN public.projects p ON p.id = u.project_id
+    WHERE (p.user_id = p_user_id OR p.owner_id = p_user_id)
+      AND u.month = p_month;
+
+    IF p_enforce_limit AND p_limit IS NOT NULL AND v_total >= p_limit THEN
+        RETURN jsonb_build_object(
+            'allowed', false,
+            'duplicate', false,
+            'current_total', v_total,
+            'limit', p_limit
+        );
+    END IF;
+
+    INSERT INTO public.usages (project_id, month, views, updated_at)
+    VALUES (p_project_id, p_month, 1, pg_catalog.now())
+    ON CONFLICT (project_id, month) WHERE project_id IS NOT NULL AND month IS NOT NULL
+    DO UPDATE SET
+        views = public.usages.views + 1,
+        updated_at = pg_catalog.now();
+
+    v_new_total := v_total + 1;
+
+    RETURN jsonb_build_object(
+        'allowed', true,
+        'duplicate', false,
+        'current_total', v_new_total,
+        'limit', p_limit
+    );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.consume_monthly_event_quota_v2(uuid, uuid, text, bigint, text, boolean)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.consume_monthly_event_quota_v2(uuid, uuid, text, bigint, text, boolean)
+  TO service_role;
+
+CREATE OR REPLACE FUNCTION public.cleanup_expired_analytics_v2(
+    p_now timestamptz DEFAULT pg_catalog.now(),
+    p_enforce_plan_ceiling boolean DEFAULT true
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+    v_deleted_views bigint := 0;
+    v_deleted_events bigint := 0;
+    v_deleted_sessions bigint := 0;
+    v_deleted_visitors bigint := 0;
+    v_deleted_dedup bigint := 0;
+    v_deleted_reports bigint := 0;
+    v_rows bigint := 0;
+    v_rec RECORD;
+    v_cutoff timestamptz;
+BEGIN
+    FOR v_rec IN
+        SELECT
+            p.id AS project_id,
+            CASE
+                WHEN p_enforce_plan_ceiling THEN
+                    LEAST(
+                        COALESCE(ps.retention_days, pl.retention_days, 7),
+                        COALESCE(pl.retention_days, 7)
+                    )
+                ELSE
+                    ps.retention_days
+            END AS effective_retention_days
+        FROM public.projects p
+        LEFT JOIN public.users u ON p_enforce_plan_ceiling AND u.id = COALESCE(p.owner_id, p.user_id)
+        LEFT JOIN public.plans pl ON p_enforce_plan_ceiling AND pl.id = COALESCE(
+            CASE lower(u.plan)
+                WHEN 'free' THEN 'nano'
+                WHEN 'basic' THEN 'lite'
+                WHEN 'business' THEN 'max'
+                ELSE lower(u.plan)
+            END,
+            'nano'
+        )
+        LEFT JOIN public.project_settings ps ON ps.project_id = p.id
+    LOOP
+        IF v_rec.effective_retention_days IS NULL OR v_rec.effective_retention_days <= 0 THEN
+            CONTINUE;
+        END IF;
+
+        v_cutoff := (p_now AT TIME ZONE 'UTC') - make_interval(days => GREATEST(v_rec.effective_retention_days, 1));
+
+        DELETE FROM public.page_views
+        WHERE project_id = v_rec.project_id
+          AND COALESCE(viewed_at, created_at) < v_cutoff;
+        GET DIAGNOSTICS v_rows = ROW_COUNT;
+        v_deleted_views := v_deleted_views + v_rows;
+
+        DELETE FROM public.events
+        WHERE project_id = v_rec.project_id
+          AND occurred_at < v_cutoff;
+        GET DIAGNOSTICS v_rows = ROW_COUNT;
+        v_deleted_events := v_deleted_events + v_rows;
+
+        DELETE FROM public.sessions
+        WHERE project_id = v_rec.project_id
+          AND COALESCE(last_activity_at, started_at, created_at) < v_cutoff;
+        GET DIAGNOSTICS v_rows = ROW_COUNT;
+        v_deleted_sessions := v_deleted_sessions + v_rows;
+
+        DELETE FROM public.visitors
+        WHERE project_id = v_rec.project_id
+          AND COALESCE(last_seen_at, last_seen, created_at) < v_cutoff;
+        GET DIAGNOSTICS v_rows = ROW_COUNT;
+        v_deleted_visitors := v_deleted_visitors + v_rows;
+
+        DELETE FROM public.ingested_events
+        WHERE project_id = v_rec.project_id
+          AND created_at < v_cutoff;
+        GET DIAGNOSTICS v_rows = ROW_COUNT;
+        v_deleted_dedup := v_deleted_dedup + v_rows;
+    END LOOP;
+
+    DELETE FROM public.shared_reports
+    WHERE expires_at < p_now - interval '30 days';
+    GET DIAGNOSTICS v_rows = ROW_COUNT;
+    v_deleted_reports := v_rows;
+
+    RETURN jsonb_build_object(
+        'page_views_deleted', v_deleted_views,
+        'events_deleted', v_deleted_events,
+        'sessions_deleted', v_deleted_sessions,
+        'visitors_deleted', v_deleted_visitors,
+        'dedup_deleted', v_deleted_dedup,
+        'expired_reports_purged', v_deleted_reports,
+        'executed_at', p_now
+    );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.cleanup_expired_analytics_v2(timestamptz, boolean)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.cleanup_expired_analytics_v2(timestamptz, boolean)
+  TO service_role;
+
+CREATE TABLE IF NOT EXISTS public.coupons (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    code text NOT NULL UNIQUE,
+    discount_type text NOT NULL CHECK (discount_type IN ('percentage', 'fixed_inr')),
+    discount_value numeric NOT NULL CHECK (discount_value > 0),
+    applicable_plans text[] NOT NULL DEFAULT ARRAY['lite', 'pro', 'max'],
+    max_redemptions integer,
+    redemption_count integer NOT NULL DEFAULT 0,
+    per_user_limit integer NOT NULL DEFAULT 1,
+    starts_at timestamptz,
+    expires_at timestamptz,
+    is_active boolean NOT NULL DEFAULT true,
+    created_by uuid REFERENCES public.users(id) ON DELETE SET NULL,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.coupons ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.coupons FROM PUBLIC, anon, authenticated;
+DROP POLICY IF EXISTS "Service role manages coupons" ON public.coupons;
+CREATE POLICY "Service role manages coupons"
+  ON public.coupons FOR ALL TO service_role USING (true) WITH CHECK (true);
+
+CREATE TABLE IF NOT EXISTS public.admin_offers (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id uuid NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+    plan_id text NOT NULL,
+    offer_type text NOT NULL CHECK (offer_type IN ('complimentary_upgrade', 'plan_discount')),
+    discount_type text CHECK (discount_type IN ('percentage', 'fixed_inr')),
+    discount_value numeric,
+    status text NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'redeemed', 'revoked', 'expired')),
+    reason text,
+    granted_by uuid REFERENCES public.users(id) ON DELETE SET NULL,
+    expires_at timestamptz,
+    redeemed_at timestamptz,
+    revoked_at timestamptz,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_admin_offers_user_status
+  ON public.admin_offers(user_id, status);
+
+ALTER TABLE public.admin_offers ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.admin_offers FROM PUBLIC, anon, authenticated;
+DROP POLICY IF EXISTS "Service role manages admin offers" ON public.admin_offers;
+CREATE POLICY "Service role manages admin offers"
+  ON public.admin_offers FOR ALL TO service_role USING (true) WITH CHECK (true);
+
+CREATE TABLE IF NOT EXISTS public.payment_orders (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id uuid NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+    plan_id text NOT NULL,
+    provider_order_id text NOT NULL UNIQUE,
+    gross_amount numeric NOT NULL,
+    discount_amount numeric NOT NULL DEFAULT 0,
+    final_amount numeric NOT NULL,
+    currency text NOT NULL DEFAULT 'INR',
+    coupon_id uuid REFERENCES public.coupons(id) ON DELETE SET NULL,
+    offer_id uuid REFERENCES public.admin_offers(id) ON DELETE SET NULL,
+    status text NOT NULL DEFAULT 'created' CHECK (status IN ('created', 'paid', 'failed', 'cancelled')),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_payment_orders_user_status
+  ON public.payment_orders(user_id, status);
+
+ALTER TABLE public.payment_orders ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.payment_orders FROM PUBLIC, anon, authenticated;
+DROP POLICY IF EXISTS "Service role manages payment orders" ON public.payment_orders;
+CREATE POLICY "Service role manages payment orders"
+  ON public.payment_orders FOR ALL TO service_role USING (true) WITH CHECK (true);
+
+CREATE TABLE IF NOT EXISTS public.coupon_redemptions (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    coupon_id uuid NOT NULL REFERENCES public.coupons(id) ON DELETE CASCADE,
+    user_id uuid NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+    payment_id uuid REFERENCES public.payments(id) ON DELETE SET NULL,
+    discount_amount numeric NOT NULL DEFAULT 0,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_coupon_redemptions_coupon_user
+  ON public.coupon_redemptions(coupon_id, user_id);
+
+ALTER TABLE public.coupon_redemptions ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.coupon_redemptions FROM PUBLIC, anon, authenticated;
+DROP POLICY IF EXISTS "Service role manages coupon redemptions" ON public.coupon_redemptions;
+CREATE POLICY "Service role manages coupon redemptions"
+  ON public.coupon_redemptions FOR ALL TO service_role USING (true) WITH CHECK (true);
+
+ALTER TABLE public.payments
+  ADD COLUMN IF NOT EXISTS gross_amount numeric,
+  ADD COLUMN IF NOT EXISTS discount_amount numeric DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS coupon_id uuid REFERENCES public.coupons(id) ON DELETE SET NULL,
+  ADD COLUMN IF NOT EXISTS offer_id uuid REFERENCES public.admin_offers(id) ON DELETE SET NULL;
+
+CREATE OR REPLACE FUNCTION public.apply_captured_payment_v2(
+    p_user uuid,
+    p_plan text,
+    p_amount numeric,
+    p_gross_amount numeric,
+    p_discount_amount numeric,
+    p_payment text,
+    p_order text,
+    p_coupon_id uuid DEFAULT NULL,
+    p_offer_id uuid DEFAULT NULL
+)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+    v_payment_id uuid;
+BEGIN
+    INSERT INTO public.payments (
+        user_id, amount, gross_amount, discount_amount, currency, status, method,
+        plan_id, provider_payment_id, provider_order_id, coupon_id, offer_id, metadata
+    )
+    VALUES (
+        p_user, p_amount, COALESCE(p_gross_amount, p_amount), COALESCE(p_discount_amount, 0),
+        'INR', 'paid', 'razorpay', p_plan, p_payment, p_order, p_coupon_id, p_offer_id,
+        jsonb_build_object('plan', p_plan, 'order_id', p_order)
+    )
+    ON CONFLICT (provider_payment_id) DO NOTHING
+    RETURNING id INTO v_payment_id;
+
+    IF NOT FOUND THEN
+        IF EXISTS (
+            SELECT 1 FROM public.payments
+            WHERE provider_payment_id = p_payment
+              AND user_id = p_user AND plan_id = p_plan AND amount = p_amount
+              AND currency = 'INR' AND provider_order_id = p_order AND status = 'paid'
+        ) THEN
+            RETURN false;
+        END IF;
+        RAISE EXCEPTION 'Payment conflict';
+    END IF;
+
+    UPDATE public.users SET plan = p_plan WHERE id = p_user;
+    IF NOT FOUND THEN RAISE EXCEPTION 'Missing customer'; END IF;
+
+    UPDATE public.payment_orders
+    SET status = 'paid', updated_at = pg_catalog.now()
+    WHERE provider_order_id = p_order;
+
+    IF p_coupon_id IS NOT NULL THEN
+        INSERT INTO public.coupon_redemptions (coupon_id, user_id, payment_id, discount_amount)
+        VALUES (p_coupon_id, p_user, v_payment_id, COALESCE(p_discount_amount, 0));
+
+        UPDATE public.coupons
+        SET redemption_count = redemption_count + 1, updated_at = pg_catalog.now()
+        WHERE id = p_coupon_id;
+    END IF;
+
+    IF p_offer_id IS NOT NULL THEN
+        UPDATE public.admin_offers
+        SET status = 'redeemed', redeemed_at = pg_catalog.now()
+        WHERE id = p_offer_id AND user_id = p_user AND status = 'active';
+    END IF;
+
+    RETURN true;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.apply_captured_payment_v2(uuid, text, numeric, numeric, numeric, text, text, uuid, uuid)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.apply_captured_payment_v2(uuid, text, numeric, numeric, numeric, text, text, uuid, uuid)
+  TO service_role;
+
+-- Phase 3.5 integrity
+-- Keep commercial authority and project creation behind the server boundary.
+REVOKE INSERT, UPDATE ON public.users, public.projects FROM PUBLIC, anon, authenticated;
+
+GRANT USAGE ON SCHEMA extensions TO service_role;
+REVOKE ALL ON FUNCTION public.increment_project_counter(uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.increment_project_counter(uuid) TO service_role;
+
+-- Numeric overrides share the server's nonnegative integer contract.
+CREATE OR REPLACE FUNCTION public.entitlement_limit(overrides jsonb, key_name text, fallback integer)
+RETURNS integer LANGUAGE sql IMMUTABLE SET search_path = '' AS $$
+  SELECT CASE WHEN jsonb_typeof(overrides -> key_name) = 'number' THEN
+    CASE WHEN (overrides ->> key_name)::numeric BETWEEN
+        (CASE WHEN key_name = 'retention_days' THEN 1 ELSE 0 END) AND 2147483647
+      AND trunc((overrides ->> key_name)::numeric) = (overrides ->> key_name)::numeric
+      THEN (overrides ->> key_name)::numeric::integer ELSE fallback END
+    ELSE fallback END;
+$$;
+REVOKE ALL ON FUNCTION public.entitlement_limit(jsonb,text,integer) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.entitlement_limit(jsonb,text,integer) TO service_role;
+
+CREATE OR REPLACE FUNCTION public.create_project_with_quota(
+    p_user_id uuid,
+    p_name text,
+    p_tracking_id text,
+    p_allowed_origins text DEFAULT NULL,
+    p_description text DEFAULT NULL,
+    p_enforce_quota boolean DEFAULT true
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+    v_user_plan text;
+    v_custom_limits jsonb;
+    v_normalized_plan text := NULL;
+    v_project_limit integer := NULL;
+    v_existing_count integer := 0;
+    v_project public.projects%ROWTYPE;
+    v_origin text;
+    v_host text;
+BEGIN
+    IF p_user_id IS NULL OR p_name IS NULL OR length(trim(p_name)) = 0 OR p_tracking_id IS NULL OR length(trim(p_tracking_id)) = 0 THEN
+        RETURN jsonb_build_object(
+            'allowed', false,
+            'code', 'INVALID_INPUT',
+            'reason', 'User ID, project name, and tracking ID are required'
+        );
+    END IF;
+
+    -- Serialize concurrent project creation attempts for the same owner
+    PERFORM pg_advisory_xact_lock(pg_catalog.hashtext('create_project:' || p_user_id::text));
+
+    SELECT u.plan, u.custom_limits
+    INTO v_user_plan, v_custom_limits
+    FROM public.users u
+    WHERE u.id = p_user_id FOR SHARE;
+
+    IF NOT FOUND THEN
+        RETURN jsonb_build_object(
+            'allowed', false,
+            'code', 'USER_NOT_FOUND',
+            'reason', 'Owner account not found'
+        );
+    END IF;
+
+    IF EXISTS (
+        SELECT 1
+        FROM public.projects p
+        WHERE (p.user_id = p_user_id OR p.owner_id = p_user_id)
+          AND p.name = p_name
+    ) THEN
+        RETURN jsonb_build_object(
+            'allowed', false,
+            'code', 'DUPLICATE_PROJECT_NAME',
+            'reason', 'Project with this name already exists'
+        );
+    END IF;
+
+    -- Cloud always enforces the limit, even for legacy callers passing false.
+    DECLARE v_origin_limit integer;
+    BEGIN
+        v_normalized_plan := CASE lower(COALESCE(v_user_plan, 'nano'))
+            WHEN 'free' THEN 'nano'
+            WHEN 'basic' THEN 'lite'
+            WHEN 'business' THEN 'max'
+            WHEN 'nano' THEN 'nano'
+            WHEN 'lite' THEN 'lite'
+            WHEN 'pro' THEN 'pro'
+            WHEN 'max' THEN 'max'
+            WHEN 'enterprise' THEN 'enterprise'
+            ELSE 'nano'
+        END;
+
+        SELECT public.entitlement_limit(v_custom_limits, 'projects',
+                 CASE WHEN v_normalized_plan = 'enterprise' THEN 500 ELSE pl.max_projects END),
+               public.entitlement_limit(v_custom_limits, 'origins_per_project', pl.allowed_origins_limit)
+        INTO v_project_limit, v_origin_limit
+        FROM public.plans pl WHERE pl.id = v_normalized_plan;
+        IF v_project_limit IS NULL OR v_origin_limit IS NULL THEN
+            RAISE EXCEPTION 'Missing plan configuration';
+        END IF;
+        IF cardinality(string_to_array(coalesce(p_allowed_origins,''), ',')) > v_origin_limit THEN
+            RETURN jsonb_build_object('allowed', false, 'code', 'ORIGIN_LIMIT_REACHED');
+        END IF;
+
+        SELECT COALESCE(COUNT(*), 0)::integer
+        INTO v_existing_count
+        FROM public.projects p
+        WHERE p.user_id = p_user_id OR p.owner_id = p_user_id;
+
+        IF v_project_limit IS NOT NULL AND v_existing_count >= v_project_limit THEN
+            RETURN jsonb_build_object(
+                'allowed', false,
+                'code', 'PROJECT_LIMIT_REACHED',
+                'current_count', v_existing_count,
+                'limit', v_project_limit,
+                'plan', v_normalized_plan,
+                'reason', 'Project limit reached (' || v_existing_count || '/' || v_project_limit || ' on ' || v_normalized_plan || ' plan). Upgrade your plan to create more projects.'
+            );
+        END IF;
+    END;
+
+    INSERT INTO public.projects (
+        name,
+        user_id,
+        owner_id,
+        tracking_id,
+        allowed_origins,
+        description
+    )
+    VALUES (
+        p_name,
+        p_user_id,
+        p_user_id,
+        p_tracking_id,
+        NULLIF(trim(COALESCE(p_allowed_origins, '')), ''),
+        NULLIF(trim(COALESCE(p_description, '')), '')
+    )
+    RETURNING * INTO v_project;
+
+    INSERT INTO public.project_members (project_id, user_id, role, status)
+    VALUES (v_project.id, p_user_id, 'owner', 'active')
+    ON CONFLICT (project_id, user_id) DO NOTHING;
+
+    INSERT INTO public.counters (project_id, count)
+    VALUES (v_project.id, 0);
+
+    INSERT INTO public.project_settings (project_id)
+    VALUES (v_project.id)
+    ON CONFLICT (project_id) DO NOTHING;
+
+    INSERT INTO public.project_tracking_ids (project_id, tracking_id, status, is_primary, created_by)
+    VALUES (v_project.id, p_tracking_id, 'active', true, p_user_id);
+
+    IF p_allowed_origins IS NOT NULL AND length(trim(p_allowed_origins)) > 0 THEN
+        FOR v_origin IN
+            SELECT DISTINCT lower(regexp_replace(trim(item), '/+$', ''))
+            FROM regexp_split_to_table(p_allowed_origins, ',') AS item
+            WHERE length(trim(item)) > 0
+        LOOP
+            v_host := lower(split_part(regexp_replace(v_origin, '^https?://', '', 'i'), ':', 1));
+            INSERT INTO public.project_origins (
+                project_id,
+                origin,
+                hostname,
+                status,
+                verification_method,
+                verification_token
+            )
+            VALUES (
+                v_project.id,
+                v_origin,
+                v_host,
+                'pending',
+                'dns_txt',
+                encode(extensions.gen_random_bytes(16), 'hex')
+            )
+            ON CONFLICT (project_id, origin) DO NOTHING;
+        END LOOP;
+    END IF;
+
+    RETURN jsonb_build_object(
+        'allowed', true,
+        'project', pg_catalog.to_jsonb(v_project),
+        'plan', v_normalized_plan,
+        'limit', v_project_limit
+    );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.create_project_with_quota(uuid, text, text, text, text, boolean)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.create_project_with_quota(uuid, text, text, text, text, boolean)
+  TO service_role;
+
+CREATE OR REPLACE FUNCTION public.consume_monthly_event_quota_v2(
+    p_user_id uuid,
+    p_project_id uuid,
+    p_month text,
+    p_limit bigint DEFAULT NULL,
+    p_event_id text DEFAULT NULL,
+    p_enforce_limit boolean DEFAULT true
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+    v_total bigint := 0;
+    v_new_total bigint := 0;
+BEGIN
+    PERFORM pg_advisory_xact_lock(pg_catalog.hashtext('quota:' || p_user_id::text || ':' || p_month));
+
+    IF NOT EXISTS (SELECT 1 FROM public.projects WHERE id = p_project_id
+        AND coalesce(owner_id,user_id) = p_user_id) THEN
+        RAISE EXCEPTION 'Project owner mismatch';
+    END IF;
+    SELECT coalesce(sum(u.views), 0) INTO v_total
+    FROM public.usages u JOIN public.projects p ON p.id = u.project_id
+    WHERE coalesce(p.owner_id,p.user_id) = p_user_id AND u.month = p_month;
+
+    -- A rejected event must remain retryable, including after a limit increase.
+    IF nullif(trim(p_event_id), '') IS NOT NULL THEN
+        IF EXISTS (SELECT 1 FROM public.ingested_events
+                   WHERE project_id = p_project_id AND event_id = trim(p_event_id)) THEN
+            RETURN jsonb_build_object('allowed', true, 'duplicate', true, 'current_total', v_total, 'limit', p_limit);
+        END IF;
+    END IF;
+    -- The service may request a stricter ceiling, never a higher one.
+    SELECT least(p_limit, public.entitlement_limit(u.custom_limits, 'monthly_events', pl.monthly_events::integer))
+    INTO p_limit FROM public.users u JOIN public.plans pl ON pl.id = CASE lower(u.plan)
+        WHEN 'free' THEN 'nano' WHEN 'basic' THEN 'lite' WHEN 'business' THEN 'max' ELSE lower(u.plan) END
+    WHERE u.id = p_user_id;
+    IF p_limit IS NULL OR p_limit < 0 THEN RAISE EXCEPTION 'Missing event limit'; END IF;
+    IF v_total >= p_limit THEN
+        RETURN jsonb_build_object('allowed',false,'duplicate',false,'current_total',v_total,'limit',p_limit);
+    END IF;
+    IF nullif(trim(p_event_id), '') IS NOT NULL THEN
+        INSERT INTO public.ingested_events(project_id,event_id,month)
+        VALUES (p_project_id, trim(p_event_id), p_month);
+    END IF;
+
+    INSERT INTO public.usages (project_id, month, views, updated_at, user_id, count, period)
+    VALUES (p_project_id, p_month, 1, pg_catalog.now(), p_user_id, 1, p_month)
+    ON CONFLICT (project_id, month) WHERE project_id IS NOT NULL AND month IS NOT NULL
+    DO UPDATE SET
+        views = public.usages.views + 1,
+        count = public.usages.views + 1,
+        updated_at = pg_catalog.now();
+
+    v_new_total := v_total + 1;
+
+    RETURN jsonb_build_object(
+        'allowed', true,
+        'duplicate', false,
+        'current_total', v_new_total,
+        'limit', p_limit
+    );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.consume_monthly_event_quota_v2(uuid, uuid, text, bigint, text, boolean)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.consume_monthly_event_quota_v2(uuid, uuid, text, bigint, text, boolean)
+  TO service_role;
+
+CREATE OR REPLACE FUNCTION public.cleanup_expired_analytics_v2(
+    p_now timestamptz DEFAULT pg_catalog.now(),
+    p_enforce_plan_ceiling boolean DEFAULT true
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+    v_deleted_views bigint := 0;
+    v_deleted_events bigint := 0;
+    v_deleted_sessions bigint := 0;
+    v_deleted_visitors bigint := 0;
+    v_deleted_dedup bigint := 0;
+    v_deleted_reports bigint := 0;
+    v_rows bigint := 0;
+    v_rec RECORD;
+    v_cutoff timestamptz;
+BEGIN
+    FOR v_rec IN
+        SELECT p.id AS project_id, least(ps.retention_days,
+          public.entitlement_limit(u.custom_limits, 'retention_days', pl.retention_days)) AS effective_retention_days
+        FROM public.projects p
+        JOIN public.users u ON u.id = coalesce(p.owner_id,p.user_id)
+        JOIN public.plans pl ON pl.id = CASE lower(u.plan)
+            WHEN 'free' THEN 'nano' WHEN 'basic' THEN 'lite' WHEN 'business' THEN 'max' ELSE lower(u.plan) END
+        LEFT JOIN public.project_settings ps ON ps.project_id = p.id
+        WHERE pl.retention_days > 0
+    LOOP
+        IF v_rec.effective_retention_days IS NULL OR v_rec.effective_retention_days <= 0 THEN
+            CONTINUE;
+        END IF;
+
+        v_cutoff := p_now - interval '24 hours' * v_rec.effective_retention_days;
+
+        DELETE FROM public.page_views
+        WHERE project_id = v_rec.project_id
+          AND COALESCE(viewed_at, created_at) < v_cutoff;
+        GET DIAGNOSTICS v_rows = ROW_COUNT;
+        v_deleted_views := v_deleted_views + v_rows;
+
+        DELETE FROM public.events
+        WHERE project_id = v_rec.project_id
+          AND occurred_at < v_cutoff;
+        GET DIAGNOSTICS v_rows = ROW_COUNT;
+        v_deleted_events := v_deleted_events + v_rows;
+
+        DELETE FROM public.sessions
+        WHERE project_id = v_rec.project_id
+          AND COALESCE(last_activity_at, started_at, created_at) < v_cutoff;
+        GET DIAGNOSTICS v_rows = ROW_COUNT;
+        v_deleted_sessions := v_deleted_sessions + v_rows;
+
+        DELETE FROM public.visitors
+        WHERE project_id = v_rec.project_id
+          AND COALESCE(last_seen_at, last_seen, created_at) < v_cutoff;
+        GET DIAGNOSTICS v_rows = ROW_COUNT;
+        v_deleted_visitors := v_deleted_visitors + v_rows;
+
+        DELETE FROM public.ingested_events
+        WHERE project_id = v_rec.project_id
+          AND created_at < v_cutoff;
+        GET DIAGNOSTICS v_rows = ROW_COUNT;
+        v_deleted_dedup := v_deleted_dedup + v_rows;
+    END LOOP;
+
+    DELETE FROM public.shared_reports
+    WHERE expires_at < p_now - interval '30 days';
+    GET DIAGNOSTICS v_rows = ROW_COUNT;
+    v_deleted_reports := v_rows;
+
+    RETURN jsonb_build_object(
+        'page_views_deleted', v_deleted_views,
+        'events_deleted', v_deleted_events,
+        'sessions_deleted', v_deleted_sessions,
+        'visitors_deleted', v_deleted_visitors,
+        'dedup_deleted', v_deleted_dedup,
+        'expired_reports_purged', v_deleted_reports,
+        'executed_at', p_now
+    );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.cleanup_expired_analytics_v2(timestamptz, boolean)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.cleanup_expired_analytics_v2(timestamptz, boolean)
+  TO service_role;
+
+-- Orders are server-issued quotes in INR. Only their lifecycle may change.
+CREATE UNIQUE INDEX IF NOT EXISTS one_settlement_per_order
+  ON public.payments(provider_order_id) WHERE status = 'paid' AND provider_order_id IS NOT NULL;
+
+CREATE OR REPLACE FUNCTION public.guard_payment_order()
+RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
+BEGIN
+    IF (to_jsonb(NEW) - 'status' - 'updated_at') IS DISTINCT FROM
+       (to_jsonb(OLD) - 'status' - 'updated_at')
+       OR (OLD.status <> 'created' AND OLD.status <> NEW.status) THEN
+        RAISE EXCEPTION 'Immutable payment order';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.guard_payment_order() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS immutable_payment_order ON public.payment_orders;
+CREATE TRIGGER immutable_payment_order BEFORE UPDATE ON public.payment_orders
+FOR EACH ROW EXECUTE FUNCTION public.guard_payment_order();
+
+-- Remove the unchecked overload. Capture evidence must be supplied by a trusted
+-- server after provider verification. This function is not wired to checkout.
+DROP FUNCTION IF EXISTS public.apply_captured_payment_v2(uuid,text,numeric,numeric,numeric,text,text,uuid,uuid);
+CREATE OR REPLACE FUNCTION public.apply_captured_payment_v2(
+    p_user uuid, p_plan text, p_amount numeric, p_gross_amount numeric,
+    p_discount_amount numeric, p_payment text, p_order text,
+    p_currency text, p_status text, p_coupon_id uuid DEFAULT NULL, p_offer_id uuid DEFAULT NULL
+)
+RETURNS boolean LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $$
+DECLARE
+    ord public.payment_orders%ROWTYPE;
+    coupon public.coupons%ROWTYPE;
+    offer public.admin_offers%ROWTYPE;
+    discount_kind text;
+    discount_value numeric;
+    expected_discount numeric := 0;
+    payment_id uuid;
+BEGIN
+    SELECT * INTO ord FROM public.payment_orders WHERE provider_order_id = p_order FOR UPDATE;
+    IF NOT FOUND OR ord.user_id IS DISTINCT FROM p_user OR ord.plan_id IS DISTINCT FROM p_plan
+       OR ord.final_amount IS DISTINCT FROM p_amount OR ord.gross_amount IS DISTINCT FROM p_gross_amount
+       OR ord.discount_amount IS DISTINCT FROM p_discount_amount OR ord.currency IS DISTINCT FROM p_currency
+       OR ord.coupon_id IS DISTINCT FROM p_coupon_id OR ord.offer_id IS DISTINCT FROM p_offer_id
+       OR p_currency <> 'INR' OR p_status IS DISTINCT FROM 'captured'
+       OR nullif(trim(p_payment),'') IS NULL OR nullif(trim(p_order),'') IS NULL
+       OR p_plan NOT IN ('lite','pro','max') OR p_amount <= 0 OR p_discount_amount < 0
+       OR p_amount + p_discount_amount <> p_gross_amount OR p_amount <> round(p_amount,2)
+       OR (p_coupon_id IS NOT NULL AND p_offer_id IS NOT NULL) THEN
+        RAISE EXCEPTION 'Order mismatch';
+    END IF;
+    IF ord.status = 'paid' AND EXISTS (
+        SELECT 1 FROM public.payments WHERE provider_payment_id = p_payment AND provider_order_id = p_order
+        AND user_id = p_user AND plan_id = p_plan AND amount = p_amount AND status = 'paid'
+        AND currency = p_currency AND gross_amount = p_gross_amount AND discount_amount = p_discount_amount
+        AND coupon_id IS NOT DISTINCT FROM p_coupon_id AND offer_id IS NOT DISTINCT FROM p_offer_id
+    ) THEN RETURN false; END IF;
+    IF ord.status <> 'created' OR NOT EXISTS (
+        SELECT 1 FROM public.plans WHERE id = p_plan AND price_inr = p_gross_amount
+    ) THEN RAISE EXCEPTION 'Order not payable'; END IF;
+
+    IF p_coupon_id IS NOT NULL THEN
+        SELECT * INTO coupon FROM public.coupons WHERE id = p_coupon_id FOR UPDATE;
+        IF NOT FOUND OR NOT coupon.is_active OR (p_plan = ANY(coupon.applicable_plans)) IS NOT TRUE
+           OR coupon.starts_at > now() OR coupon.expires_at <= now()
+           OR coupon.redemption_count >= coupon.max_redemptions
+           OR (SELECT count(*) FROM public.coupon_redemptions WHERE coupon_id = p_coupon_id) >= coupon.max_redemptions
+           OR (SELECT count(*) FROM public.coupon_redemptions
+               WHERE coupon_id = p_coupon_id AND user_id = p_user) >= coupon.per_user_limit THEN
+            RAISE EXCEPTION 'Coupon unavailable';
+        END IF;
+        discount_kind := coupon.discount_type;
+        discount_value := coupon.discount_value;
+    ELSIF p_offer_id IS NOT NULL THEN
+        SELECT * INTO offer FROM public.admin_offers WHERE id = p_offer_id FOR UPDATE;
+        IF NOT FOUND OR offer.user_id <> p_user OR offer.plan_id <> p_plan
+           OR offer.offer_type <> 'plan_discount' OR offer.status <> 'active'
+           OR offer.expires_at <= now() OR offer.revoked_at IS NOT NULL OR offer.redeemed_at IS NOT NULL
+           OR offer.discount_type IS NULL OR offer.discount_value IS NULL OR offer.discount_value <= 0 THEN
+            RAISE EXCEPTION 'Offer unavailable';
+        END IF;
+        discount_kind := offer.discount_type;
+        discount_value := offer.discount_value;
+    END IF;
+    IF discount_kind IS NOT NULL THEN
+        expected_discount := round(CASE WHEN discount_kind = 'percentage'
+            THEN p_gross_amount * discount_value / 100 ELSE discount_value END, 2);
+        IF expected_discount <= 0 THEN RAISE EXCEPTION 'Invalid promotion'; END IF;
+    END IF;
+    IF expected_discount <> p_discount_amount THEN RAISE EXCEPTION 'Discount mismatch'; END IF;
+
+    INSERT INTO public.payments(user_id, amount, gross_amount, discount_amount, currency, status,
+        method, plan_id, provider_payment_id, provider_order_id, coupon_id, offer_id, metadata)
+    VALUES (p_user, p_amount, p_gross_amount, p_discount_amount, p_currency, 'paid',
+        'razorpay', p_plan, p_payment, p_order, p_coupon_id, p_offer_id,
+        jsonb_build_object('plan', p_plan, 'order_id', p_order)) RETURNING id INTO payment_id;
+    IF p_coupon_id IS NOT NULL THEN
+        INSERT INTO public.coupon_redemptions(coupon_id,user_id,payment_id,discount_amount)
+        VALUES (p_coupon_id,p_user,payment_id,p_discount_amount);
+        UPDATE public.coupons SET redemption_count = redemption_count + 1, updated_at = now() WHERE id = p_coupon_id;
+    ELSIF p_offer_id IS NOT NULL THEN
+        UPDATE public.admin_offers SET status = 'redeemed', redeemed_at = now() WHERE id = p_offer_id;
+    END IF;
+    UPDATE public.users SET plan = p_plan WHERE id = p_user;
+    IF NOT FOUND THEN RAISE EXCEPTION 'Missing customer'; END IF;
+    UPDATE public.payment_orders SET status = 'paid', updated_at = now() WHERE id = ord.id;
+    RETURN true;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.apply_captured_payment_v2(uuid,text,numeric,numeric,numeric,text,text,text,text,uuid,uuid)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.apply_captured_payment_v2(uuid,text,numeric,numeric,numeric,text,text,text,text,uuid,uuid)
+  TO service_role;
+
+-- Record the dedup key, quota, raw hit and aggregates in one transaction.
+CREATE OR REPLACE FUNCTION public.record_analytics_hit(
+    p_user_id uuid, p_project_id uuid, p_month text, p_limit bigint,
+    p_event_id text, p_enforce_limit boolean, p_hit jsonb
+) RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $$
+DECLARE
+    result jsonb;
+    v public.visitors%ROWTYPE;
+    sess public.sessions%ROWTYPE;
+    views_delta integer := CASE WHEN p_hit->>'type' = 'pageview' THEN 1 ELSE 0 END;
+    new_session boolean;
+BEGIN
+    result := public.consume_monthly_event_quota_v2(
+        p_user_id, p_project_id, p_month, p_limit, p_event_id, p_enforce_limit);
+    IF NOT (result->>'allowed')::boolean OR (result->>'duplicate')::boolean THEN
+        RETURN result;
+    END IF;
+    IF p_hit->>'type' IS NULL OR p_hit->>'type' NOT IN ('pageview','event')
+       OR nullif(p_hit->'visitor'->>'session_id','') IS NULL THEN
+        RAISE EXCEPTION 'Invalid analytics hit';
+    END IF;
+
+    v := jsonb_populate_record(NULL::public.visitors, p_hit->'visitor');
+    INSERT INTO public.visitors AS current_visitor (
+        project_id,user_id,session_id,visitor_hash,ip_address,user_agent,country,country_name,
+        country_code,region,city,device_type,browser,browser_version,os,operating_system,
+        operating_system_version,language,page_url,referrer,last_seen,last_seen_at,is_active
+    ) VALUES (
+        p_project_id,p_user_id,v.session_id,v.visitor_hash,v.ip_address,v.user_agent,v.country,v.country_name,
+        v.country_code,v.region,v.city,v.device_type,v.browser,v.browser_version,v.os,v.operating_system,
+        v.operating_system_version,v.language,v.page_url,v.referrer,now(),now(),true
+    ) ON CONFLICT (session_id) DO UPDATE SET
+        last_seen=now(), last_seen_at=now(), is_active=true, ip_address=excluded.ip_address,
+        page_url=excluded.page_url, referrer=excluded.referrer, user_agent=excluded.user_agent,
+        country=excluded.country, country_name=excluded.country_name, country_code=excluded.country_code,
+        city=excluded.city, region=excluded.region, device_type=excluded.device_type,
+        browser=excluded.browser, browser_version=excluded.browser_version, os=excluded.os,
+        operating_system=excluded.operating_system, operating_system_version=excluded.operating_system_version,
+        language=excluded.language, visitor_hash=excluded.visitor_hash
+    WHERE current_visitor.project_id=p_project_id RETURNING * INTO v;
+    IF NOT FOUND THEN RAISE EXCEPTION 'Session scope mismatch'; END IF;
+
+    INSERT INTO public.sessions AS s (
+        project_id,visitor_id,session_id,ended_at,page_views,event_count,entry_page,exit_page,
+        referrer,utm_source,utm_medium,utm_campaign,device_type,browser,operating_system,country_code
+    ) VALUES (
+        p_project_id,v.id,v.session_id,now(),views_delta,1-views_delta,p_hit->>'path',p_hit->>'path',
+        v.referrer,p_hit->>'utmSource',p_hit->>'utmMedium',p_hit->>'utmCampaign',
+        v.device_type,v.browser,v.operating_system,v.country_code
+    ) ON CONFLICT (project_id,session_id) DO UPDATE SET
+        last_activity_at=now(), ended_at=now(), exit_page=excluded.exit_page,
+        duration_seconds=greatest(0,floor(extract(epoch FROM now()-s.started_at)))::integer,
+        page_views=s.page_views+views_delta, event_count=s.event_count+1-views_delta
+    RETURNING * INTO sess;
+    new_session := sess.page_views + sess.event_count = 1;
+
+    IF views_delta = 1 THEN
+        INSERT INTO public.page_views(visitor_id,user_id,project_id,session_id,path,url,page_url,title,referrer)
+        VALUES (v.id,p_user_id,p_project_id,sess.id,p_hit->>'path',v.page_url,v.page_url,p_hit->>'title',v.referrer);
+    ELSE
+        INSERT INTO public.events(project_id,visitor_id,session_id,event_name,event_category,page_path,properties)
+        VALUES (p_project_id,v.id,sess.id,p_hit->>'eventName',p_hit->>'eventCategory',p_hit->>'path',p_hit->'properties');
+    END IF;
+    INSERT INTO public.analytics_daily AS d(project_id,date,visitors,sessions,page_views,events)
+    VALUES (p_project_id,(now() AT TIME ZONE 'UTC')::date,new_session::integer,new_session::integer,views_delta,1-views_delta)
+    ON CONFLICT (project_id,date) DO UPDATE SET
+        page_views=d.page_views+views_delta,events=d.events+1-views_delta,
+        visitors=d.visitors+excluded.visitors,sessions=d.sessions+excluded.sessions;
+    INSERT INTO public.counters AS c(project_id,key,count) VALUES (p_project_id,'visits',1)
+    ON CONFLICT (project_id,key) DO UPDATE SET count=c.count+1,updated_at=now();
+    RETURN result || jsonb_build_object('visitor',to_jsonb(v)-'ip_address','new_session',new_session);
+END;
+$$;
+REVOKE ALL ON FUNCTION public.record_analytics_hit(uuid,uuid,text,bigint,text,boolean,jsonb)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.record_analytics_hit(uuid,uuid,text,bigint,text,boolean,jsonb) TO service_role;
+
+-- Phase 4. An unbound intent cannot be settled. Bind the provider ID exactly once.
+ALTER TABLE public.payment_orders ALTER COLUMN provider_order_id DROP NOT NULL;
+CREATE OR REPLACE FUNCTION public.guard_payment_order()
+RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
+BEGIN
+    IF OLD.provider_order_id IS NULL AND OLD.status = 'created' AND NEW.status = 'created'
+       AND NEW.provider_order_id ~ '^order_[a-zA-Z0-9]+$'
+       AND (to_jsonb(NEW) - 'provider_order_id' - 'updated_at') =
+           (to_jsonb(OLD) - 'provider_order_id' - 'updated_at') THEN
+        RETURN NEW;
+    END IF;
+    IF (to_jsonb(NEW) - 'status' - 'updated_at') IS DISTINCT FROM
+       (to_jsonb(OLD) - 'status' - 'updated_at')
+       OR (OLD.status <> 'created' AND OLD.status <> NEW.status)
+       OR (OLD.provider_order_id IS NULL AND NEW.status = 'paid') THEN
+        RAISE EXCEPTION 'Immutable payment order';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+-- Preview and creation share numeric rounding and the database clock.
+-- Only apply_captured_payment_v2 consumes a promotion.
+CREATE OR REPLACE FUNCTION public.quote_checkout(
+    p_user uuid, p_plan text, p_code text, p_offer uuid, p_create boolean
+) RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $$
+DECLARE
+    gross numeric;
+    discount numeric := 0;
+    coupon public.coupons%ROWTYPE;
+    offer public.admin_offers%ROWTYPE;
+    kind text;
+    val numeric;
+    intent uuid;
+BEGIN
+    SELECT price_inr INTO gross FROM public.plans WHERE id=p_plan AND id IN ('lite','pro','max');
+    IF gross IS NULL OR gross <= 0 OR gross <> round(gross,2) OR p_user IS NULL
+       OR (p_code IS NOT NULL AND p_offer IS NOT NULL) THEN
+        RAISE EXCEPTION 'INVALID_CHECKOUT';
+    END IF;
+    IF p_code IS NOT NULL THEN
+        SELECT * INTO coupon FROM public.coupons WHERE code=p_code;
+        IF NOT FOUND OR NOT coupon.is_active OR coupon.starts_at > now() OR coupon.expires_at <= now()
+           OR coupon.redemption_count >= coupon.max_redemptions
+           OR (SELECT count(*) FROM public.coupon_redemptions WHERE coupon_id=coupon.id) >= coupon.max_redemptions
+           OR (SELECT count(*) FROM public.coupon_redemptions WHERE coupon_id=coupon.id AND user_id=p_user) >= coupon.per_user_limit THEN
+            RAISE EXCEPTION 'INVALID_COUPON';
+        END IF;
+        IF (p_plan = ANY(coupon.applicable_plans)) IS NOT TRUE THEN
+            RAISE EXCEPTION 'COUPON_NOT_APPLICABLE';
+        END IF;
+        kind := coupon.discount_type;
+        val := coupon.discount_value;
+    ELSIF p_offer IS NOT NULL THEN
+        SELECT * INTO offer FROM public.admin_offers WHERE id=p_offer AND user_id=p_user AND plan_id=p_plan;
+        IF NOT FOUND OR offer.offer_type <> 'plan_discount' OR offer.status <> 'active'
+           OR offer.revoked_at IS NOT NULL OR offer.redeemed_at IS NOT NULL OR offer.expires_at <= now()
+           OR offer.discount_type IS NULL OR offer.discount_value IS NULL THEN
+            RAISE EXCEPTION 'INVALID_OFFER';
+        END IF;
+        kind := offer.discount_type;
+        val := offer.discount_value;
+    END IF;
+    IF kind IS NOT NULL THEN
+        discount := round(CASE WHEN kind='percentage' THEN gross * val / 100 ELSE val END,2);
+        IF discount <= 0 OR gross - discount < 1 OR discount >= gross THEN
+            RAISE EXCEPTION 'INVALID_DISCOUNT';
+        END IF;
+    END IF;
+    IF p_create THEN
+        INSERT INTO public.payment_orders(user_id,plan_id,gross_amount,discount_amount,final_amount,coupon_id,offer_id)
+        VALUES (p_user,p_plan,gross,discount,gross-discount,coupon.id,offer.id) RETURNING id INTO intent;
+    END IF;
+    RETURN jsonb_build_object('intentId',intent,'grossAmount',gross,'discountAmount',discount,
+                              'finalAmount',gross-discount,'currency','INR','planId',p_plan);
+END;
+$$;
+REVOKE ALL ON FUNCTION public.quote_checkout(uuid,text,text,uuid,boolean) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.quote_checkout(uuid,text,text,uuid,boolean) TO service_role;
+
+-- Cloud checkout. Only created intents occupy capacity. Failed, cancelled,
+-- expired and paid intents stop counting without a cleanup job.
+ALTER TABLE public.payment_orders ADD COLUMN reserved_until timestamptz;
+CREATE INDEX payment_coupon_holds ON public.payment_orders(coupon_id,reserved_until,user_id)
+    WHERE status='created' AND coupon_id IS NOT NULL;
+CREATE INDEX payment_offer_holds ON public.payment_orders(offer_id,reserved_until)
+    WHERE status='created' AND offer_id IS NOT NULL;
+
+-- Call after locking the coupon, including when a late capture needs to
+-- reacquire capacity. Exclude only the intent being converted into a sale.
+CREATE FUNCTION public.coupon_has_capacity(p_coupon uuid,p_user uuid,p_ignore uuid)
+RETURNS boolean LANGUAGE sql VOLATILE SECURITY INVOKER SET search_path = '' AS $$
+    SELECT (c.max_redemptions IS NULL OR
+            greatest(c.redemption_count,used.total) + held.total < c.max_redemptions)
+        AND used.personal + held.personal < c.per_user_limit
+    FROM public.coupons c
+    CROSS JOIN (SELECT count(*) total, count(*) FILTER (WHERE user_id=p_user) personal
+                FROM public.coupon_redemptions WHERE coupon_id=p_coupon) used
+    CROSS JOIN (SELECT count(*) total, count(*) FILTER (WHERE user_id=p_user) personal
+                FROM public.payment_orders WHERE coupon_id=p_coupon AND status='created'
+                AND reserved_until > clock_timestamp() AND id IS DISTINCT FROM p_ignore) held
+    WHERE c.id=p_coupon;
+$$;
+REVOKE ALL ON FUNCTION public.coupon_has_capacity(uuid,uuid,uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.coupon_has_capacity(uuid,uuid,uuid) TO service_role;
+
+CREATE OR REPLACE FUNCTION public.quote_checkout(
+    p_user uuid, p_plan text, p_code text, p_offer uuid, p_create boolean
+) RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $$
+DECLARE
+    gross numeric;
+    discount numeric := 0;
+    coupon public.coupons%ROWTYPE;
+    offer public.admin_offers%ROWTYPE;
+    kind text;
+    val numeric;
+    intent uuid;
+    deadline timestamptz;
+BEGIN
+    SELECT price_inr INTO gross FROM public.plans WHERE id=p_plan AND id IN ('lite','pro','max');
+    IF gross IS NULL OR gross <= 0 OR gross <> round(gross,2) OR p_user IS NULL
+       OR (p_code IS NOT NULL AND p_offer IS NOT NULL) THEN
+        RAISE EXCEPTION 'INVALID_CHECKOUT';
+    END IF;
+    IF p_code IS NOT NULL THEN
+        SELECT * INTO coupon FROM public.coupons WHERE code=p_code FOR UPDATE;
+        IF NOT FOUND OR NOT coupon.is_active OR coupon.starts_at > clock_timestamp() OR coupon.expires_at <= clock_timestamp()
+           OR NOT public.coupon_has_capacity(coupon.id,p_user,NULL) THEN
+            RAISE EXCEPTION 'INVALID_COUPON';
+        END IF;
+        IF (p_plan = ANY(coupon.applicable_plans)) IS NOT TRUE THEN
+            RAISE EXCEPTION 'COUPON_NOT_APPLICABLE';
+        END IF;
+        kind := coupon.discount_type;
+        val := coupon.discount_value;
+    ELSIF p_offer IS NOT NULL THEN
+        SELECT * INTO offer FROM public.admin_offers WHERE id=p_offer AND user_id=p_user AND plan_id=p_plan FOR UPDATE;
+        IF NOT FOUND OR offer.offer_type <> 'plan_discount' OR offer.status <> 'active'
+           OR offer.revoked_at IS NOT NULL OR offer.redeemed_at IS NOT NULL OR offer.expires_at <= clock_timestamp()
+           OR EXISTS (SELECT 1 FROM public.payment_orders WHERE offer_id=offer.id AND status='created'
+                      AND reserved_until > clock_timestamp())
+           OR offer.discount_type IS NULL OR offer.discount_value IS NULL THEN
+            RAISE EXCEPTION 'INVALID_OFFER';
+        END IF;
+        kind := offer.discount_type;
+        val := offer.discount_value;
+    END IF;
+    IF kind IS NOT NULL THEN
+        discount := round(CASE WHEN kind='percentage' THEN gross * val / 100 ELSE val END,2);
+        IF discount <= 0 OR gross - discount < 1 OR discount >= gross THEN
+            RAISE EXCEPTION 'INVALID_DISCOUNT';
+        END IF;
+    END IF;
+    IF p_create THEN
+        IF kind IS NOT NULL THEN
+            deadline := least(clock_timestamp()+interval '15 minutes',coupon.expires_at,offer.expires_at);
+        END IF;
+        INSERT INTO public.payment_orders(user_id,plan_id,gross_amount,discount_amount,final_amount,coupon_id,offer_id,reserved_until)
+        VALUES (p_user,p_plan,gross,discount,gross-discount,coupon.id,offer.id,deadline) RETURNING id INTO intent;
+    END IF;
+    RETURN (CASE WHEN deadline IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('reservedUntil',deadline) END)
+        || jsonb_build_object('intentId',intent,'grossAmount',gross,'discountAmount',discount,
+                              'finalAmount',gross-discount,'currency','INR','planId',p_plan);
+END;
+$$;
+REVOKE ALL ON FUNCTION public.quote_checkout(uuid,text,text,uuid,boolean) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.quote_checkout(uuid,text,text,uuid,boolean) TO service_role;
+
+CREATE OR REPLACE FUNCTION public.apply_captured_payment_v2(
+    p_user uuid, p_plan text, p_amount numeric, p_gross_amount numeric,
+    p_discount_amount numeric, p_payment text, p_order text,
+    p_currency text, p_status text, p_coupon_id uuid DEFAULT NULL, p_offer_id uuid DEFAULT NULL
+)
+RETURNS boolean LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $$
+DECLARE
+    ord public.payment_orders%ROWTYPE;
+    coupon public.coupons%ROWTYPE;
+    offer public.admin_offers%ROWTYPE;
+    discount_kind text;
+    discount_value numeric;
+    expected_discount numeric := 0;
+    payment_id uuid;
+BEGIN
+    SELECT * INTO ord FROM public.payment_orders WHERE provider_order_id = p_order FOR UPDATE;
+    IF NOT FOUND OR ord.user_id IS DISTINCT FROM p_user OR ord.plan_id IS DISTINCT FROM p_plan
+       OR ord.final_amount IS DISTINCT FROM p_amount OR ord.gross_amount IS DISTINCT FROM p_gross_amount
+       OR ord.discount_amount IS DISTINCT FROM p_discount_amount OR ord.currency IS DISTINCT FROM p_currency
+       OR ord.coupon_id IS DISTINCT FROM p_coupon_id OR ord.offer_id IS DISTINCT FROM p_offer_id
+       OR p_currency <> 'INR' OR p_status IS DISTINCT FROM 'captured'
+       OR nullif(trim(p_payment),'') IS NULL OR nullif(trim(p_order),'') IS NULL
+       OR p_plan NOT IN ('lite','pro','max') OR p_amount <= 0 OR p_discount_amount < 0
+       OR p_amount + p_discount_amount <> p_gross_amount OR p_amount <> round(p_amount,2)
+       OR (p_coupon_id IS NOT NULL AND p_offer_id IS NOT NULL) THEN
+        RAISE EXCEPTION 'Order mismatch';
+    END IF;
+    IF ord.status = 'paid' AND EXISTS (
+        SELECT 1 FROM public.payments WHERE provider_payment_id = p_payment AND provider_order_id = p_order
+        AND user_id = p_user AND plan_id = p_plan AND amount = p_amount AND status = 'paid'
+        AND currency = p_currency AND gross_amount = p_gross_amount AND discount_amount = p_discount_amount
+        AND coupon_id IS NOT DISTINCT FROM p_coupon_id AND offer_id IS NOT DISTINCT FROM p_offer_id
+    ) THEN RETURN false; END IF;
+    IF ord.status <> 'created' OR NOT EXISTS (
+        SELECT 1 FROM public.plans WHERE id = p_plan AND price_inr = p_gross_amount
+    ) THEN RAISE EXCEPTION 'Order not payable'; END IF;
+
+    IF p_coupon_id IS NOT NULL THEN
+        SELECT * INTO coupon FROM public.coupons WHERE id = p_coupon_id FOR UPDATE;
+        IF NOT FOUND OR NOT coupon.is_active OR (p_plan = ANY(coupon.applicable_plans)) IS NOT TRUE
+           OR coupon.starts_at > clock_timestamp() OR coupon.expires_at <= clock_timestamp()
+           OR NOT public.coupon_has_capacity(coupon.id,p_user,ord.id) THEN
+            RAISE EXCEPTION 'Coupon unavailable';
+        END IF;
+        discount_kind := coupon.discount_type;
+        discount_value := coupon.discount_value;
+    ELSIF p_offer_id IS NOT NULL THEN
+        SELECT * INTO offer FROM public.admin_offers WHERE id = p_offer_id FOR UPDATE;
+        IF NOT FOUND OR offer.user_id <> p_user OR offer.plan_id <> p_plan
+           OR offer.offer_type <> 'plan_discount' OR offer.status <> 'active'
+           OR offer.expires_at <= clock_timestamp() OR offer.revoked_at IS NOT NULL OR offer.redeemed_at IS NOT NULL
+           OR EXISTS (SELECT 1 FROM public.payment_orders WHERE offer_id=offer.id AND status='created'
+                      AND reserved_until > clock_timestamp() AND id <> ord.id)
+           OR offer.discount_type IS NULL OR offer.discount_value IS NULL OR offer.discount_value <= 0 THEN
+            RAISE EXCEPTION 'Offer unavailable';
+        END IF;
+        discount_kind := offer.discount_type;
+        discount_value := offer.discount_value;
+    END IF;
+    IF discount_kind IS NOT NULL THEN
+        expected_discount := round(CASE WHEN discount_kind = 'percentage'
+            THEN p_gross_amount * discount_value / 100 ELSE discount_value END, 2);
+        IF expected_discount <= 0 THEN RAISE EXCEPTION 'Invalid promotion'; END IF;
+    END IF;
+    IF expected_discount <> p_discount_amount THEN RAISE EXCEPTION 'Discount mismatch'; END IF;
+
+    INSERT INTO public.payments(user_id, amount, gross_amount, discount_amount, currency, status,
+        method, plan_id, provider_payment_id, provider_order_id, coupon_id, offer_id, metadata)
+    VALUES (p_user, p_amount, p_gross_amount, p_discount_amount, p_currency, 'paid',
+        'razorpay', p_plan, p_payment, p_order, p_coupon_id, p_offer_id,
+        jsonb_build_object('plan', p_plan, 'order_id', p_order)) RETURNING id INTO payment_id;
+    IF p_coupon_id IS NOT NULL THEN
+        INSERT INTO public.coupon_redemptions(coupon_id,user_id,payment_id,discount_amount)
+        VALUES (p_coupon_id,p_user,payment_id,p_discount_amount);
+        UPDATE public.coupons SET redemption_count = redemption_count + 1, updated_at = now() WHERE id = p_coupon_id;
+    ELSIF p_offer_id IS NOT NULL THEN
+        UPDATE public.admin_offers SET status = 'redeemed', redeemed_at = now() WHERE id = p_offer_id;
+    END IF;
+    UPDATE public.users SET plan = p_plan WHERE id = p_user;
+    IF NOT FOUND THEN RAISE EXCEPTION 'Missing customer'; END IF;
+    UPDATE public.payment_orders SET status = 'paid', updated_at = now() WHERE id = ord.id;
+    RETURN true;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.apply_captured_payment_v2(uuid,text,numeric,numeric,numeric,text,text,text,text,uuid,uuid)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.apply_captured_payment_v2(uuid,text,numeric,numeric,numeric,text,text,text,text,uuid,uuid)
+  TO service_role;
+
+
+-- Minimal evidence for verified captures only. No signatures, webhook bodies
+-- or customer details. This record survives a rolled-back settlement.
+CREATE TABLE public.capture_reconciliation (
+    provider_payment_id text PRIMARY KEY,
+    provider_order_id text NOT NULL,
+    amount_paise bigint NOT NULL CHECK (amount_paise > 0),
+    currency text NOT NULL CHECK (currency='INR'),
+    state text NOT NULL CHECK (state IN ('retry','review','settled','refunded')),
+    reason text,
+    attempts integer NOT NULL DEFAULT 0,
+    refund_reference text UNIQUE,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    CHECK ((state='refunded') = (refund_reference IS NOT NULL))
+);
+ALTER TABLE public.capture_reconciliation ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.capture_reconciliation FROM PUBLIC, anon, authenticated;
+GRANT SELECT,INSERT,UPDATE ON public.capture_reconciliation TO service_role;
+CREATE POLICY service_capture_reconciliation ON public.capture_reconciliation
+    FOR ALL TO service_role USING (true) WITH CHECK (true);
+CREATE INDEX open_capture_cases ON public.capture_reconciliation(updated_at)
+    WHERE state IN ('retry','review');
+
+-- A verified refund is terminal. This operation records evidence only and
+-- never initiates movement of funds.
+CREATE FUNCTION public.confirm_capture_refund(p_payment text,p_order text,p_paise bigint,p_reference text)
+RETURNS boolean LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $$
+DECLARE
+    item public.capture_reconciliation%ROWTYPE;
+BEGIN
+    SELECT * INTO item FROM public.capture_reconciliation WHERE provider_payment_id=p_payment FOR UPDATE;
+    IF NOT FOUND OR item.provider_order_id IS DISTINCT FROM p_order OR item.amount_paise IS DISTINCT FROM p_paise
+       OR nullif(trim(p_reference),'') IS NULL OR item.state='settled'
+       OR EXISTS (SELECT FROM public.payments WHERE provider_payment_id=p_payment AND status='paid') THEN
+        RAISE EXCEPTION 'Refund evidence mismatch';
+    END IF;
+    IF item.state='refunded' THEN
+        IF item.refund_reference <> p_reference THEN RAISE EXCEPTION 'Refund evidence mismatch'; END IF;
+        RETURN false;
+    END IF;
+    UPDATE public.capture_reconciliation SET state='refunded',reason=NULL,refund_reference=p_reference,
+        updated_at=clock_timestamp() WHERE provider_payment_id=p_payment;
+    UPDATE public.payment_orders SET status='cancelled',updated_at=clock_timestamp()
+        WHERE provider_order_id=p_order AND status='created';
+    RETURN true;
+END;
+$$;
+
+CREATE FUNCTION public.reconcile_capture(
+    p_payment text,p_order text,p_paise bigint,p_currency text,p_status text,
+    p_user text,p_plan text,p_receipt text,p_promotions boolean
+) RETURNS text LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $$
+DECLARE
+    item public.capture_reconciliation%ROWTYPE;
+    ord public.payment_orders%ROWTYPE;
+    outcome text := 'review';
+    problem text;
+    applied boolean;
+BEGIN
+    IF p_payment IS NULL OR p_payment !~ '^pay_[a-zA-Z0-9]+$' OR p_order IS NULL OR p_order !~ '^order_[a-zA-Z0-9]+$'
+       OR p_paise IS NULL OR p_paise <= 0 OR p_currency IS DISTINCT FROM 'INR'
+       OR p_status IS DISTINCT FROM 'captured' THEN RAISE EXCEPTION 'Invalid capture'; END IF;
+    INSERT INTO public.capture_reconciliation(provider_payment_id,provider_order_id,amount_paise,currency,state)
+        VALUES(p_payment,p_order,p_paise,p_currency,'retry') ON CONFLICT DO NOTHING;
+    SELECT * INTO STRICT item FROM public.capture_reconciliation WHERE provider_payment_id=p_payment FOR UPDATE;
+    IF item.provider_order_id <> p_order OR item.amount_paise <> p_paise THEN
+        RAISE EXCEPTION 'Capture evidence mismatch';
+    END IF;
+    IF item.state='refunded' THEN RETURN 'refunded'; END IF;
+    SELECT * INTO ord FROM public.payment_orders WHERE provider_order_id=p_order FOR UPDATE;
+    IF NOT FOUND AND p_receipt ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN
+        SELECT * INTO ord FROM public.payment_orders WHERE id=p_receipt::uuid
+          AND (provider_order_id IS NULL OR provider_order_id=p_order) FOR UPDATE;
+    END IF;
+    IF ord.id IS NULL THEN problem := 'missing_intent';
+    ELSIF ord.user_id::text IS DISTINCT FROM p_user OR ord.plan_id IS DISTINCT FROM p_plan
+       OR ord.final_amount * 100 <> p_paise OR ord.currency <> p_currency
+       OR ord.id::text IS DISTINCT FROM p_receipt THEN problem := 'intent_mismatch';
+    ELSIF item.state='settled' THEN RETURN 'duplicate';
+    ELSIF ord.status NOT IN ('created','paid') THEN problem := 'closed_order';
+    ELSE
+        -- Keep the verified binding even if settlement rolls back. A refund can
+        -- then close the correct intent and release its reservation immediately.
+        IF ord.provider_order_id IS NULL THEN
+            BEGIN
+                UPDATE public.payment_orders SET provider_order_id=p_order WHERE id=ord.id;
+            EXCEPTION WHEN unique_violation THEN problem := 'payment_conflict';
+            END;
+        END IF;
+        IF ord.status <> 'paid' AND (ord.coupon_id IS NOT NULL OR ord.offer_id IS NOT NULL)
+           AND p_promotions IS NOT TRUE THEN problem := 'promotions_disabled'; END IF;
+    END IF;
+    IF problem IS NULL THEN
+        BEGIN
+            applied := public.apply_captured_payment_v2(ord.user_id,ord.plan_id,ord.final_amount,ord.gross_amount,
+                ord.discount_amount,p_payment,p_order,p_currency,p_status,ord.coupon_id,ord.offer_id);
+            outcome := 'settled';
+        EXCEPTION
+            WHEN raise_exception THEN
+                problem := CASE WHEN SQLERRM IN ('Coupon unavailable','Offer unavailable','Discount mismatch','Invalid promotion')
+                    THEN 'promotion_unavailable' ELSE 'order_conflict' END;
+            WHEN unique_violation THEN problem := 'payment_conflict';
+            WHEN OTHERS THEN outcome := 'retry'; problem := 'settlement_failed';
+        END;
+    END IF;
+    IF item.state='settled' THEN RAISE EXCEPTION 'Capture evidence mismatch'; END IF;
+    UPDATE public.capture_reconciliation SET state=outcome,reason=problem,attempts=attempts+1,
+        updated_at=clock_timestamp() WHERE provider_payment_id=p_payment;
+    IF outcome='settled' THEN RETURN CASE WHEN applied THEN 'applied' ELSE 'duplicate' END; END IF;
+    RETURN outcome;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.reconcile_capture(text,text,bigint,text,text,text,text,text,boolean),
+    public.confirm_capture_refund(text,text,bigint,text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.reconcile_capture(text,text,bigint,text,text,text,text,text,boolean),
+    public.confirm_capture_refund(text,text,bigint,text) TO service_role;
+
+-- Commercial writes and their minimal audit records commit together.
+CREATE FUNCTION public.manage_promotion(p_actor uuid,p_action text,p_id uuid,p_data jsonb)
+RETURNS uuid LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $$
+DECLARE
+    result uuid;
+    previous_plan text;
+    target_plan text;
+BEGIN
+    IF p_action='claim' THEN
+        SELECT plan INTO previous_plan FROM public.users WHERE id=p_actor FOR UPDATE;
+        SELECT plan_id INTO target_plan FROM public.admin_offers
+        WHERE id=p_id AND user_id=p_actor AND offer_type='complimentary_upgrade'
+          AND status='active' AND redeemed_at IS NULL AND revoked_at IS NULL
+          AND (expires_at IS NULL OR expires_at>clock_timestamp()) FOR UPDATE;
+        IF NOT FOUND OR NOT coalesce(array_position(ARRAY['nano','lite','pro','max','enterprise'],previous_plan)
+            < array_position(ARRAY['nano','lite','pro','max'],target_plan), false) THEN
+            RAISE EXCEPTION 'Offer unavailable';
+        END IF;
+        UPDATE public.users SET plan=target_plan WHERE id=p_actor;
+        UPDATE public.admin_offers SET status='redeemed',redeemed_at=now() WHERE id=p_id RETURNING id INTO result;
+    ELSE
+        PERFORM 1 FROM public.users WHERE id=p_actor AND role='admin' FOR SHARE;
+        IF NOT FOUND THEN RAISE EXCEPTION 'Admin required'; END IF;
+        CASE p_action
+        WHEN 'coupon.create' THEN
+            INSERT INTO public.coupons(code,discount_type,discount_value,applicable_plans,max_redemptions,
+                per_user_limit,starts_at,expires_at,created_by)
+            VALUES(p_data->>'code',p_data->>'discountType',(p_data->>'discountValue')::numeric,
+                ARRAY(SELECT jsonb_array_elements_text(p_data->'plans')),(p_data->>'maxRedemptions')::integer,
+                (p_data->>'perUserLimit')::integer,(p_data->>'startsAt')::timestamptz,
+                (p_data->>'expiresAt')::timestamptz,p_actor) RETURNING id INTO result;
+        WHEN 'coupon.toggle' THEN
+            UPDATE public.coupons SET is_active=(p_data->>'active')::boolean,updated_at=now()
+            WHERE id=p_id RETURNING id INTO result;
+        WHEN 'offer.create' THEN
+            INSERT INTO public.admin_offers(user_id,plan_id,offer_type,discount_type,discount_value,expires_at,granted_by)
+            VALUES(p_id,p_data->>'planId',p_data->>'offerType',p_data->>'discountType',
+                (p_data->>'discountValue')::numeric,(p_data->>'expiresAt')::timestamptz,p_actor) RETURNING id INTO result;
+        WHEN 'offer.revoke' THEN
+            UPDATE public.admin_offers SET status='revoked',revoked_at=now()
+            WHERE id=p_id AND status='active' RETURNING id INTO result;
+        WHEN 'limits.update' THEN
+            UPDATE public.users SET custom_limits=jsonb_strip_nulls(coalesce(custom_limits,'{}'::jsonb)||p_data)
+            WHERE id=p_id RETURNING id INTO result;
+        ELSE RAISE EXCEPTION 'Unsupported action';
+        END CASE;
+    END IF;
+    IF result IS NULL THEN RAISE EXCEPTION 'Target unavailable'; END IF;
+    INSERT INTO public.audit_logs(user_id,action,target,metadata)
+        VALUES(p_actor,'billing.'||p_action,result::text,jsonb_build_object('operation',p_action));
+    RETURN result;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.manage_promotion(uuid,text,uuid,jsonb) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.manage_promotion(uuid,text,uuid,jsonb) TO service_role;
+
+-- Resolve the list in one snapshot. A matching membership cannot confer ownership.
+CREATE INDEX IF NOT EXISTS project_members_active_user_project
+  ON public.project_members(user_id, project_id) WHERE status = 'active';
+
+CREATE FUNCTION public.list_accessible_projects(p_user uuid)
+RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path = '' AS $$
+  WITH accessible AS (
+    SELECT p.id, p.name, p.user_id, p.owner_id, p.slug, p.domain, p.environment, p.tracking_id,
+           p.allowed_origins, p.target_url, p.description, p.timezone, p.tracking_enabled,
+           p.is_active, p.archived_at, p.created_at, p.updated_at, p.is_pinned,
+           coalesce(p.user_id = p_user OR p.owner_id = p_user, false) AS owned, m.role
+    FROM public.projects p
+    LEFT JOIN public.project_members m ON m.project_id = p.id AND m.user_id = p_user
+      AND m.status = 'active' AND m.role IN ('viewer','analyst','editor','admin')
+    WHERE p.user_id = p_user OR p.owner_id = p_user OR m.project_id IS NOT NULL
+  )
+  SELECT coalesce(jsonb_agg(
+    (to_jsonb(a) - 'owned' - 'role' - 'user_id' - 'owner_id') ||
+    jsonb_build_object('isOwner', a.owned, 'memberRole', CASE WHEN a.owned THEN 'owner' ELSE a.role END,
+                       'is_pinned', a.owned AND a.is_pinned) ||
+    CASE WHEN a.owned THEN jsonb_build_object('user_id',a.user_id,'owner_id',a.owner_id) ELSE '{}'::jsonb END
+    ORDER BY a.created_at DESC, a.id
+  ), '[]'::jsonb) FROM accessible a;
+$$;
+
+REVOKE ALL ON FUNCTION public.list_accessible_projects(uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.list_accessible_projects(uuid) TO service_role;
+
+-- Project locks serialize invitations. Lock the owner policy inputs before
+-- using the limits resolved by the server's shared entitlement catalog.
+CREATE OR REPLACE FUNCTION public.transition_project_invitation(
+  p_project uuid, p_actor uuid, p_action text, p_hash text,
+  p_invitation uuid, p_email text, p_role text, p_policy jsonb
+) RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path = pg_catalog, public AS $$
+DECLARE
+  owner_id_ uuid;
+  actor_email text;
+  owner_snapshot jsonb;
+  inv public.project_invitations%ROWTYPE;
+  member public.project_members%ROWTYPE;
+  used_seats integer;
+  seat_limit integer;
+  next_status text;
+  recipient uuid;
+BEGIN
+  SELECT coalesce(p.owner_id,p.user_id) INTO owner_id_ FROM public.projects p
+    WHERE p.id=p_project FOR UPDATE;
+  IF owner_id_ IS NULL THEN RETURN '{"error":"missing"}'; END IF;
+  SELECT lower(trim(email)) INTO actor_email FROM public.users WHERE id=p_actor FOR SHARE;
+  IF actor_email IS NULL OR (p_action IN ('create','revoke') AND p_actor <> owner_id_) THEN
+    RETURN '{"error":"forbidden"}';
+  END IF;
+
+  IF p_action IN ('accept','reject','revoke') THEN
+    SELECT i.* INTO inv FROM public.project_invitations i WHERE i.project_id=p_project
+      AND CASE WHEN p_action='revoke' THEN i.id=p_invitation ELSE i.token_hash=p_hash END FOR UPDATE;
+    IF NOT FOUND THEN RETURN '{"error":"missing"}'; END IF;
+    IF p_action <> 'revoke' AND lower(trim(inv.invited_email)) <> actor_email THEN
+      RETURN '{"error":"forbidden"}';
+    END IF;
+    IF inv.status <> 'pending' THEN RETURN '{"error":"inactive"}'; END IF;
+    p_role := inv.role;
+  ELSIF p_action IS DISTINCT FROM 'create' THEN
+    RETURN '{"error":"forbidden"}';
+  END IF;
+
+  IF p_action IN ('create','accept') THEN
+    SELECT jsonb_build_object('plan',to_jsonb(u)->'plan','custom_limits',to_jsonb(u)->'custom_limits')
+      INTO owner_snapshot FROM public.users u WHERE u.id=owner_id_ FOR SHARE;
+    IF NOT FOUND OR owner_snapshot IS DISTINCT FROM p_policy->'snapshot' THEN
+      RETURN '{"error":"stale"}';
+    END IF;
+    seat_limit := (p_policy->>'limit')::integer;
+    IF (p_policy->>'enabled')::boolean IS NOT TRUE OR
+       (owner_snapshot->>'plan' IS NOT NULL AND seat_limit IS NULL) THEN
+      RETURN '{"error":"limit"}';
+    END IF;
+    IF p_role NOT IN ('admin','analyst','viewer') OR
+       (p_role='analyst' AND (p_policy->>'analyst')::boolean IS NOT TRUE) THEN
+      RETURN '{"error":"forbidden"}';
+    END IF;
+    SELECT 1 + count(*) INTO used_seats FROM public.project_members
+      WHERE project_id=p_project AND user_id<>owner_id_ AND status='active';
+  END IF;
+
+  IF p_action='create' THEN
+    p_email := lower(trim(p_email));
+    IF p_email IS NULL OR p_email=actor_email OR position('@' IN p_email)=0 THEN
+      RETURN '{"error":"forbidden"}';
+    END IF;
+    UPDATE public.project_invitations SET status='expired'
+      WHERE project_id=p_project AND status='pending' AND expires_at<=clock_timestamp();
+    SELECT id INTO recipient FROM public.users WHERE lower(email)=p_email;
+    IF EXISTS (SELECT FROM public.project_invitations WHERE project_id=p_project
+               AND status='pending' AND lower(invited_email)=p_email)
+       OR EXISTS (SELECT FROM public.project_members WHERE project_id=p_project AND user_id=recipient) THEN
+      RETURN '{"error":"duplicate"}';
+    END IF;
+    IF seat_limit IS NOT NULL AND used_seats + (SELECT count(*) FROM public.project_invitations
+       WHERE project_id=p_project AND status='pending') >= seat_limit THEN
+      RETURN '{"error":"limit"}';
+    END IF;
+    INSERT INTO public.project_invitations(project_id,invited_by,invited_email,role,token_hash)
+      VALUES(p_project,p_actor,p_email,p_role,p_hash) RETURNING * INTO STRICT inv;
+    RETURN jsonb_build_object('recipient',recipient,'invitation',jsonb_build_object(
+      'id',inv.id,'project_id',p_project,'invited_email',p_email,'role',inv.role,
+      'status',inv.status,'expires_at',inv.expires_at,'created_at',inv.created_at));
+  END IF;
+
+  IF inv.expires_at<=clock_timestamp() THEN
+    UPDATE public.project_invitations SET status='expired' WHERE id=inv.id AND status='pending';
+    RETURN '{"error":"expired"}';
+  END IF;
+  IF p_action='accept' THEN
+    IF p_actor=owner_id_ OR EXISTS (SELECT FROM public.project_members WHERE project_id=p_project AND user_id=p_actor)
+      THEN RETURN '{"error":"duplicate"}'; END IF;
+    IF used_seats>=seat_limit THEN RETURN '{"error":"limit"}'; END IF;
+    INSERT INTO public.project_members(project_id,user_id,role,status)
+      VALUES(p_project,p_actor,inv.role,'active') RETURNING * INTO STRICT member;
+  END IF;
+  next_status := CASE p_action WHEN 'accept' THEN 'accepted' WHEN 'reject' THEN 'rejected' ELSE 'revoked' END;
+  UPDATE public.project_invitations SET status=next_status,responded_at=clock_timestamp()
+    WHERE id=inv.id AND status='pending' RETURNING * INTO STRICT inv;
+  IF inv.status IS DISTINCT FROM next_status THEN RAISE EXCEPTION 'Invitation transition failed'; END IF;
+  RETURN jsonb_build_object('status',inv.status,'member',CASE WHEN p_action='accept' THEN
+    jsonb_build_object('id',member.id,'project_id',member.project_id,'user_id',member.user_id,
+      'role',member.role,'status',member.status,'created_at',member.created_at) END);
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.rotate_project_api_key(
+  p_project uuid, p_actor uuid, p_key uuid, p_prefix text, p_hash text
+) RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path = pg_catalog, public AS $$
+DECLARE
+  previous_name text;
+  replacement public.api_keys%ROWTYPE;
+BEGIN
+  PERFORM 1 FROM public.projects WHERE id=p_project AND (user_id=p_actor OR owner_id=p_actor) FOR SHARE;
+  IF NOT FOUND THEN
+    PERFORM 1 FROM public.project_members WHERE project_id=p_project AND user_id=p_actor
+      AND status='active' AND role IN ('admin','editor') FOR SHARE;
+    IF NOT FOUND THEN RETURN NULL; END IF;
+  END IF;
+  UPDATE public.api_keys SET revoked_at=clock_timestamp()
+    WHERE project_id=p_project AND id=p_key AND revoked_at IS NULL
+    RETURNING name INTO previous_name;
+  IF NOT FOUND THEN RETURN NULL; END IF;
+  INSERT INTO public.api_keys(project_id,name,key_prefix,key_hash)
+    VALUES(p_project,coalesce(nullif(previous_name,''),'API Key') || ' (rotated)',p_prefix,p_hash)
+    RETURNING * INTO STRICT replacement;
+  RETURN jsonb_build_object('id',replacement.id,'project_id',replacement.project_id,
+    'name',replacement.name,'key_prefix',replacement.key_prefix,'expires_at',replacement.expires_at,
+    'revoked_at',replacement.revoked_at,'created_at',replacement.created_at);
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.transition_project_invitation(uuid,uuid,text,text,uuid,text,text,jsonb),
+  public.rotate_project_api_key(uuid,uuid,uuid,text,text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.transition_project_invitation(uuid,uuid,text,text,uuid,text,text,jsonb),
+  public.rotate_project_api_key(uuid,uuid,uuid,text,text) TO service_role;
+
+-- Browser clients use the API. Do not rely on a database's default ACLs
+-- or legacy member policies to protect server-managed identity and access data.
+REVOKE ALL ON TABLE public.users, public.user_sessions, public.projects,
+  public.project_members, public.project_invitations, public.api_keys
+  FROM PUBLIC, anon, authenticated;
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.users, public.user_sessions,
+  public.projects, public.project_members, public.project_invitations, public.api_keys
+  TO service_role;

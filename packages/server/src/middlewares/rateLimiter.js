@@ -1,8 +1,10 @@
+import { policyFor } from '../services/entitlementPolicy.js';
 import { sharedLimit } from '../services/sharedLimits.js';
 import { windowStore } from '../services/windowStore.js';
 import { rateLimit, ipKeyGenerator } from 'express-rate-limit';
 import ActivityLogService from '../services/activity.service.js';
 import { getPlanConfig, normalizePlanId } from '../config/plans.js';
+import { env } from '../config/env.js';
 import { getClientIp } from '../utils/ip.js';
 
 /**
@@ -151,8 +153,11 @@ export function __resetPlanRateLimiters() {
 export const apiPlanLimiter = async (req, res, next) => {
     const userId = req.user?.id;
     const key = userId ? `user:${userId}` : `ip:${ipKey(req)}`;
-    const plan = normalizePlanId(req.user?.plan || 'nano');
-    const configuredLimit = getPlanConfig(plan).limits.api_requests_per_minute;
+    const isCloud = env.cloudMode;
+    const plan = isCloud ? normalizePlanId(req.user?.plan || 'nano') : null;
+    const configuredLimit = isCloud
+        ? policyFor(req.user).limits.api_requests_per_minute
+        : env.communityApiRpm;
     const isStrictEnv = process.env.NODE_ENV === 'production' || process.env.NODE_ENV === 'test';
     const maxPerMinute = isStrictEnv
         ? configuredLimit
@@ -171,7 +176,9 @@ export const apiPlanLimiter = async (req, res, next) => {
         res.setHeader('Retry-After', String(retryAfterSec));
         return res.status(429).json({
             error: 'API_RATE_LIMIT_EXCEEDED',
-            message: `API rate limit (${maxPerMinute} requests/minute on ${plan} plan) exceeded. Please retry shortly.`,
+            message: isCloud
+                ? `API rate limit (${maxPerMinute} requests/minute on ${plan} plan) exceeded. Please retry shortly.`
+                : `API rate limit (${maxPerMinute} requests/minute) exceeded. Please retry shortly.`,
             limit: maxPerMinute,
             plan,
         });
@@ -191,12 +198,20 @@ export const apiPlanLimiter = async (req, res, next) => {
  * Enforces plan-configured ingestion events per second and burst capacity
  * (e.g. 10 events/sec, burst 20 on Nano) using a token bucket.
  */
-export function consumeIngestionToken({ bucketKey, projectId, planId = 'nano', now = Date.now() }) {
+export function consumeIngestionToken({ bucketKey, projectId, policy, planId = 'nano', now = Date.now() }) {
     const resolvedKey = bucketKey || (projectId ? `project:${projectId}` : 'global');
-    const plan = normalizePlanId(planId);
-    const limits = getPlanConfig(plan).limits;
-    const rate = Math.max(1, limits.ingestion_events_per_second);
-    const burst = Math.max(rate, limits.ingestion_burst);
+    const isCloud = env.cloudMode;
+    let rate;
+    let burst;
+    if (isCloud) {
+        const plan = normalizePlanId(planId);
+        const limits = policy?.limits ?? getPlanConfig(plan).limits;
+        rate = Math.max(1, limits.ingestion_events_per_second);
+        burst = Math.max(rate, limits.ingestion_burst);
+    } else {
+        rate = Math.max(1, env.communityIngestionEps);
+        burst = Math.max(rate, env.communityIngestionBurst);
+    }
 
     const remote = sharedLimit(resolvedKey, rate, burst);
     if (remote) return remote;

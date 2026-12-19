@@ -34,7 +34,7 @@ export const errorHandler = (err, req, res, next) => {
   const isProd = process.env.NODE_ENV === 'production';
   if (statusCode >= 500 && isProd) {
     message = 'Internal server error';
-    code = 'INTERNAL';
+    if (!(err instanceof AppError && ['PROJECT_CREATION_UNAVAILABLE', 'QUOTA_UNAVAILABLE'].includes(code))) code = 'INTERNAL';
     details = undefined;
   }
 

@@ -22,3 +22,6 @@ export function getCanonicalAppUrl(type = 'v1', options = {}) {
     env: options.env ?? readViteUrlEnv(),
   });
 }
+
+export const API_DOMAIN = getCanonicalAppUrl('api').replace(/\/api(?:\/v1)?$/, '');
+export const TRACKER_URL = getCanonicalAppUrl('cdn') + '/tracker.js';

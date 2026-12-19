@@ -1,3 +1,4 @@
+import { useDeployment } from '../../context/deployment';
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
@@ -7,6 +8,7 @@ import { useProject } from '../../context/ProjectContext';
 import { useToast } from '../../context/ToastContext';
 
 export default function CommandPalette({ open, onClose, onToggleNav, onMarkAllRead }) {
+  const { cloud } = useDeployment();
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef(null);
@@ -30,7 +32,7 @@ export default function CommandPalette({ open, onClose, onToggleNav, onMarkAllRe
       { label: 'Alerts', group: 'Go to', icon: 'flag', run: () => navigate('/dashboard/alerts') },
       { label: 'Projects', group: 'Go to', icon: 'folder', run: () => navigate('/dashboard/projects') },
       { label: 'API Keys', group: 'Go to', icon: 'key', run: () => navigate('/dashboard/api-key') },
-      { label: 'Billing', group: 'Go to', icon: 'card', run: () => navigate('/dashboard/billing') },
+      ...(cloud ? [{ label: 'Billing', group: 'Go to', icon: 'card', run: () => navigate('/dashboard/billing') }] : []),
       { label: 'Settings', group: 'Go to', icon: 'sliders', run: () => navigate('/dashboard/settings') },
       { label: 'Help & Docs', group: 'Go to', icon: 'book', run: () => navigate('/docs') },
 
@@ -45,7 +47,9 @@ export default function CommandPalette({ open, onClose, onToggleNav, onMarkAllRe
         group: 'Actions',
         icon: 'code',
         run: () => {
-          if (currentProject) {
+          if (currentProject?.isOwner === false) {
+            showToast('Select a project you own');
+          } else if (currentProject && !currentProject.isAll) {
             openInstallSnippet(currentProject);
           } else {
             showToast('Select a project first');
@@ -83,7 +87,7 @@ export default function CommandPalette({ open, onClose, onToggleNav, onMarkAllRe
         }
       }
     ],
-    [navigate, theme, toggleTheme, currentProject, openAddProject, openInstallSnippet, showToast, onToggleNav, onMarkAllRead]
+    [cloud, navigate, theme, toggleTheme, currentProject, openAddProject, openInstallSnippet, showToast, onToggleNav, onMarkAllRead]
   );
 
   const filtered = useMemo(() => {

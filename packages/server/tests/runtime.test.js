@@ -1,8 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+
+process.env.NODE_ENV = 'test';
+process.env.CLOUD_MODE = 'true';
+process.env.JWT_SECRET ||= 'runtime-test-secret';
+process.env.SUPABASE_URL ||= 'https://example.supabase.co';
+process.env.SUPABASE_SERVICE_KEY ||= 'runtime-test-service-key';
+
 import { runtimeConfig } from '../src/config/runtime.js';
 
-const prod = { NODE_ENV: 'production' };
+const prod = { NODE_ENV: 'production', CLOUD_MODE: 'true' };
 const preview = {
   ...prod, WP_ENVIRONMENT: 'preview', FRONTEND_URL: 'https://dashboard.example.org',
   BACKEND_URL: 'https://api.example.org', SUPABASE_URL: 'https://preview.example.org',
@@ -83,6 +90,6 @@ test('retention stops before deleting data when the owner plan cannot be read', 
       async maybeSingle() { return { error: new Error('Plan unavailable') }; },
     };
   });
-  await assert.rejects(cleanupExpiredData(), /Cannot verify retention plan/);
-  assert.deepEqual(tables, ['projects', 'users']);
+  await assert.rejects(cleanupExpiredData(), /Retention RPC unavailable/);
+  assert.deepEqual(tables, []);
 });

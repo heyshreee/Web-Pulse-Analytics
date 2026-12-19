@@ -428,6 +428,66 @@ export function getPlanLimits(planId = 'nano') {
   };
 }
 
+export const COMMUNITY_ENTITLEMENTS = Object.freeze({
+  edition: 'community',
+  plan_id: null,
+  name: 'Community Edition',
+  commercialLimits: false,
+  limits: Object.freeze({
+    monthly_events: null,
+    projects: null,
+    origins_per_project: null,
+    team_members: null,
+    retention_days: null,
+    dashboard_refresh_seconds: 5,
+    api_requests_per_minute: null,
+    ingestion_events_per_second: null,
+    ingestion_burst: null,
+    shared_reports_per_month: null,
+    share_link_expiry_days: 30,
+    storage_limit_bytes: null,
+  }),
+  features: Object.freeze({
+    organization_analytics: true,
+    advanced_audit_logs: true,
+    analyst_role: true,
+    telegram: true,
+    advanced_sharing: true,
+    basic_analytics: true,
+    visitor_analytics: true,
+    traffic_sources: true,
+    country_statistics: true,
+    device_analytics: true,
+    custom_events: true,
+    basic_rest_api: true,
+    domain_verification: true,
+    origin_protection: true,
+    security_notifications: true,
+    limited_report_sharing: true,
+    globe_analyze: true,
+    advanced_geo_analytics: true,
+    heatmaps: true,
+    real_time_analytics: true,
+    live_visitor_logs: true,
+    advanced_filters: true,
+    csv_export: true,
+    pdf_export: true,
+    scheduled_reports: true,
+    custom_dashboards: true,
+    team_collaboration: true,
+    webhooks: true,
+    v2_beta: true,
+    alpha_access: true,
+    email_integrity: true,
+  }),
+  access: Object.freeze({
+    marketing: true,
+    v1: true,
+    v2_beta: true,
+    alpha: true,
+  }),
+});
+
 export function hasFeature(planId, featureKey) {
   const cfg = getPlanConfig(planId);
   return Boolean(cfg.features[featureKey]);

@@ -1,3 +1,4 @@
+import { profileColumns, publicProfile } from '../utils/publicUser.js';
 import supabase from '../config/supabase.js';
 import bcrypt from 'bcryptjs';
 import usageService from '../services/usage.service.js';
@@ -49,7 +50,7 @@ export const updateProfile = asyncHandler(async (req, res) => {
         .from('users')
         .update(updates)
         .eq('id', userId)
-        .select()
+        .select(profileColumns)
         .single();
 
     if (error) throw error;
@@ -63,7 +64,7 @@ export const updateProfile = asyncHandler(async (req, res) => {
         req.ip
     );
 
-    res.json({ success: true, user: data });
+    res.json({ success: true, user: publicProfile(data) });
 });
 
 export const updateAvatar = asyncHandler(async (req, res) => {
@@ -91,7 +92,7 @@ export const updateAvatar = asyncHandler(async (req, res) => {
         .from('users')
         .update({ avatar_url: result.secure_url })
         .eq('id', userId)
-        .select()
+        .select('avatar_url')
         .single();
 
     if (error) throw error;
@@ -197,7 +198,7 @@ export const updateNotificationPreferences = asyncHandler(async (req, res) => {
         .from('users')
         .update({ notification_preferences: preferences })
         .eq('id', userId)
-        .select()
+        .select('notification_preferences')
         .single();
 
     if (error) throw error;

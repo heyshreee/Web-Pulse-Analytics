@@ -1,8 +1,10 @@
+import { hitRpc, listRpc, projectRpc } from './quota-fixtures.js';
 import './provider-fixtures.js';
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 
 process.env.NODE_ENV = 'test';
+process.env.CLOUD_MODE = 'true';
 process.env.JWT_SECRET = 'test-only-secret';
 process.env.SUPABASE_URL = 'https://example.supabase.co';
 process.env.SUPABASE_SERVICE_KEY = 'test-only-service-key';
@@ -349,7 +351,10 @@ function createMemoryDb() {
     }
 
     function rpc(fnName, args) {
-        if (fnName === 'consume_monthly_event_quota') {
+    if (fnName === 'list_accessible_projects') return listRpc(tables, args);
+    if (fnName === 'create_project_with_quota') return projectRpc(tables, args);
+    if (fnName === 'record_analytics_hit') return hitRpc(tables, args);
+        if (fnName === 'consume_monthly_event_quota_v2') {
             if (args.p_event_id) {
                 const dup = tables.ingested_events.find(
                     (e) => e.project_id === args.p_project_id && e.event_id === args.p_event_id
@@ -391,7 +396,7 @@ function createMemoryDb() {
             return Promise.resolve({ data: null, error: null });
         }
 
-        if (fnName === 'cleanup_expired_analytics') {
+        if (fnName === 'cleanup_expired_analytics_v2') {
             const cutoff = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
             const del = (arr, field) => {
                 const before = arr.length;
@@ -407,13 +412,13 @@ function createMemoryDb() {
             const vis = del(tables.visitors, 'last_seen_at');
             tables.visitors = vis.kept;
             return Promise.resolve({
-                data: [{
-                    deleted_page_views: pv.deleted,
-                    deleted_events: ev.deleted,
-                    deleted_sessions: ses.deleted,
-                    deleted_visitors: vis.deleted,
+                data: {
+                    page_views_deleted: pv.deleted,
+                    events_deleted: ev.deleted,
+                    sessions_deleted: ses.deleted,
+                    visitors_deleted: vis.deleted,
                     deleted_shared_reports: 0
-                }],
+                },
                 error: null
             });
         }
@@ -483,7 +488,7 @@ test('Cases 1-2: Nano user creates 1 project and is blocked from creating a 2nd 
     });
     assert.equal(res2.status, 403);
     const body2 = await res2.json();
-    assert.equal(body2.code, 'LIMIT_EXCEEDED');
+    assert.equal(body2.code, 'PROJECT_LIMIT_REACHED');
 });
 
 test('Cases 3-5: Nano registers up to 3 verified origins, blocks 4th, and verifies DNS TXT / file token', async (t) => {
@@ -733,10 +738,10 @@ test('Case 21: UTC 7-day retention deletes expired raw analytics while preservin
     t.after(() => mock.restoreAll());
 
     const result = await RetentionService.cleanupExpiredData();
-    assert.equal(result.deleted_page_views, 1);
-    assert.equal(result.deleted_events, 1);
-    assert.equal(result.deleted_sessions, 1);
-    assert.equal(result.deleted_visitors, 1);
+    assert.equal(result.page_views_deleted, 1);
+    assert.equal(result.events_deleted, 1);
+    assert.equal(result.sessions_deleted, 1);
+    assert.equal(result.visitors_deleted, 1);
     assert.equal(db.tables.projects.length, 1);
     assert.equal(db.tables.project_origins.length, 1);
     assert.equal(db.tables.analytics_daily.length, 1);

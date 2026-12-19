@@ -1,3 +1,4 @@
+import { useDeployment } from '../context/deployment';
 import { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams, useLocation, Link } from 'react-router-dom';
 // eslint-disable-next-line no-unused-vars -- `motion` is only used as a JSX member expression
@@ -20,6 +21,7 @@ export default function Login() {
     const [showVerification, setShowVerification] = useState(false);
     const { showToast } = useToast();
     const navigate = useNavigate();
+    const { cloud } = useDeployment();
     const [searchParams] = useSearchParams();
     const location = useLocation();
     const reduceMotion = useReducedMotion();
@@ -117,7 +119,7 @@ export default function Login() {
         return <GoogleLoading />;
     }
 
-    const selectedPlan = searchParams.get('plan');
+    const selectedPlan = cloud && searchParams.get('plan');
 
     return (
         <AuthShell

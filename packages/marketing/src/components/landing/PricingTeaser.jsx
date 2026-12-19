@@ -1,3 +1,4 @@
+import useCommerce from '../../utils/useCommerce';
 import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { individualPlans, formatINR } from '../../data/plans';
@@ -6,12 +7,13 @@ const getLimit = (plan, label) =>
   plan.limits?.find((item) => item.label === label)?.value ?? '-';
 
 export default function PricingTeaser() {
+  const { billing } = useCommerce();
   return (
     <section id="pricing" className="py-20 sm:py-24 bg-[#0A0A0A]">
       <div className="mkt-container">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-xl">
-            <h2 className="mkt-h2">Simple limits. No surprises.</h2>
+            <h2 className="mkt-h2">Managed Cloud pricing</h2>
             <p className="mkt-lead mt-4 max-w-[54ch] text-[#B3B3AF]">
               Start free on Nano. Upgrade manually via one-time Razorpay orders only when
               your traffic outgrows it.
@@ -81,12 +83,12 @@ export default function PricingTeaser() {
                 </div>
 
                 <Link
-                  to={`/register?plan=${plan.id}`}
+                  to={billing ? `/register?plan=${plan.id}` : '/pricing'}
                   className={`mkt-btn mkt-btn-md mt-7 w-full text-center ${
                     featured ? 'mkt-btn-primary' : 'mkt-btn-secondary'
                   }`}
                 >
-                  {plan.cta}
+                  {billing ? plan.cta : 'Compare editions'}
                 </Link>
               </div>
             );

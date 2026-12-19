@@ -1,3 +1,4 @@
+import { useDeployment } from '../context/deployment';
 import { useState, useEffect } from 'react';
 import { useOutletContext, Link, useNavigate } from 'react-router-dom';
 import {
@@ -8,6 +9,7 @@ import Modal from '../components/Modal';
 import { useToast } from '../context/ToastContext';
 
 export default function Projects() {
+  const { community } = useDeployment();
     const { user, loadUser, usageStats, setIsPageLoading } = useOutletContext();
     const [projects, setProjects] = useState([]);
     const [stats, setStats] = useState({});
@@ -135,12 +137,14 @@ export default function Projects() {
         );
     }
 
-    const projectLimit = usageStats?.projectLimit || 5;
-    const projectsUsed = projects.length;
+    const projectLimit = usageStats?.projectLimit ?? 5;
+    const ownedProjects = projects.filter(p => p.isOwner !== false);
+    const projectsUsed = ownedProjects.length;
+    const projectPath = p => '/dashboard/projects/' + encodeURIComponent(p.isOwner === false ? p.id : p.name);
 
-    // Calculate total monthly views across all projects (fall back to viewCount or total_views if usages table is yet to sync)
-    const totalMonthlyViews = Object.values(stats).reduce((acc, curr) => acc + (curr?.current_month_views || curr?.viewCount || curr?.total_views || 0), 0);
-    const viewLimit = usageStats?.monthlyLimit || 1000;
+    // Calculate total monthly views across owned projects (fall back to viewCount or total_views if usages table is yet to sync)
+    const totalMonthlyViews = ownedProjects.map(p => stats[p.id]).reduce((acc, curr) => acc + (curr?.current_month_views || curr?.viewCount || curr?.total_views || 0), 0);
+    const viewLimit = usageStats?.monthlyLimit ?? 1000;
 
     const filteredProjects = projects.filter(p =>
         p.name.toLowerCase().includes(searchQuery.toLowerCase())
@@ -165,12 +169,12 @@ export default function Projects() {
                     </p>
                 </div>
                 <div className="flex items-center gap-2">
-                    <span className="wp-metric-mono text-[10.5px] text-[var(--wp-text-muted)] px-1.5 py-0.5 rounded bg-[var(--wp-bg-subtle)] border border-[var(--wp-border-subtle)] uppercase">
+                    {!community && <span className="wp-metric-mono text-[10.5px] text-[var(--wp-text-muted)] px-1.5 py-0.5 rounded bg-[var(--wp-bg-subtle)] border border-[var(--wp-border-subtle)] uppercase">
                         {user?.plan || 'Free'} Plan
-                    </span>
+                    </span>}
                     <button
                         onClick={() => setShowModal(true)}
-                        disabled={projectsUsed >= projectLimit}
+                        disabled={!community && projectsUsed >= projectLimit}
                         className="wp-btn wp-btn-primary h-7 text-xs px-2.5 gap-1.5"
                     >
                         <Plus className="h-3.5 w-3.5" />
@@ -180,7 +184,7 @@ export default function Projects() {
             </div>
 
             {/* 3-Column Unified Metric Bar */}
-            <div className="wp-panel grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-[var(--wp-border-subtle)] bg-[var(--wp-bg-surface)]">
+            {!community && <div className="wp-panel grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-[var(--wp-border-subtle)] bg-[var(--wp-bg-surface)]">
                 {/* 1: Project Capacity */}
                 <div className="p-3 sm:p-3.5 flex flex-col justify-between">
                     <div className="flex items-center justify-between text-[11px]">
@@ -200,7 +204,7 @@ export default function Projects() {
                     <div className="mt-1.5 wp-meter-track">
                         <div
                             className="wp-meter-bar"
-                            style={{ width: `${Math.min((projectsUsed / projectLimit) * 100, 100)}%` }}
+                            style={{ width: `${projectLimit ? Math.min((projectsUsed / projectLimit) * 100, 100) : 0}%` }}
                         />
                     </div>
                 </div>
@@ -224,7 +228,7 @@ export default function Projects() {
                     <div className="mt-1.5 wp-meter-track">
                         <div
                             className="wp-meter-bar"
-                            style={{ width: `${Math.min((totalMonthlyViews / viewLimit) * 100, 100)}%` }}
+                            style={{ width: `${viewLimit ? Math.min((totalMonthlyViews / viewLimit) * 100, 100) : 0}%` }}
                         />
                     </div>
                 </div>
@@ -252,11 +256,11 @@ export default function Projects() {
                     <div className="mt-1.5 wp-meter-track">
                         <div
                             className="wp-meter-bar"
-                            style={{ width: `${Math.min((usageStats?.storageUsed / usageStats?.storageLimit) * 100, 100)}%` }}
+                            style={{ width: `${usageStats?.storageLimit ? Math.min(((usageStats?.storageUsed ?? 0) / usageStats.storageLimit) * 100, 100) : 0}%` }}
                         />
                     </div>
                 </div>
-            </div>
+            </div>}
 
             {/* Controls Bar */}
             <div className="flex items-center justify-between gap-3">
@@ -307,13 +311,14 @@ export default function Projects() {
                     {filteredProjects.map((project) => (
                         <div
                             key={project.id}
-                            onClick={() => navigate(`/dashboard/projects/${encodeURIComponent(project.name)}`)}
+                            onClick={() => navigate(projectPath(project))}
                             className="wp-panel group hover:border-[var(--wp-border-strong)] transition-colors cursor-pointer flex flex-col justify-between"
                         >
                             <div className="wp-panel-header">
                                 <div className="flex items-center gap-2 min-w-0">
                                     <span className="wp-live-dot" />
-                                    <span className="wp-title-card truncate font-medium">{project.name}</span>
+                                    <Link to={projectPath(project)} onClick={e => e.stopPropagation()} className="wp-title-card truncate font-medium">{project.name}</Link>
+                                    {project.isOwner === false && <span className="text-xs">Shared · {project.memberRole}</span>}
                                 </div>
                                 <span className="inline-flex items-center gap-1 text-[10.5px] font-mono text-[var(--wp-text-muted)]">
                                     Active
@@ -347,7 +352,7 @@ export default function Projects() {
                     {/* New Project Dropzone Frame */}
                     <button
                         onClick={() => setShowModal(true)}
-                        disabled={projectsUsed >= projectLimit}
+                        disabled={!community && projectsUsed >= projectLimit}
                         className="wp-studio-canvas border border-dashed border-[var(--wp-border-strong)] rounded-lg min-h-[140px] flex flex-col items-center justify-center p-4 hover:border-[var(--wp-text-secondary)] transition-colors text-center group disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                         <div className="w-7 h-7 rounded-md bg-[var(--wp-bg-surface)] border border-[var(--wp-border-default)] flex items-center justify-center text-[var(--wp-text-muted)] group-hover:text-[var(--wp-text-primary)] transition-colors mb-2">
@@ -355,7 +360,7 @@ export default function Projects() {
                         </div>
                         <span className="text-xs font-medium text-[var(--wp-text-primary)]">New Project</span>
                         <span className="text-[10.5px] font-mono text-[var(--wp-text-muted)] mt-0.5">
-                            {projectsUsed >= projectLimit ? 'Quota reached' : 'Connect domain or API'}
+                            {!community && projectsUsed >= projectLimit ? 'Quota reached' : 'Connect domain or API'}
                         </span>
                     </button>
                 </div>
@@ -378,15 +383,16 @@ export default function Projects() {
                                 {filteredProjects.map((project) => (
                                     <tr
                                         key={project.id}
-                                        onClick={() => navigate(`/dashboard/projects/${encodeURIComponent(project.name)}`)}
+                                        onClick={() => navigate(projectPath(project))}
                                         className="hover:bg-[var(--wp-bg-hover)] transition-colors cursor-pointer group"
                                     >
                                         <td className="table-td whitespace-nowrap">
                                             <div className="flex items-center gap-2">
                                                 <span className="wp-live-dot" />
-                                                <span className="font-medium text-[var(--wp-text-primary)] truncate max-w-[200px]" title={project.name}>
+                                                <Link to={projectPath(project)} onClick={e => e.stopPropagation()} className="font-medium text-[var(--wp-text-primary)] truncate max-w-[200px]" title={project.name}>
                                                     {project.name}
-                                                </span>
+                                                </Link>
+                                                {project.isOwner === false && <span className="text-xs">Shared · {project.memberRole}</span>}
                                             </div>
                                         </td>
                                         <td className="table-td whitespace-nowrap font-mono text-[11px] text-[var(--wp-text-muted)]">
@@ -411,7 +417,7 @@ export default function Projects() {
                                             </span>
                                         </td>
                                         <td className="table-td whitespace-nowrap text-right">
-                                            <button
+                                            {project.isOwner !== false && <button
                                                 onClick={(e) => {
                                                     e.stopPropagation();
                                                     navigate(`/dashboard/projects/${encodeURIComponent(project.name)}/settings`);
@@ -420,7 +426,7 @@ export default function Projects() {
                                                 title="Project Settings"
                                             >
                                                 <Settings className="h-3 w-3" />
-                                            </button>
+                                            </button>}
                                         </td>
                                     </tr>
                                 ))}

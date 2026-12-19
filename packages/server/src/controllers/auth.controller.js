@@ -1,3 +1,5 @@
+import { isAllowedOrigin } from '../config/origins.js';
+import { accountColumns } from '../utils/publicUser.js';
 import { createCode, consumeCode } from '../services/verificationCode.js';
 import supabase from '../config/supabase.js';
 import bcrypt from 'bcryptjs';
@@ -64,7 +66,7 @@ const publicUser = (user) => ({
     id: user.id,
     email: user.email,
     name: user.name,
-    plan: user.plan,
+    plan: env.cloudMode ? user.plan : null,
     avatar_url: user.avatar_url
 });
 
@@ -91,6 +93,8 @@ export const register = asyncHandler(async (req, res) => {
         throw AppError.badRequest('Password must be at least 6 characters');
     }
 
+    if (!env.resendApiKey) throw new AppError(503, 'Email delivery is unavailable', 'EMAIL_UNAVAILABLE');
+
     // Check if user exists
     const existingUser = await findAccount(email, 'id,email');
 
@@ -106,7 +110,7 @@ export const register = asyncHandler(async (req, res) => {
         .insert({
             email,
             password_hash: passwordHash,
-            plan: 'nano',
+            ...(env.cloudMode ? { plan: 'nano' } : {}),
             ...fields,
             is_verified: false,
             name: name
@@ -119,7 +123,9 @@ export const register = asyncHandler(async (req, res) => {
     }
 
     // Send Verification Email
-    await EmailService.sendVerificationEmail(newUser.email, otpCode);
+    if (!await EmailService.sendVerificationEmail(newUser.email, otpCode)) {
+        throw new AppError(503, 'Verification delivery failed. Request a new code.', 'EMAIL_UNAVAILABLE');
+    }
 
     res.status(201).json({
         requireVerification: true,
@@ -132,7 +138,7 @@ export const login = asyncHandler(async (req, res) => {
     const { password } = req.body;
     const email = normalizeEmail(req.body.email);
     const user = validateEmail(email)
-        ? await findAccount(email, 'id,email,name,plan,avatar_url,is_verified,password_hash')
+        ? await findAccount(email, accountColumns + ',is_verified,password_hash')
         : null;
 
     // Compare against a dummy hash when the account does not exist so the
@@ -226,18 +232,19 @@ export const getSurfaceAccess = async (req, res) => {
     const accessMap = entitlements.access || {
         marketing: true,
         v1: true,
-        v2_beta: false,
-        alpha: false
+        v2_beta: !env.cloudMode,
+        alpha: !env.cloudMode
     };
-    const allowed = Boolean(accessMap[surface]);
+    const allowed = accessMap[surface] === true;
     return res.json({
-        plan: req.user?.normalized_plan || req.user?.plan || 'nano',
+        edition: env.cloudMode ? 'cloud' : 'community',
+        plan: env.cloudMode ? (req.user?.normalized_plan || req.user?.plan || 'nano') : null,
         surface,
         allowed,
         access: accessMap,
         features: entitlements.features || {},
         limits: entitlements.limits || {},
-        upgradeRequired: !allowed
+        upgradeRequired: env.cloudMode ? !allowed : false
     });
 };
 
@@ -281,7 +288,9 @@ export const resendVerification = asyncHandler(async (req, res) => {
     if (!user) return res.json({ success: true, message: 'Verification code sent' });
 
     // Send Verification Email
-    await EmailService.sendVerificationEmail(user.email, otpCode);
+    if (!await EmailService.sendVerificationEmail(user.email, otpCode)) {
+        throw new AppError(503, 'Verification delivery failed', 'EMAIL_UNAVAILABLE');
+    }
 
     res.json({ success: true, message: 'Verification code sent' });
 });
@@ -315,7 +324,7 @@ async function sendResetLink(user, req) {
         expiresAt: new Date(Date.now() + 15 * 60 * 1000).toISOString()
     });
 
-    const beta = env.isProd ? process.env.V2_FRONTEND_URL : 'http://localhost:5175';
+    const beta = process.env.V2_FRONTEND_URL || (!env.isProd && 'http://localhost:5175');
     const frontendUrl = beta && req.headers.origin === beta ? beta : env.frontendUrl;
     if (!stored) throw new AppError(503, 'Session storage unavailable', 'SESSION_UNAVAILABLE');
     const resetLink = `${frontendUrl}/reset-password?token=${resetToken}`;
@@ -425,6 +434,13 @@ export const googleLogin = asyncHandler(async (req, res) => {
         throw AppError.badRequest('Valid Google ID token is required');
     }
 
+    if (code && redirectUri && redirectUri !== 'postmessage') {
+        let target;
+        try { target = new URL(redirectUri); } catch { throw AppError.badRequest('Invalid OAuth redirect'); }
+        if (target.username || target.password || target.origin === 'null' || !isAllowedOrigin(target.origin)) {
+            throw AppError.badRequest('Invalid OAuth redirect');
+        }
+    }
     if (!env.googleClientId) {
         throw AppError.internal('Google OAuth is not configured on the server');
     }
@@ -516,12 +532,13 @@ export const googleLogin = asyncHandler(async (req, res) => {
     const googleId = payload.sub;
     const avatar = payload.picture || null;
 
-    // Check if user exists
-    let { data: user } = await supabase
-        .from('users')
-        .select('id,email,name,plan,avatar_url,google_id')
-        .or(`email.eq.${email},google_id.eq.${googleId}`)
-        .single();
+    const { data: linked, error: lookupError } = await supabase.from('users')
+        .select(accountColumns + ',google_id').eq('google_id', googleId).maybeSingle();
+    if (lookupError) throw lookupError;
+    let user = linked || await findAccount(email, accountColumns + ',google_id');
+    if (user?.google_id && user.google_id !== googleId) {
+        throw AppError.unauthorized('Google account mismatch');
+    }
 
     if (user) {
         if (!user.google_id) {
@@ -547,10 +564,10 @@ export const googleLogin = asyncHandler(async (req, res) => {
                 google_id: googleId,
                 avatar_url: avatar,
                 is_verified: true,
-                plan: 'nano',
+                ...(env.cloudMode ? { plan: 'nano' } : {}),
                 password_hash: 'google_auth'
             })
-            .select('id,email,name,plan,avatar_url')
+            .select(accountColumns)
             .single();
 
         if (error) throw error;

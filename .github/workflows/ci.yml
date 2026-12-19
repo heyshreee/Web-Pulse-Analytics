@@ -63,6 +63,34 @@ jobs:
       - name: Validate migration files (static checks only)
         run: npm run check:migrations
 
+      - name: Validate Compose profiles without loading local secrets
+        run: |
+          docker compose --env-file /dev/null config --quiet
+          docker compose --env-file /dev/null --profile proxy --profile full config --quiet
+
+      - name: Smoke-test isolated Community containers
+        env:
+          NODE_ENV: test
+          CLOUD_MODE: 'false'
+          JWT_SECRET: dummy-local-ci-only
+          SUPABASE_URL: http://127.0.0.1:1
+          SUPABASE_SERVICE_KEY: dummy-local-only
+          WP_LOCAL_REDIS_URL: redis://redis:6379
+          WP_CLEANUP_MODE: external
+          COMPOSE_PROFILES: proxy,redis
+          COMPOSE_PROJECT_NAME: wp-ci-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          trap 'docker compose --env-file /dev/null down --volumes' EXIT
+          docker compose --env-file /dev/null up -d --build --wait --wait-timeout 120
+          curl -fsS --retry 5 --retry-connrefused http://127.0.0.1:8088/health | jq -e '.status == "ok"'
+          curl -fsS http://127.0.0.1:8088/api/v1/meta | jq -e '.cloudMode == false and .billingEnabled == false'
+          docker compose --env-file /dev/null exec -T server node --input-type=module < scripts/check-community-limits.mjs
+
+      - name: Verify fresh and upgraded disposable databases
+        run: |
+          npm install --ignore-scripts --no-audit --no-fund --prefix "$RUNNER_TEMP/wp-pg" pg@8.16.3
+          PG_BIN="$(pg_config --bindir)" NODE_PATH="$RUNNER_TEMP/wp-pg/node_modules" node scripts/test-phase35-postgres.mjs
+
       - name: Test atomic rate limits against disposable Redis
         run: node scripts/check-redis-limits.mjs "${{ job.services.limitsdb.id }}"
 
@@ -78,6 +106,29 @@ jobs:
             cat supabase/migrations/20261215230000_payments_rls.sql
             cat supabase/tests/apply_captured_payment.sql
           } | docker exec -i "${{ job.services.billingdb.id }}" psql -X -U postgres -v ON_ERROR_STOP=1
+
+  acceptance:
+    name: Two-node Community and Cloud acceptance
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af
+        with:
+          node-version: 24
+      - name: Build isolated test images
+        run: |
+          docker pull postgres:17-alpine
+          docker pull postgrest/postgrest:v13.0.7
+          docker pull nginx:alpine
+          docker pull redis:7-alpine
+          docker build --target builder -t wp-accept-tracker -f packages/server/Dockerfile .
+          docker build -t wp-accept-server -f packages/server/Dockerfile .
+          docker build -t wp-accept-frontend -f docker/frontend.Dockerfile .
+      - name: Test distributed access, database permissions and isolated billing
+        run: bash scripts/acceptance/run.sh
 
   tracker:
     name: Tracker SDK (@webpulse/tracker)
@@ -148,13 +199,21 @@ jobs:
           npm --workspace=@webpulse/utilities test
 
   server:
-    name: Backend API (@webpulse/server)
+    name: Backend API (@webpulse/server) Cloud mode ${{ matrix.cloud }}
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        cloud: ['false', 'true']
     runs-on: ubuntu-latest
     env:
       NODE_ENV: test
       PORT: '3000'
       JWT_SECRET: test-only-secret
-      SUPABASE_URL: https://example.supabase.co
+      CLOUD_MODE: ${{ matrix.cloud }}
+      BILLING_HOLD: 'true'
+      BILLING_ENABLED: 'false'
+      SUPABASE_URL: http://127.0.0.1:1
       SUPABASE_SERVICE_KEY: test-only-service-key
       RESEND_API_KEY: test-only-resend-key
       RAZORPAY_KEY_ID: test-only-razorpay-id
@@ -191,6 +250,9 @@ jobs:
 
       - name: Test @webpulse/server
         run: npm --workspace=@webpulse/server test
+
+      - name: Verify server build
+        run: npm --workspace=@webpulse/server run build
 
   marketing:
     name: Marketing (webpulse-marketing)
@@ -329,7 +391,7 @@ jobs:
 
   ci:
     name: CI
-    needs: [repo-checks, tracker, shared, server, marketing, v1, v2]
+    needs: [repo-checks, acceptance, tracker, shared, server, marketing, v1, v2]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -337,6 +399,7 @@ jobs:
         run: |
           for result in \
             "${{ needs.repo-checks.result }}" \
+            "${{ needs.acceptance.result }}" \
             "${{ needs.tracker.result }}" \
             "${{ needs.shared.result }}" \
             "${{ needs.server.result }}" \

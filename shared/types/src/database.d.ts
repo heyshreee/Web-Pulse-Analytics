@@ -23,9 +23,28 @@ export interface GenericRelationship {
   referencedColumns: string[];
 }
 
+export interface CaptureReconciliation {
+  provider_payment_id: string;
+  provider_order_id: string;
+  amount_paise: number;
+  currency: 'INR';
+  state: 'retry' | 'review' | 'settled' | 'refunded';
+  reason: string | null;
+  attempts: number;
+  refund_reference: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface Database {
   public: {
     Tables: {
+      capture_reconciliation: {
+        Row: CaptureReconciliation;
+        Insert: Pick<CaptureReconciliation, 'provider_payment_id' | 'provider_order_id' | 'amount_paise' | 'currency' | 'state'> & Partial<CaptureReconciliation>;
+        Update: Partial<CaptureReconciliation>;
+        Relationships: [];
+      };
       activity_logs: {
         Row: {
           id: string;
@@ -1408,6 +1427,7 @@ export interface Database {
           is_verified: boolean;
           plan: string;
           plan_id: string | null;
+          custom_limits: Json | null;
           otp_code: string | null;
           otp_expires_at: string | null;
           reset_token: string | null;
@@ -1441,6 +1461,7 @@ export interface Database {
           is_verified?: boolean;
           plan?: string;
           plan_id?: string | null;
+          custom_limits?: Json | null;
           otp_code?: string | null;
           otp_expires_at?: string | null;
           reset_token?: string | null;
@@ -1474,6 +1495,7 @@ export interface Database {
           is_verified?: boolean;
           plan?: string;
           plan_id?: string | null;
+          custom_limits?: Json | null;
           otp_code?: string | null;
           otp_expires_at?: string | null;
           reset_token?: string | null;
@@ -1733,6 +1755,110 @@ export interface Database {
       apply_captured_payment: {
         Args: { p_user: string; p_plan: string; p_amount: number; p_payment: string; p_order: string };
         Returns: boolean;
+      };
+      coupon_has_capacity: {
+        Args: { p_coupon: string; p_user: string; p_ignore: string | null };
+        Returns: boolean;
+      };
+      confirm_capture_refund: {
+        Args: { p_payment: string; p_order: string; p_paise: number; p_reference: string };
+        Returns: boolean;
+      };
+      reconcile_capture: {
+        Args: {
+          p_payment: string;
+          p_order: string;
+          p_paise: number;
+          p_currency: string;
+          p_status: string;
+          p_user: string | null;
+          p_plan: string | null;
+          p_receipt: string | null;
+          p_promotions: boolean;
+        };
+        Returns: 'applied' | 'duplicate' | 'review' | 'retry' | 'refunded';
+      };
+      transition_project_invitation: {
+        Args: {
+          p_project: string; p_actor: string; p_action: 'create' | 'accept' | 'reject' | 'revoke';
+          p_hash: string | null; p_invitation: string | null; p_email: string | null;
+          p_role: string | null; p_policy: Json;
+        };
+        Returns: Json;
+      };
+      rotate_project_api_key: {
+        Args: { p_project: string; p_actor: string; p_key: string; p_prefix: string; p_hash: string };
+        Returns: Json;
+      };
+      list_accessible_projects: {
+        Args: { p_user: string };
+        Returns: Json;
+      };
+      manage_promotion: {
+        Args: { p_actor: string; p_action: string; p_id: string | null; p_data: Json };
+        Returns: string;
+      };
+      quote_checkout: {
+        Args: { p_user: string; p_plan: string; p_code: string | null; p_offer: string | null; p_create: boolean };
+        Returns: Json;
+      };
+      apply_captured_payment_v2: {
+        Args: {
+          p_user: string;
+          p_plan: string;
+          p_amount: number;
+          p_gross_amount: number;
+          p_discount_amount: number;
+          p_payment: string;
+          p_order: string;
+          p_currency: string;
+          p_status: string;
+          p_coupon_id?: string | null;
+          p_offer_id?: string | null;
+        };
+        Returns: boolean;
+      };
+      create_project_with_quota: {
+        Args: {
+          p_user_id: string;
+          p_name: string;
+          p_tracking_id: string;
+          p_allowed_origins?: string | null;
+          p_description?: string | null;
+          p_enforce_quota?: boolean;
+        };
+        Returns: Json;
+      };
+      entitlement_limit: {
+        Args: { overrides: Json; key_name: string; fallback: number };
+        Returns: number;
+      };
+      record_analytics_hit: {
+        Args: {
+          p_user_id: string;
+          p_project_id: string;
+          p_month: string;
+          p_limit: number | null;
+          p_event_id: string | null;
+          p_enforce_limit: boolean;
+          p_hit: Json;
+        };
+        Returns: Json;
+      };
+      consume_monthly_event_quota_v2: {
+        Args: {
+          p_user_id: string;
+          p_project_id: string;
+          p_month: string;
+          p_limit?: number | null;
+          p_event_id?: string | null;
+          p_enforce_limit?: boolean;
+        };
+        Returns: Json;
+      };
+      cleanup_expired_analytics_v2: {
+        Args: { p_now?: string; p_enforce_plan_ceiling?: boolean };
+        Returns: Json;
       };
       has_project_access: {
         Args: { p_id: string };

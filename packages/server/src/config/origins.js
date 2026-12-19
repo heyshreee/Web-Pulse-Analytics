@@ -24,7 +24,7 @@ const developmentOrigins = env.isProd ? [] : [...DEVELOPMENT_ORIGINS];
  */
 export const allowedOrigins = [
   ...new Set([
-    ...(process.env.WP_ENVIRONMENT === 'preview' ? [] : productionOrigins),
+    ...(!env.cloudMode || process.env.WP_ENVIRONMENT === 'preview' ? [] : productionOrigins),
     ...env.frontendUrls.map((origin) => normalizeOrigin(origin)).filter(Boolean),
     ...developmentOrigins,
   ]),

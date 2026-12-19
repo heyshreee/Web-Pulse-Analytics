@@ -7,6 +7,7 @@ import {
   PLAN_ALIASES,
   PLAN_ORDER,
   PLANS,
+  COMMUNITY_ENTITLEMENTS,
   getPlanConfig,
   getPlanLimits,
   hasFeature,
@@ -20,6 +21,7 @@ export {
   PLAN_ALIASES,
   PLAN_ORDER,
   PLANS,
+  COMMUNITY_ENTITLEMENTS,
   getPlanConfig,
   getPlanLimits,
   hasFeature,
@@ -31,6 +33,7 @@ export {
 export default {
   PLAN_ALIASES,
   PLANS,
+  COMMUNITY_ENTITLEMENTS,
   PLAN_ORDER,
   normalizePlanId,
   getPlanConfig,

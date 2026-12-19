@@ -21,6 +21,7 @@ export default function ProjectHeader({ project, onShowShare, onOpenSettings }) 
           </span>
         </div>
       </div>
+      {project.isOwner === false ? <span className="text-xs">Shared · {project.memberRole}</span> : (
       <div className="flex items-center gap-2">
         <button
           onClick={onShowShare}
@@ -37,6 +38,7 @@ export default function ProjectHeader({ project, onShowShare, onOpenSettings }) 
           Settings
         </button>
       </div>
+      )}
     </div>
   );
 }

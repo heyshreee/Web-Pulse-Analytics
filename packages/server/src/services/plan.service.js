@@ -46,12 +46,6 @@ export const getAllPlans = async () => {
       return {
         ...plan,
         name: dbRow.name || plan.name,
-        ...(dbRow.entitlements && typeof dbRow.entitlements === 'object'
-          ? { entitlements: { ...plan.entitlements, ...dbRow.entitlements } }
-          : {}),
-        ...(dbRow.access && typeof dbRow.access === 'object'
-          ? { access: { ...plan.access, ...dbRow.access } }
-          : {}),
       };
     });
 

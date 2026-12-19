@@ -130,7 +130,7 @@ export default function APIKeys() {
                                 <span className="wp-live-dot" />
                                 <div className="min-w-0">
                                     <Link
-                                        to={`/dashboard/projects/${encodeURIComponent(project.name)}`}
+                                        to={`/dashboard/projects/${encodeURIComponent(project.isOwner === false ? project.id : project.name)}`}
                                         className="text-xs font-medium text-[var(--wp-text-primary)] hover:underline truncate block"
                                     >
                                         {project.name}

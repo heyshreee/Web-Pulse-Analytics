@@ -1,3 +1,4 @@
+import { accountColumns } from '../utils/publicUser.js';
 import { createHmac, randomInt } from 'node:crypto';
 import env from '../config/env.js';
 import AppError from '../errors/AppError.js';
@@ -21,7 +22,7 @@ export async function consumeCode(db, email, code) {
         .eq('email', email).eq('is_verified', false)
         .eq('otp_code', digest(email, code))
         .gt('otp_expires_at', new Date().toISOString())
-        .select('id,email,name,plan,avatar_url').maybeSingle();
+        .select(accountColumns).maybeSingle();
     if (error) throw error;
     if (!data) throw AppError.badRequest('Invalid or expired verification code');
     return data;

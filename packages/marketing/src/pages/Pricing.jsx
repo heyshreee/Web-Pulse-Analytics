@@ -1,3 +1,4 @@
+import useCommerce from '../utils/useCommerce';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Check, Minus, Clock, Info, Shield, ArrowRight, Building2, Headphones, Sliders, Users } from 'lucide-react';
@@ -150,6 +151,7 @@ const faqs = [
 
 export default function Pricing() {
   const authenticated = isAuthenticated();
+  const { billing, promotions } = useCommerce();
   const [category, setCategory] = useState('individual');
 
   return (
@@ -162,11 +164,13 @@ export default function Pricing() {
               Simple, transparent <span className="text-[#FFFFFF]">pricing.</span>
             </h1>
             <p className="mkt-lead mt-5">
-              Start free on Nano. Scale as your traffic grows with predictable event ceilings and
-              zero surprise overage charges.
+              Self-host Community Edition on your infrastructure without commercial quotas.
+              You manage updates, backups and retention. For managed hosting, compare the Cloud plans below.
             </p>
 
-            {/* Category Switcher */}
+            {promotions && <p className="mt-4 text-sm">Have a coupon or a personal offer? Check eligibility in Billing before placing your order.</p>}
+            <h2 className="mkt-h2 mt-8">Managed Cloud</h2>
+            {!billing && <p className="mt-3 text-sm">Cloud prices are shown for reference. Checkout is unavailable here.</p>}
             <div className="mt-8">
               <div
                 role="tablist"
@@ -267,14 +271,14 @@ export default function Pricing() {
                       </div>
 
                       <div className="pt-7">
-                        <Link
+                        {billing && <Link
                           to={ctaTo}
                           className={`mkt-btn mkt-btn-md w-full ${
                             isPrimary ? 'mkt-btn-primary' : 'mkt-btn-secondary'
                           }`}
                         >
                           {ctaLabel}
-                        </Link>
+                        </Link>}
                       </div>
                     </div>
                   </Reveal>
@@ -304,12 +308,12 @@ export default function Pricing() {
                       <span className="mt-1 font-mono text-[13px] text-[#969690]">
                         Commercial capacity agreement
                       </span>
-                      <a
+                      {billing && <a
                         href="mailto:sales@webpulseanalytics.tech?subject=WebPulse%20Enterprise%20Inquiry"
                         className="mkt-btn mkt-btn-primary mkt-btn-md mt-4 w-full px-6 md:w-auto"
                       >
                         Contact Sales
-                      </a>
+                      </a>}
                     </div>
                   </div>
 
@@ -372,7 +376,7 @@ export default function Pricing() {
                     </div>
                   </div>
 
-                  <div className="mt-8 flex flex-col justify-between gap-4 border-t border-white/[0.11] pt-6 text-sm text-[#B3B3AF] sm:flex-row sm:items-center">
+                  {billing && <div className="mt-8 flex flex-col justify-between gap-4 border-t border-white/[0.11] pt-6 text-sm text-[#B3B3AF] sm:flex-row sm:items-center">
                     <p>Need custom procurement, invoicing, or security assessment documentation?</p>
                     <a
                       href="mailto:sales@webpulseanalytics.tech?subject=WebPulse%20Security%20and%20Compliance%20Inquiry"
@@ -381,7 +385,7 @@ export default function Pricing() {
                       Request security pack
                       <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                     </a>
-                  </div>
+                  </div>}
                 </div>
               </Reveal>
             </div>

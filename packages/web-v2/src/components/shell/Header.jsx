@@ -1,7 +1,7 @@
+import { useDeployment } from '../../context/deployment';
 import { useState, useRef } from 'react';
 import { useLocation, Link, useNavigate } from 'react-router-dom';
 import Icon from '../ui/Icon';
-import { CANONICAL_DOMAINS } from '@webpulse/constants';
 import { Popover, MenuItem, MenuSep } from '../ui/Overlay';
 import { useTheme } from '../../context/ThemeContext';
 import { getCanonicalAppUrl } from '../../utils/auth';
@@ -43,11 +43,12 @@ export default function Header({
   onToggleNav,
   onOpenCommand,
   onOpenNotifications,
-  unreadNotificationsCount = 3,
+  unreadNotificationsCount = 0,
   user,
   plan = 'free',
   onLogout
 }) {
+  const { cloud } = useDeployment();
   const { theme, toggleTheme } = useTheme();
   const location = useLocation();
   const navigate = useNavigate();
@@ -55,16 +56,8 @@ export default function Header({
   const avatarRef = useRef(null);
 
   const isMac = typeof navigator !== 'undefined' && /Mac|iPod|iPhone|iPad/.test(navigator.userAgent || '');
-  const marketingUrl = import.meta.env.VITE_MARKETING_URL?.trim()
-    ? import.meta.env.VITE_MARKETING_URL.trim().replace(/\/+$/, '')
-    : import.meta.env.DEV
-      ? getCanonicalAppUrl('marketing')
-      : CANONICAL_DOMAINS.MARKETING;
-  const v1Url = (import.meta.env.VITE_V1_APP_URL || import.meta.env.VITE_APP_URL)?.trim()
-    ? (import.meta.env.VITE_V1_APP_URL || import.meta.env.VITE_APP_URL).trim().replace(/\/+$/, '')
-    : import.meta.env.DEV
-      ? getCanonicalAppUrl('v1')
-      : CANONICAL_DOMAINS.APP_V1;
+  const marketingUrl = getCanonicalAppUrl('marketing');
+  const v1Url = getCanonicalAppUrl('v1');
 
   const initials = user?.name
     ? user.name
@@ -180,10 +173,10 @@ export default function Header({
           <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={17} />
         </button>
 
-        <Link
+        {cloud && <Link
           to="/dashboard/billing"
           className={`badge ${
-            ['pro', 'business', 'enterprise'].includes((plan || user?.plan || '').toLowerCase())
+            ['pro', 'business', 'max', 'enterprise'].includes((plan || user?.plan || '').toLowerCase())
               ? 'badge--success'
               : 'badge--outline'
           } uppercase font-mono tracking-wider cursor-pointer hover:opacity-80 transition-opacity select-none hidden xs:inline-flex`}
@@ -194,13 +187,13 @@ export default function Header({
               width: 6,
               height: 6,
               borderRadius: '50%',
-              background: ['pro', 'business', 'enterprise'].includes((plan || user?.plan || '').toLowerCase())
+              background: ['pro', 'business', 'max', 'enterprise'].includes((plan || user?.plan || '').toLowerCase())
                 ? 'var(--success)'
                 : 'var(--muted-foreground)'
             }}
           />
           <span>{((plan || user?.plan || 'free')).toUpperCase()}</span>
-        </Link>
+        </Link>}
 
         <button
           ref={avatarRef}
@@ -224,17 +217,17 @@ export default function Header({
           <div className="px-3 py-2 border-b border-[var(--border)]">
             <p className="text-xs font-semibold text-foreground truncate">{user?.name || 'Account'}</p>
             <p className="text-[11px] text-muted-foreground truncate">{user?.email || ''}</p>
-            <div className="mt-1.5 flex items-center gap-1.5">
+            {cloud && <div className="mt-1.5 flex items-center gap-1.5">
               <span
                 className={`badge ${
-                  ['pro', 'business', 'enterprise'].includes((plan || user?.plan || '').toLowerCase())
+                  ['pro', 'business', 'max', 'enterprise'].includes((plan || user?.plan || '').toLowerCase())
                     ? 'badge--success'
                     : 'badge--outline'
                 } text-[10px] px-1.5 uppercase font-mono font-semibold`}
               >
                 {(plan || user?.plan || 'free').toUpperCase()} PLAN
               </span>
-            </div>
+            </div>}
           </div>
           <MenuItem
             icon="user"
@@ -245,7 +238,7 @@ export default function Header({
           >
             Account settings
           </MenuItem>
-          <MenuItem
+          {cloud && <MenuItem
             icon="card"
             onClick={() => {
               setUserMenuOpen(false);
@@ -253,7 +246,7 @@ export default function Header({
             }}
           >
             Billing
-          </MenuItem>
+          </MenuItem>}
           <MenuItem
             icon="book"
             onClick={() => {

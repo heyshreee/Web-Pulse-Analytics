@@ -4,14 +4,14 @@ import usageService from '../services/usage.service.js';
 import NotificationService from '../services/notification.service.js';
 import ActivityLogService from '../services/activity.service.js';
 import { logAction } from '../services/audit.service.js';
-import originService from '../services/origin.service.js';
 import shareService from '../services/share.service.js';
 import trackingIdService from '../services/trackingId.service.js';
-import { resolveAuthorizedProject } from '../utils/projectAuth.js';
-import { getPlanLimits } from '../config/plans.js';
+import { listAccessibleProjects, resolveAuthorizedProject } from '../utils/projectAuth.js';
+import { policyFor } from '../services/entitlementPolicy.js';
 import asyncHandler from '../utils/asyncHandler.js';
 import AppError from '../errors/AppError.js';
 import { parseAndNormalizeOrigin } from '../utils/origin.js';
+import env from '../config/env.js';
 
 function normalizeAllowedOrigins(value) {
     if (value == null || value === '') return [];
@@ -36,81 +36,38 @@ export const createProject = asyncHandler(async (req, res) => {
         throw AppError.badRequest('Project name can only contain letters, numbers, underscores, and hyphens');
     }
 
-    // Check limits before creating project
-    const limitCheck = await usageService.checkLimit(userId, 'create_project');
-    if (!limitCheck.canTrack) {
-        throw AppError.limitExceeded(limitCheck.reason);
-    }
-
-    // Check if project with same name exists
-    const { data: existingProjects } = await supabase
-        .from('projects')
-        .select('id')
-        .eq('user_id', userId)
-        .eq('name', name);
-
-    if (existingProjects && existingProjects.length > 0) {
-        throw AppError.badRequest('Project with this name already exists');
-    }
-
-    const usage = await usageService.calculateUsage(userId);
-    const planLimits = getPlanLimits(usage.plan || req.user?.plan || 'nano');
-
-    // Validate allowed origins count against plan limit
+    const isCloud = env.cloudMode;
     const originsArray = normalizeAllowedOrigins(allowedOrigins);
-    const originsLimit = planLimits.allowedOriginsLimit ?? planLimits.limits?.origins_per_project ?? 1;
-    if (originsArray.length > originsLimit) {
-        throw AppError.limitExceeded(`Origin limit reached on ${usage.plan} plan (${originsArray.length} requested / ${originsLimit} allowed). Remove origins or upgrade your plan.`);
+    const policy = policyFor(req.user);
+    const limit = policy.limits.origins_per_project;
+    if (isCloud && originsArray.length > limit) {
+        throw AppError.limitExceeded(`Origin limit reached on ${policy.plan_id} plan (${originsArray.length} requested / ${limit} allowed).`);
     }
 
-    const trackingId = generateTrackingId();
-
-    const { data: project, error } = await supabase
-        .from('projects')
-        .insert({
-            name,
-            user_id: userId,
-            tracking_id: trackingId,
-            allowed_origins: originsArray.join(',') || null,
-            ...(description ? { description } : {})
-        })
-        .select()
-        .single();
-
-    if (error) throw error;
-
-    // Register owner in project_members & any initial origins as pending verification
+    let result;
     try {
-        await trackingIdService.registerInitialTrackingId({
-            projectId: project.id,
-            trackingId,
-            userId,
+        const { data, error } = await supabase.rpc('create_project_with_quota', {
+            p_user_id: userId,
+            p_name: name,
+            p_tracking_id: generateTrackingId(),
+            p_allowed_origins: originsArray.join(',') || null,
+            p_description: description || null,
+            p_enforce_quota: isCloud,
         });
-        await supabase.from('project_members').upsert(
-            { project_id: project.id, user_id: userId, role: 'owner', status: 'active' },
-            { onConflict: 'project_id,user_id', ignoreDuplicates: true }
-        );
-        for (const rawOrigin of originsArray) {
-            await originService.registerOrigin({
-                projectId: project.id,
-                userId,
-                rawOrigin,
-            }).catch(() => {});
-        }
+        if (error || !(data?.allowed === true && data.project?.id ||
+            data?.allowed === false && data.code)) throw new Error();
+        result = data;
     } catch {
-        // Non-fatal if optional tables are not yet migrated in a mocked test
+        throw new AppError(503, 'Atomic project creation unavailable', 'PROJECT_CREATION_UNAVAILABLE');
     }
-
-    // Initialize counter
-    await supabase.from('counters').insert({
-        project_id: project.id,
-        count: 0
-    });
-
-    // Initialize project settings with sane defaults
-    await supabase
-        .from('project_settings')
-        .upsert({ project_id: project.id }, { onConflict: 'project_id', ignoreDuplicates: true });
+    if (!result.allowed) {
+        if (result.code === 'PROJECT_LIMIT_REACHED') {
+            throw AppError.forbidden(result.reason || 'Project limit reached', result.code,
+                { limit: result.limit, plan: result.plan });
+        }
+        throw AppError.badRequest(result.reason || 'Unable to create project', result.code);
+    }
+    const project = result.project;
 
     // Notify user
     await NotificationService.create(
@@ -120,20 +77,22 @@ export const createProject = asyncHandler(async (req, res) => {
         'success'
     );
 
-    // Check if limit reached after creation
-    const { count } = await supabase
-        .from('projects')
-        .select('*', { count: 'exact', head: true })
-        .eq('user_id', userId);
+    // Check if limit reached after creation (Cloud only)
+    if (isCloud) {
+        const { count } = await supabase
+            .from('projects')
+            .select('*', { count: 'exact', head: true })
+            .eq('user_id', userId);
 
-    const updatedUsageAfterCreate = await usageService.calculateUsage(userId);
-    if (count >= updatedUsageAfterCreate.projectLimit) {
-        await NotificationService.create(
-            userId,
-            'Plan Limit Reached',
-            `You have reached the maximum number of projects (${updatedUsageAfterCreate.projectLimit}) for your plan. Upgrade to create more.`,
-            'warning'
-        );
+        const updatedUsageAfterCreate = await usageService.calculateUsage(userId);
+        if (updatedUsageAfterCreate.projectLimit && count >= updatedUsageAfterCreate.projectLimit) {
+            await NotificationService.create(
+                userId,
+                'Plan Limit Reached',
+                `You have reached the maximum number of projects (${updatedUsageAfterCreate.projectLimit}) for your plan. Upgrade to create more.`,
+                'warning'
+            );
+        }
     }
 
     // Activity Log
@@ -162,80 +121,35 @@ export const createProject = asyncHandler(async (req, res) => {
 });
 
 export const getProjects = asyncHandler(async (req, res) => {
-    const userId = req.user.id;
-
-    const { data: projects, error } = await supabase
-        .from('projects')
-        .select('*')
-        .eq('user_id', userId)
-        .order('created_at', { ascending: false });
-
-    if (error) throw error;
-
-    res.json(projects);
+    res.json(await listAccessibleProjects(req.user.id));
 });
 
 export const getProject = asyncHandler(async (req, res) => {
-    const { id } = req.params;
-    const userId = req.user.id;
-
-    let query = supabase
-        .from('projects')
-        .select('*')
-        .eq('user_id', userId);
-
-    if (isUuid(id)) {
-        query = query.eq('id', id);
-    } else {
-        // Decode URL encoded name if necessary, though express usually handles it
-        query = query.eq('name', id);
+    const project = await resolveAuthorizedProject(req.params.id, req.user.id);
+    if (project.memberRole === 'owner') {
+        // Keep owner preferences and the share token confined to owner detail.
+        const { data, error } = await supabase.from('projects')
+            .select('id,name,user_id,owner_id,slug,domain,tracking_id,target_url,allowed_origins,environment,description,is_active,tracking_enabled,is_pinned,timezone,notifications,share_token,is_public_shared,archived_at,created_at,updated_at')
+            .eq('id', project.id).maybeSingle();
+        if (error) throw error;
+        if (!data || (data.user_id !== req.user.id && data.owner_id !== req.user.id)) {
+            throw AppError.notFound('Project not found');
+        }
+        return res.json({ ...data, memberRole: 'owner', isOwner: true });
     }
-
-    const { data: project, error } = await query.maybeSingle();
-
-    if (error) throw error;
-    if (!project) throw AppError.notFound('Project not found');
-
-    res.json(project);
+    const { id, name, tracking_id, timezone, is_active, archived_at, allowed_origins, description, memberRole } = project;
+    res.json({ id, name, tracking_id, timezone, is_active, archived_at, allowed_origins, description,
+        memberRole, isOwner: false, is_pinned: false });
 });
 
 export const deleteProject = asyncHandler(async (req, res) => {
-    const { id } = req.params;
     const userId = req.user.id;
-
-    let projectId = id;
-    if (!isUuid(id)) {
-        const { data: project } = await supabase
-            .from('projects')
-            .select('id')
-            .eq('name', id)
-            .eq('user_id', userId)
-            .single();
-
-        if (!project) throw AppError.notFound('Project not found');
-        projectId = project.id;
-    }
-
-    // Manual Cascade Delete (in case DB constraints are missing)
-    // 1. Delete Page Views
-    await supabase.from('page_views').delete().eq('project_id', projectId);
-
-    // 2. Delete Visitors
-    await supabase.from('visitors').delete().eq('project_id', projectId);
-
-    // 3. Delete Counters
-    await supabase.from('counters').delete().eq('project_id', projectId);
-
-    // 4. Delete Usages
-    await supabase.from('usages').delete().eq('project_id', projectId);
-
-    // 5. Delete Project
-    const { error } = await supabase
-        .from('projects')
-        .delete()
-        .eq('id', projectId)
-        .eq('user_id', userId);
-
+    const { id } = req.params;
+    const project = await resolveAuthorizedProject(id, userId, 'owner');
+    const projectId = project.id;
+    // Both schemas cascade child rows from the single owner-scoped delete.
+    const { error } = await supabase.from('projects').delete().eq('id', projectId)
+        .eq(project.user_id === userId ? 'user_id' : 'owner_id', userId);
     if (error) throw error;
 
     // Audit Log
@@ -304,9 +218,9 @@ export const updateProject = asyncHandler(async (req, res) => {
     if (allowedOrigins !== undefined) {
         const originsArray = normalizeAllowedOrigins(allowedOrigins);
         const usage = await usageService.calculateUsage(userId);
-        const allowedOriginsLimit = usage.plan ? usageService.getPlanLimits(usage.plan).allowedOriginsLimit : 1;
+        const allowedOriginsLimit = usage.allowedOriginsLimit;
 
-        if (originsArray.length > allowedOriginsLimit) {
+        if (allowedOriginsLimit != null && originsArray.length > allowedOriginsLimit) {
             throw AppError.limitExceeded(`Domain limit reached on ${usage.plan} plan (${originsArray.length} requested / ${allowedOriginsLimit} allowed). Remove domains or upgrade your plan.`);
         }
         updates.allowed_origins = originsArray.join(',') || null;
@@ -895,7 +809,7 @@ const SETTINGS_DEFAULTS = {
     anonymize_ip: true,
     respect_dnt: true,
     session_timeout_minutes: 30,
-    retention_days: 365
+    retention_days: env.cloudMode ? 365 : null
 };
 
 async function resolveOwnedProject(id, userId) {
@@ -955,7 +869,9 @@ export const updateProjectSettings = asyncHandler(async (req, res) => {
         updates.session_timeout_minutes = timeout;
     }
 
-    if (retention_days !== undefined) {
+    if (!env.cloudMode && retention_days === null) {
+        updates.retention_days = null;
+    } else if (retention_days !== undefined) {
         const retention = Number(retention_days);
         if (!Number.isInteger(retention) || retention < 1 || retention > 3650) {
             throw AppError.badRequest('Retention must be between 1 and 3650 days');

@@ -1,3 +1,4 @@
+import { hitRpc, projectRpc, eventRpc } from './quota-fixtures.js';
 import './provider-fixtures.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -5,6 +6,7 @@ import crypto from 'node:crypto';
 import vm from 'node:vm';
 
 process.env.NODE_ENV = 'test';
+process.env.CLOUD_MODE = 'true';
 process.env.JWT_SECRET = 'test-only-secret';
 process.env.SUPABASE_URL = 'https://example.supabase.co';
 process.env.SUPABASE_SERVICE_KEY = 'test-only-service-key';
@@ -288,6 +290,9 @@ function createMemoryDb() {
     oldIso,
     from: (tableName) => makeQuery(tableName),
     rpc: async (fnName, params) => {
+      if (fnName === 'create_project_with_quota') return projectRpc(tables, params);
+    if (fnName === 'record_analytics_hit') return hitRpc(tables, params);
+      if (fnName === 'consume_monthly_event_quota_v2') return eventRpc(tables, params);
       if (fnName === 'increment_project_counter') {
         const c = tables.counters.find((r) => r.project_id === params.p_id);
         if (c) c.count += 1;
@@ -740,4 +745,23 @@ test('8. Automatic mode (data-site="auto"): resolves verified origin, rejects un
       }),
     (err) => err.statusCode === 409 && err.code === 'ORIGIN_ALREADY_CLAIMED'
   );
+});
+
+test('Ingestion uses owner overrides and ignores stale project plan', async t => {
+  const db = createMemoryDb();
+  db.tables.projects[0].plan = 'enterprise';
+  db.tables.users[0].custom_limits = { monthly_events: 0, ingestion_events_per_second: 1, ingestion_burst: 1 };
+  const base = await startServer(t, db);
+  const post = event_id => fetch(base + '/api/v1/track/events', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-api-key': 'trk_719084467c49', Origin: 'https://portfolio.example.com' },
+    body: JSON.stringify({ event: 'page_view', url: 'https://portfolio.example.com/', event_id }),
+  });
+  const rejected = await post('owner-quota');
+  assert.equal(rejected.status, 403);
+  assert.equal((await rejected.json()).code, 'LIMIT_EXCEEDED');
+  const limited = await post('owner-rate');
+  assert.equal(limited.status, 429);
+  assert.equal((await limited.json()).code, 'INGESTION_RATE_LIMITED');
+  assert.equal(db.tables.ingested_events.length, 0);
 });

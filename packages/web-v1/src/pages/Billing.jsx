@@ -1,5 +1,7 @@
 import { useOutletContext } from 'react-router-dom';
 import { Check, ChevronDown, ChevronUp } from 'lucide-react';
+import PromotionPanel from '../components/PromotionPanel';
+import { useDeployment } from '../context/deployment';
 import { useState, useEffect } from 'react';
 import { apiRequest } from '../utils/api';
 import { useToast } from '../context/ToastContext';
@@ -104,6 +106,7 @@ function renderComparisonValue(val) {
 
 export default function Billing() {
     const { user, loadUser, setIsPageLoading } = useOutletContext();
+    const { billing, promotions } = useDeployment();
     const [stats, setStats] = useState(null);
     const { showToast } = useToast();
     const [loading, setLoading] = useState(false);
@@ -136,7 +139,7 @@ export default function Billing() {
             }
         };
         init();
-    }, []);
+    }, [setIsPageLoading]);
 
     const loadPaymentHistory = async () => {
         try {
@@ -149,7 +152,7 @@ export default function Billing() {
 
     const loadStats = async () => {
         try {
-            const projects = await apiRequest('/projects');
+            const projects = (await apiRequest('/projects')).filter(p => p.isOwner !== false);
             if (projects.length > 0) {
                 const statsPromises = projects.map(p =>
                     apiRequest(`/analytics/projects/${p.id}/overview`).catch(() => null)
@@ -174,12 +177,12 @@ export default function Billing() {
         }
     };
 
-    const viewLimit = usageStats?.monthlyLimit || 10000;
+    const viewLimit = usageStats?.monthlyLimit ?? 10000;
     const totalViewsUsed = usageStats?.totalViews || 0;
-    const viewPercentage = Math.min((totalViewsUsed / viewLimit) * 100, 100);
+    const viewPercentage = viewLimit ? Math.min((totalViewsUsed / viewLimit) * 100, 100) : 0;
     const projectsCount = stats?.projectsCount || 0;
-    const projectLimit = usageStats?.projectLimit || 1;
-    const projectPercentage = Math.min((projectsCount / projectLimit) * 100, 100);
+    const projectLimit = usageStats?.projectLimit ?? 1;
+    const projectPercentage = projectLimit ? Math.min((projectsCount / projectLimit) * 100, 100) : 0;
     const activePlanId = normalizePlanId(usageStats?.plan || 'nano');
     const currentPlan = getPlanById(activePlanId) || getPlanById('nano') || { id: 'nano', name: 'Nano', amount: 0, description: 'Nano Tier', limits: [], features: [] };
 
@@ -204,7 +207,9 @@ export default function Billing() {
         });
     };
 
-    const handleUpgrade = async (planId) => {
+    const handleUpgrade = async (input, preview) => {
+        if (!billing || loading) return;
+        const {planId} = input;
         setLoading(true);
         try {
             const res = await loadRazorpay();
@@ -215,12 +220,16 @@ export default function Billing() {
             }
 
             // 1. Create Order
-            const { order, keyId } = await apiRequest('/payment/order', {
+            const { order, keyId, quote } = await apiRequest('/payment/order', {
                 method: 'POST',
-                body: JSON.stringify({ planId })
+                body: JSON.stringify(input)
             });
 
-            const razorpayKey = import.meta.env.VITE_RAZORPAY_KEY_ID || keyId;
+            if (preview && (quote?.planId !== preview.planId || quote?.finalAmount !== preview.finalAmount ||
+                order.amount !== Math.round(preview.finalAmount * 100))) {
+                throw new Error('The price changed. Review the discount again before paying.');
+            }
+            const razorpayKey = keyId;
             if (!razorpayKey) {
                 showToast('Razorpay public key is not configured.', 'error');
                 return;
@@ -272,7 +281,7 @@ export default function Billing() {
                     contact: ''
                 },
                 theme: {
-                    color: "#2563EB"
+                    color: "#0a0a0a"
                 },
 
             };
@@ -509,6 +518,9 @@ export default function Billing() {
                     </div>
                 </div>
 
+                {!billing && <p role="status" className="wp-panel p-3 text-xs">Checkout is paused. Your current plan and payment history remain available.</p>}
+                {promotions && !loading && <PromotionPanel key={activePlanId} current={activePlanId}
+                    onCheckout={handleUpgrade} onClaim={() => Promise.all([loadUsage(),loadUser?.()])} />}
                 {loading ? (
                     <div className="flex justify-center py-12">
                         <div className="animate-spin rounded-full h-6 w-6 border-2 border-[var(--wp-border-default)] border-t-[var(--wp-accent-solid)]" />
@@ -540,7 +552,7 @@ export default function Billing() {
                                         isCurrentPlan
                                             ? 'border-[var(--wp-border-strong)] ring-1 ring-[var(--wp-border-strong)]/30'
                                             : isPro
-                                                ? 'border-violet-500/30 hover:border-violet-500/50'
+                                                ? 'border-neutral-500/30 hover:border-neutral-500/50'
                                                 : 'border-[var(--wp-border-subtle)] hover:border-[var(--wp-border-strong)]'
                                     }`}
                                 >
@@ -552,7 +564,7 @@ export default function Billing() {
                                                     Current
                                                 </span>
                                             ) : isPro ? (
-                                                <span className="wp-metric-mono text-[10px] px-1.5 py-0.5 rounded bg-violet-500/10 border border-violet-500/30 font-semibold uppercase text-violet-400">
+                                                <span className="wp-metric-mono text-[10px] px-1.5 py-0.5 rounded bg-neutral-500/10 border border-neutral-500/30 font-semibold uppercase text-neutral-400">
                                                     Most popular
                                                 </span>
                                             ) : null}
@@ -588,9 +600,9 @@ export default function Billing() {
                                         onClick={() => {
                                             if (isCurrentPlan) return;
                                             if (isNano) handleDowngrade();
-                                            else handleUpgrade(plan.id);
+                                            else handleUpgrade({planId:plan.id});
                                         }}
-                                        disabled={isCurrentPlan}
+                                        disabled={isCurrentPlan || !billing}
                                         className={`w-full text-xs h-8 rounded-md font-medium transition-colors ${
                                             isCurrentPlan
                                                 ? 'wp-btn wp-btn-secondary opacity-50 cursor-default'
@@ -696,7 +708,7 @@ export default function Billing() {
                                                 key={p.id}
                                                 scope="col"
                                                 className={`p-3 font-medium ${
-                                                    p.id === 'pro' ? 'text-violet-400 bg-violet-500/[0.04]' : 'text-[var(--wp-text-primary)]'
+                                                    p.id === 'pro' ? 'text-neutral-400 bg-neutral-500/[0.04]' : 'text-[var(--wp-text-primary)]'
                                                 }`}
                                             >
                                                 <div>{p.name}</div>
@@ -726,7 +738,7 @@ export default function Billing() {
                                                     </td>
                                                     <td className="p-3">{renderComparisonValue(row.nano)}</td>
                                                     <td className="p-3">{renderComparisonValue(row.lite)}</td>
-                                                    <td className="p-3 bg-violet-500/[0.02]">{renderComparisonValue(row.pro)}</td>
+                                                    <td className="p-3 bg-neutral-500/[0.02]">{renderComparisonValue(row.pro)}</td>
                                                     <td className="p-3">{renderComparisonValue(row.max)}</td>
                                                     <td className="p-3">{renderComparisonValue(row.enterprise)}</td>
                                                 </tr>

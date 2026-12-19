@@ -1,7 +1,8 @@
 import supabase from '../config/supabase.js';
-import { resolveAuthorizedProject } from '../utils/projectAuth.js';
+import { env } from '../config/env.js';
+import { listAccessibleProjects, resolveAuthorizedProject } from '../utils/projectAuth.js';
 import { classifyReferrerSource } from '../services/share.service.js';
-import { getPlanConfig, hasFeature, normalizePlanId } from '../config/plans.js';
+import { policyFor } from '../services/entitlementPolicy.js';
 import usageService from '../services/usage.service.js';
 import asyncHandler from '../utils/asyncHandler.js';
 import AppError from '../errors/AppError.js';
@@ -22,17 +23,18 @@ const FILTER_KEYS = [
   'utm_campaign',
 ];
 
-function parseDateWindow(query = {}, planId = 'nano') {
-  const plan = normalizePlanId(planId);
-  const planRetentionDays = getPlanConfig(plan).limits.retention_days;
+function parseDateWindow(query = {}, user) {
+  const isCloud = env.cloudMode;
+  const planRetentionDays = isCloud ? policyFor(user).limits.retention_days : null;
   const now = new Date();
 
   if (query.startDate || query.endDate) {
-    const start = query.startDate ? new Date(query.startDate) : new Date(now.getTime() - 7 * 86400000);
+    let start = query.startDate ? new Date(query.startDate) : new Date(now.getTime() - 7 * 86400000);
     const end = query.endDate ? new Date(query.endDate) : now;
     if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
       throw AppError.badRequest('Invalid date filter parameters', 'INVALID_DATE_RANGE');
     }
+    if (planRetentionDays) start = new Date(Math.max(start.getTime(), now.getTime() - planRetentionDays * 86400000));
     if (start > end) {
       throw AppError.badRequest('startDate must be before endDate', 'INVALID_DATE_RANGE');
     }
@@ -47,7 +49,7 @@ function parseDateWindow(query = {}, planId = 'nano') {
 
   const range = ['24h', '7d', '30d', '90d'].includes(query.range) ? query.range : '7d';
   const requestedDays = range === '24h' ? 1 : range === '30d' ? 30 : range === '90d' ? 90 : 7;
-  const days = Math.min(requestedDays, planRetentionDays);
+  const days = planRetentionDays ? Math.min(requestedDays, planRetentionDays) : requestedDays;
   const start = new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
 
   return {
@@ -59,8 +61,10 @@ function parseDateWindow(query = {}, planId = 'nano') {
   };
 }
 
-function parseAnalyticsFilters(query = {}, planId = 'nano') {
-  const plan = normalizePlanId(planId);
+function parseAnalyticsFilters(query = {}, user) {
+  const isCloud = env.cloudMode;
+  const policy = policyFor(user);
+  const plan = policy.plan_id;
   const filters = {};
   for (const key of FILTER_KEYS) {
     const raw = query[key];
@@ -69,7 +73,7 @@ function parseAnalyticsFilters(query = {}, planId = 'nano') {
     }
   }
 
-  if (Object.keys(filters).length > 0 && !hasFeature(plan, 'advanced_filters')) {
+  if (isCloud && Object.keys(filters).length > 0 && !policy.features.advanced_filters) {
     throw AppError.forbidden(
       'Advanced analytics filters require Lite or higher.',
       'FEATURE_LOCKED',
@@ -77,7 +81,7 @@ function parseAnalyticsFilters(query = {}, planId = 'nano') {
     );
   }
 
-  if (filters.region && !hasFeature(plan, 'advanced_geo_analytics')) {
+  if (isCloud && filters.region && !policy.features.advanced_geo_analytics) {
     throw AppError.forbidden(
       'Regional geographic filtering requires Lite or higher.',
       'FEATURE_LOCKED',
@@ -254,8 +258,8 @@ async function fetchScopedData(projectId, window) {
 
 export const getOverview = asyncHandler(async (req, res) => {
   const project = await resolveAuthorizedProject(req.params.projectId || req.params.id, req.user.id, 'viewer');
-  const window = parseDateWindow(req.query, req.user.plan);
-  const filters = parseAnalyticsFilters(req.query, req.user.plan);
+  const window = parseDateWindow(req.query, req.user);
+  const filters = parseAnalyticsFilters(req.query, req.user);
 
   const raw = await fetchScopedData(project.id, window);
   const filteredVisitors = raw.visitors.filter((v) => matchesVisitorFilters(v, filters));
@@ -370,8 +374,8 @@ export const getOverview = asyncHandler(async (req, res) => {
 
 export const getPages = asyncHandler(async (req, res) => {
   const project = await resolveAuthorizedProject(req.params.projectId || req.params.id, req.user.id, 'viewer');
-  const window = parseDateWindow(req.query, req.user.plan);
-  const filters = parseAnalyticsFilters(req.query, req.user.plan);
+  const window = parseDateWindow(req.query, req.user);
+  const filters = parseAnalyticsFilters(req.query, req.user);
 
   const raw = await fetchScopedData(project.id, window);
   const visitorMap = new Map(
@@ -400,8 +404,8 @@ export const getPages = asyncHandler(async (req, res) => {
 
 export const getSources = asyncHandler(async (req, res) => {
   const project = await resolveAuthorizedProject(req.params.projectId || req.params.id, req.user.id, 'viewer');
-  const window = parseDateWindow(req.query, req.user.plan);
-  const filters = parseAnalyticsFilters(req.query, req.user.plan);
+  const window = parseDateWindow(req.query, req.user);
+  const filters = parseAnalyticsFilters(req.query, req.user);
 
   const raw = await fetchScopedData(project.id, window);
   const sourceRows = (raw.sessions.length > 0 ? raw.sessions : raw.visitors).filter((r) =>
@@ -450,9 +454,9 @@ export const getSources = asyncHandler(async (req, res) => {
 
 export const getCountries = asyncHandler(async (req, res) => {
   const project = await resolveAuthorizedProject(req.params.projectId || req.params.id, req.user.id, 'viewer');
-  const window = parseDateWindow(req.query, req.user.plan);
-  const filters = parseAnalyticsFilters(req.query, req.user.plan);
-  const plan = normalizePlanId(req.user.plan || 'nano');
+  const window = parseDateWindow(req.query, req.user);
+  const filters = parseAnalyticsFilters(req.query, req.user);
+  const policy = policyFor(req.user);
 
   const raw = await fetchScopedData(project.id, window);
   const visitors = raw.visitors.filter((v) => matchesVisitorFilters(v, filters));
@@ -470,7 +474,7 @@ export const getCountries = asyncHandler(async (req, res) => {
     }
     countryMap.get(countryName).visitors += 1;
 
-    if (hasFeature(plan, 'advanced_geo_analytics') && v.region) {
+    if ((!env.cloudMode || policy.features.advanced_geo_analytics) && v.region) {
       const regKey = `${countryName}:${v.region}`;
       if (!regionMap.has(regKey)) {
         regionMap.set(regKey, { region: v.region, country: countryName, visitors: 0 });
@@ -486,7 +490,7 @@ export const getCountries = asyncHandler(async (req, res) => {
       share: total > 0 ? Math.round((c.visitors / total) * 1000) / 10 : 0,
     }));
 
-  const regions = hasFeature(plan, 'advanced_geo_analytics')
+  const regions = !env.cloudMode || policy.features.advanced_geo_analytics
     ? Array.from(regionMap.values())
         .sort((a, b) => b.visitors - a.visitors)
         .map((r) => ({
@@ -507,8 +511,8 @@ export const getCountries = asyncHandler(async (req, res) => {
 
 export const getDevices = asyncHandler(async (req, res) => {
   const project = await resolveAuthorizedProject(req.params.projectId || req.params.id, req.user.id, 'viewer');
-  const window = parseDateWindow(req.query, req.user.plan);
-  const filters = parseAnalyticsFilters(req.query, req.user.plan);
+  const window = parseDateWindow(req.query, req.user);
+  const filters = parseAnalyticsFilters(req.query, req.user);
 
   const raw = await fetchScopedData(project.id, window);
   const visitors = raw.visitors.filter((v) => matchesVisitorFilters(v, filters));
@@ -549,8 +553,8 @@ export const getDevices = asyncHandler(async (req, res) => {
 
 export const getGlobeAnalyze = asyncHandler(async (req, res) => {
   const projectId = req.params.projectId || req.params.id || req.query.projectId || null;
-  const window = parseDateWindow(req.query, req.user.plan);
-  const filters = parseAnalyticsFilters(req.query, req.user.plan);
+  const window = parseDateWindow(req.query, req.user);
+  const filters = parseAnalyticsFilters(req.query, req.user);
 
   if (projectId) {
     await resolveAuthorizedProject(projectId, req.user.id, 'viewer');
@@ -601,26 +605,26 @@ export const exportProjectAnalytics = asyncHandler(async (req, res) => {
   const project = await resolveAuthorizedProject(req.params.projectId || req.params.id, req.user.id, 'viewer');
   const format = String(req.query.format || 'csv').toLowerCase();
   const exportType = String(req.query.type || 'pages').toLowerCase();
-  const plan = normalizePlanId(req.user.plan || 'nano');
+  const policy = policyFor(req.user);
 
-  if (format === 'pdf' && !hasFeature(plan, 'pdf_export')) {
+  if (env.cloudMode && format === 'pdf' && !policy.features.pdf_export) {
     throw AppError.forbidden('PDF exports are not available on your current plan.', 'FEATURE_LOCKED', {
       feature: 'pdf_export',
-      plan,
+      plan: policy.plan_id,
       upgradeRequired: true,
     });
   }
 
-  if (format !== 'pdf' && !hasFeature(plan, 'csv_export')) {
+  if (env.cloudMode && format !== 'pdf' && !policy.features.csv_export) {
     throw AppError.forbidden('CSV exports are not available on the Nano plan.', 'FEATURE_LOCKED', {
       feature: 'csv_export',
-      plan,
+      plan: policy.plan_id,
       upgradeRequired: true,
     });
   }
 
-  const window = parseDateWindow(req.query, req.user.plan);
-  const filters = parseAnalyticsFilters(req.query, req.user.plan);
+  const window = parseDateWindow(req.query, req.user);
+  const filters = parseAnalyticsFilters(req.query, req.user);
   const raw = await fetchScopedData(project.id, window);
   const visitors = raw.visitors.filter((v) => matchesVisitorFilters(v, filters));
   const visitorMap = new Map(visitors.map((v) => [v.id, v]));
@@ -723,8 +727,8 @@ export const exportProjectAnalytics = asyncHandler(async (req, res) => {
 });
 
 export const getOrganizationAnalytics = asyncHandler(async (req, res) => {
-  const plan = normalizePlanId(req.user?.plan || 'nano');
-  if (!['max', 'enterprise'].includes(plan)) {
+  const plan = policyFor(req.user).plan_id;
+  if (env.cloudMode && !policyFor(req.user).features.organization_analytics) {
     throw AppError.forbidden(
       'Organization-wide analytics require the Max plan.',
       'FEATURE_LOCKED',
@@ -732,35 +736,10 @@ export const getOrganizationAnalytics = asyncHandler(async (req, res) => {
     );
   }
 
-  const window = parseDateWindow(req.query, plan);
-  const filters = parseAnalyticsFilters(req.query, plan);
+  const window = parseDateWindow(req.query, req.user);
+  const filters = parseAnalyticsFilters(req.query, req.user);
 
-  // Resolve only projects owned by or shared with req.user.id (no cross-account leakage)
-  const [{ data: ownedProjects }, { data: memberRows }] = await Promise.all([
-    supabase.from('projects').select('id, name, tracking_id, user_id, owner_id').eq('user_id', req.user.id),
-    supabase.from('project_members').select('project_id, status').eq('user_id', req.user.id),
-  ]);
-
-  const memberProjectIds = (memberRows || [])
-    .filter((m) => !m.status || m.status === 'active')
-    .map((m) => m.project_id);
-
-  let sharedProjects = [];
-  if (memberProjectIds.length > 0) {
-    const { data } = await supabase
-      .from('projects')
-      .select('id, name, tracking_id, user_id, owner_id')
-      .in('id', memberProjectIds);
-    sharedProjects = data || [];
-  }
-
-  const projectMap = new Map();
-  [...(ownedProjects || []), ...sharedProjects].forEach((p) => {
-    if (p?.id && !projectMap.has(p.id)) {
-      projectMap.set(p.id, p);
-    }
-  });
-  const authorizedProjects = Array.from(projectMap.values());
+  const authorizedProjects = await listAccessibleProjects(req.user.id);
 
   let totalPageViews = 0;
   let totalSessions = 0;

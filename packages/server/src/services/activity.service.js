@@ -1,4 +1,5 @@
 import supabase from '../config/supabase.js';
+import { emitProjectActivity } from '../socket/projectRooms.js';
 import crypto from 'crypto';
 
 class ActivityLogService {
@@ -81,7 +82,7 @@ class ActivityLogService {
             // 3. Emit real-time event
             if (global.io) {
                 // Emit to project room
-                global.io.to(`project_${projectId}`).emit('activity_new', finalLog);
+                await emitProjectActivity(global.io, projectId, finalLog);
 
                 // Also emit to user room for global view
                 this.emitRealTimeUpdate(projectId, finalLog);
@@ -162,7 +163,7 @@ class ActivityLogService {
     /**
      * Get logs for a project or all projects for a user
      */
-    static async getLogs(projectId, userId, { page = 1, limit = 20, search = '', type = 'all', days = '30d' }) {
+    static async getLogs(projectId, userId, { page = 1, limit = 20, search = '', type = 'all', days = '30d', excludeInvitations = false }) {
         try {
             // 1. Calculate 30-day window (Strictly enforced)
             const thirtyDaysAgo = new Date();
@@ -191,6 +192,11 @@ class ActivityLogService {
                 } else {
                     return { logs: [], total: 0, page, totalPages: 0 };
                 }
+            }
+
+            // Older invitation activity embeds addresses in free text. Exclude it before search and counts.
+            if (excludeInvitations) {
+                query = query.not('action', 'in', '(team.invitation_created,team.invitation_accepted)');
             }
 
             // Apply filters

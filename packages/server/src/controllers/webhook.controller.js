@@ -119,7 +119,7 @@ export const triggerWebhookTest = asyncHandler(async (req, res) => {
 
   const { data: webhook } = await supabase
     .from('webhooks')
-    .select('*')
+    .select('id, project_id, url, secret_hash, is_active, events')
     .eq('id', webhookId)
     .eq('project_id', project.id)
     .maybeSingle();

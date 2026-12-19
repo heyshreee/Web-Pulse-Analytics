@@ -5,7 +5,7 @@ import { runtimeConfig } from '../src/config/runtime.js';
 import { windowStore } from '../src/services/windowStore.js';
 
 const config = {
-  NODE_ENV: 'production', WP_RUNTIME: 'vercel-functions', VERCEL: '1', VERCEL_ENV: 'production',
+  NODE_ENV: 'production', CLOUD_MODE: 'true', WP_RUNTIME: 'vercel-functions', VERCEL: '1', VERCEL_ENV: 'production',
   FRONTEND_URL: 'https://app.webpulseanalytics.tech', BACKEND_URL: 'https://api.webpulseanalytics.tech',
   SUPABASE_URL: 'https://example.supabase.co', WP_SOCKET_REDIS_URL: 'rediss://cache.example.org',
   WP_REDIS_REST_URL: 'https://cache.example.org', WP_REDIS_REST_TOKEN: 'dummy',

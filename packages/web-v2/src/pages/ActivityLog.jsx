@@ -1,3 +1,4 @@
+import { useDeployment } from '../context/deployment';
 import { useState, useEffect, useCallback } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import {
@@ -10,6 +11,8 @@ import Spinner from '../components/Spinner';
 
 export default function ActivityLog() {
     const { project, socket, usageStats } = useOutletContext();
+    const { community, billing } = useDeployment();
+    const liveLogs = community || usageStats?.liveLogs;
     const [logs, setLogs] = useState([]);
     const [loading, setLoading] = useState(true);
     const [search, setSearch] = useState('');
@@ -46,7 +49,7 @@ export default function ActivityLog() {
     }, [projectId, page, search, eventType, timeRange, showToast]);
 
     useEffect(() => {
-        if (project?.id && socket && usageStats?.liveLogs) {
+        if (project?.id && socket && liveLogs) {
             loadLogs();
 
             // The server rechecks membership on every new connection.
@@ -60,7 +63,7 @@ export default function ActivityLog() {
 
             // Listen for new activity logs
             const handleNewLog = (newLog) => {
-                if (usageStats?.liveLogs) {
+                if (liveLogs) {
                     console.log('New Live Activity Log:', newLog);
                 }
                 // Only add if we're on page 1 and filters match
@@ -80,7 +83,7 @@ export default function ActivityLog() {
         } else if (project?.id) {
             loadLogs();
         }
-    }, [project?.id, page, socket, usageStats?.liveLogs, loadLogs]);
+    }, [project?.id, page, socket, liveLogs, loadLogs]);
 
     const getIcon = (action) => {
         if (action.includes('API Key')) return <Key className="h-4 w-4 text-blue-500" />;
@@ -106,7 +109,7 @@ export default function ActivityLog() {
     };
 
     const handleExport = () => {
-        const headers = ['Timestamp', 'Event Type', 'Resource', 'Method', 'Status Code', 'Latency (ms)', 'IP Address', 'Country', 'City', 'User Agent', 'Request ID', 'Plan', 'Status'];
+        const headers = ['Timestamp', 'Event Type', 'Resource', 'Method', 'Status Code', 'Latency (ms)', 'IP Address', 'Country', 'City', 'User Agent', 'Request ID', ...(community ? [] : ['Plan']), 'Status'];
         const csvContent = [
             headers.join(','),
             ...logs.map(log => [
@@ -121,7 +124,7 @@ export default function ActivityLog() {
                 log.city || 'Unknown',
                 `"${log.user_agent || 'N/A'}"`,
                 log.request_id || 'N/A',
-                log.plan || 'free',
+                ...(community ? [] : [log.plan || 'free']),
                 log.status
             ].join(','))
         ].join('\n');
@@ -199,11 +202,11 @@ export default function ActivityLog() {
 
             {/* Table */}
             <div className="card overflow-hidden relative">
-                {(!usageStats?.liveLogs && usageStats?.plan) && (
+                {(billing && !liveLogs && usageStats?.plan) && (
                     <div className="absolute inset-0 z-10 backdrop-blur-[2px] bg-slate-50/40 dark:bg-slate-950/40 flex items-center justify-center p-6 text-center">
                         <div className="max-w-sm card card-pad p-8">
-                            <div className="w-16 h-16 bg-violet-50 dark:bg-violet-500/10 rounded-full flex items-center justify-center mx-auto mb-4 border border-violet-100 dark:border-violet-500/20">
-                                <Lock className="h-8 w-8 text-violet-600 dark:text-violet-400" />
+                            <div className="w-16 h-16 bg-neutral-50 dark:bg-neutral-500/10 rounded-full flex items-center justify-center mx-auto mb-4 border border-neutral-100 dark:border-neutral-500/20">
+                                <Lock className="h-8 w-8 text-neutral-600 dark:text-neutral-400" />
                             </div>
                             <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-2">Live Logs are Pro</h3>
                             <p className="text-slate-500 dark:text-slate-400 text-sm mb-6 font-medium">
@@ -230,7 +233,7 @@ export default function ActivityLog() {
                                 <th className="px-4 py-3">Method/Status</th>
                                 <th className="px-4 py-3">Latency</th>
                                 <th className="px-4 py-3">Location/IP</th>
-                                <th className="px-4 py-3">Plan</th>
+                                {!community && <th className="px-4 py-3">Plan</th>}
                                 <th className="px-4 py-3 text-right">Status</th>
                             </tr>
                         </thead>
@@ -307,7 +310,7 @@ export default function ActivityLog() {
                                         </td>
                                         <td className="px-4 py-3">
                                             <div className="flex items-center gap-2">
-                                                <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${log.http_method === 'GET' ? 'bg-violet-500/10 text-violet-600 dark:text-violet-400' :
+                                                <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${log.http_method === 'GET' ? 'bg-neutral-500/10 text-neutral-600 dark:text-neutral-400' :
                                                     log.http_method === 'POST' ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' :
                                                         'bg-slate-500/10 text-slate-500 dark:text-slate-400'
                                                     }`}>
@@ -334,9 +337,9 @@ export default function ActivityLog() {
                                                 {log.ip_address}
                                             </div>
                                         </td>
-                                        <td className="px-4 py-3">
+                                        {!community && <td className="px-4 py-3">
                                             <span className="text-[10px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider">{log.plan || 'free'}</span>
-                                        </td>
+                                        </td>}
                                         <td className="px-4 py-3 text-right">
                                             {getStatusBadge(log.status)}
                                         </td>
@@ -375,7 +378,7 @@ export default function ActivityLog() {
                                         key={p}
                                         onClick={() => setPage(p)}
                                         className={`w-9 h-9 rounded-lg text-sm font-semibold transition-all ${page === p
-                                            ? 'bg-slate-900 dark:bg-violet-500 text-white shadow-sm'
+                                            ? 'bg-slate-900 dark:bg-neutral-500 text-white shadow-sm'
                                             : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white shadow-sm'
                                             }`}
                                     >

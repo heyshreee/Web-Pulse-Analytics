@@ -1,7 +1,9 @@
+import { hitRpc, listRpc, projectRpc } from './quota-fixtures.js';
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 
 process.env.NODE_ENV = 'test';
+process.env.CLOUD_MODE = 'true';
 process.env.JWT_SECRET = 'test-only-secret';
 process.env.SUPABASE_URL = 'https://example.supabase.co';
 process.env.SUPABASE_SERVICE_KEY = 'test-only-service-key';
@@ -186,7 +188,10 @@ function createMaxDb() {
   }
 
   function rpc(fnName, args) {
-    if (fnName === 'consume_monthly_event_quota') {
+    if (fnName === 'list_accessible_projects') return listRpc(tables, args);
+    if (fnName === 'create_project_with_quota') return projectRpc(tables, args);
+    if (fnName === 'record_analytics_hit') return hitRpc(tables, args);
+    if (fnName === 'consume_monthly_event_quota_v2') {
       const userProjects = tables.projects.filter((p) => p.user_id === args.p_user_id).map((p) => p.id);
       const totalBefore = tables.usages
         .filter((u) => userProjects.includes(u.project_id) && u.month === args.p_month)

@@ -95,8 +95,8 @@ test('lazy-loaded Google OAuth and Cloudinary modules resolve cleanly and fail s
 
 test('lazy-loaded Razorpay respects env configuration and instantiates cleanly with test keys', async () => {
   const { default: razorpayClient } = await import('../src/config/razorpay.js');
-  const hasKeys = Boolean(process.env.RAZORPAY_KEY_ID?.trim() && process.env.RAZORPAY_KEY_SECRET?.trim());
-  if (hasKeys) {
+  const { env } = await import('../src/config/env.js');
+  if (env.deployment.billingEnabled) {
     assert.equal(typeof razorpayClient?.orders?.create, 'function');
   } else {
     assert.equal(razorpayClient, null);

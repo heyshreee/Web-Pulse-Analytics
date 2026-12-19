@@ -46,9 +46,9 @@ export default function Projects() {
     loadStats();
   }, [loadStats]);
 
-  const handleSelect = (id) => {
-    setSelectedProjectId(id);
-    navigate('/dashboard');
+  const handleSelect = (project) => {
+    setSelectedProjectId(project.id);
+    navigate(project.isOwner === false ? '/dashboard/projects/' + project.id : '/dashboard');
   };
 
   const handleDelete = async (id, name) => {
@@ -116,10 +116,11 @@ export default function Projects() {
         <div className="project-grid mt-4">
           {projects.map((p) => {
             const overview = statsMap[p.id];
-            const views = overview?.current_month_views || overview?.total_views || p.views || 0;
+            const views = overview?.current_month_views ?? overview?.total_views ?? p.views ?? 0;
             const hasData = views > 0 || p.installed;
 
-            const domain = p.allowed_origins || p.domain || p.url || 'No domain configured';
+            const origins = Array.isArray(p.allowed_origins) ? p.allowed_origins.join(', ') : p.allowed_origins;
+            const domain = origins || p.domain || p.url || 'No domain configured';
 
             return (
               <section
@@ -132,8 +133,9 @@ export default function Projects() {
                   </span>
                   <div className="card-head-text flex-1 min-w-0">
                     <h2 className="card-title truncate text-base font-semibold">{p.name}</h2>
+                    {p.isOwner === false && <p className="text-xs">Shared · {p.memberRole}</p>}
                     <p className="card-sub truncate text-xs">
-                      {domain.replace(/^https?:\/\//, '')} · Production
+                      {domain.replace(/^https?:\/\//, '')}{p.env ? ' · ' + p.env : ''}
                     </p>
                   </div>
                   <div className="card-actions shrink-0">
@@ -159,7 +161,7 @@ export default function Projects() {
                   <div>
                     <span className="project-stat-label">Visitors</span>
                     <span className="project-stat-value font-mono">
-                      {fmtInt(overview?.unique_visitors || Math.round(views * 0.65))}
+                      {overview?.unique_visitors == null ? '—' : fmtInt(overview.unique_visitors)}
                     </span>
                   </div>
                   <div>
@@ -171,7 +173,7 @@ export default function Projects() {
                   <div>
                     <span className="project-stat-label">Last activity</span>
                     <span className="project-stat-value text-xs font-normal">
-                      {hasData ? 'Active recently' : 'Not receiving data'}
+                      {p.last_activity_at ? new Date(p.last_activity_at).toLocaleDateString() : '—'}
                     </span>
                   </div>
                 </div>
@@ -180,14 +182,16 @@ export default function Projects() {
                   <button
                     type="button"
                     className="btn btn--outline btn--sm"
-                    onClick={() => handleSelect(p.id)}
+                    onClick={() => handleSelect(p)}
                   >
                     <Icon name="dashboard" size={14} />
                     View analytics
                   </button>
+                  {p.isOwner !== false && <>
                   <button
                     type="button"
                     className="btn btn--ghost btn--sm"
+                    disabled={!p.tracking_id && !p.trackingId}
                     onClick={() => openInstallSnippet(p)}
                   >
                     <Icon name="code" size={14} />
@@ -201,6 +205,7 @@ export default function Projects() {
                   >
                     <Icon name="trash" size={14} />
                   </button>
+                  </>}
                 </div>
               </section>
             );
