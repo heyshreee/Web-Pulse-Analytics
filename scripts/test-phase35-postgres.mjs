@@ -20,8 +20,15 @@ await new Promise((resolve) => probe.listen(0, host, resolve));
 const { port } = probe.address();
 await new Promise((resolve) => probe.close(resolve));
 const pools = [];
+const clientEndings = new Set();
 function pool(database) {
   const db = new Pool({ database, host, port, password, user: 'postgres', ssl: false, max: 24 });
+  // A pool can forget a removed client while its socket is still closing.
+  db.on('connect', (client) => {
+    const ended = new Promise((resolve) => client.once('end', resolve));
+    clientEndings.add(ended);
+    ended.then(() => clientEndings.delete(ended));
+  });
   pools.push(db);
   return db;
 }
@@ -34,6 +41,7 @@ const run = (exe, ...args) =>
 let started = false;
 async function cleanup() {
   await Promise.all(pools.map((db) => db.end()));
+  await Promise.all(clientEndings);
   if (started) run('pg_ctl', '-D', dir, '-m', 'fast', '-w', 'stop');
   rmSync(temp, { recursive: true, force: true });
 }

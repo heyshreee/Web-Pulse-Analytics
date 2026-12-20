@@ -32,6 +32,10 @@ GitHub review flagged a synthetic payment identifier, raw exception messages in 
 
 Read-only checks on 20 December confirmed that production still lacked the accounting columns, sharing flag, Alpha ledger and password trigger. The owner authorized Git operations, backup and isolated rehearsal. Production database changes and a write pause require separate approval.
 
+[PR #141](https://github.com/heyshreee/Web-Pulse-Analytics/pull/141) passed all 15 checks and merged into development as `3992786`. Both local browser audits passed again on the reviewed tree with 37 steps, 462 samples, 137 screenshots and 60 accessibility scans. The first [release PR run](https://github.com/heyshreee/Web-Pulse-Analytics/actions/runs/50641773607) reported an asynchronous connection termination after a PostgreSQL subtest. The harness now waits for client end events before stopping PostgreSQL. All 45 tests passed three times on Windows and once on Linux after that correction.
+
+Production contains duplicate monthly usage buckets. The rehearsal must compare every project and month and verify the restricted archive. The Free plan had no scheduled backup and local CLI authentication was unavailable. The owner chose to continue Git verification with backup blocked. The synthetic restore tests do not verify production recoverability.
+
 ## Historical executive summary
 
 - **Self-host Community:** **PARTIALLY VERIFIED** (all local builds, lint, typecheck, and 131/131 server tests pass; prior 11-container Docker acceptance run passed in `flow11.log`; current host lacks an installed Docker daemon and real personal mailbox/public DNS/real Google consent remain external manual checks).
