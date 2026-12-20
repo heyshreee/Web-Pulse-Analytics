@@ -7,6 +7,7 @@ import { Deployment, capabilities, canManageBilling, canUseTelegram } from '../s
 import { ToastProvider } from '../src/context/ToastProvider';
 import PromotionPanel from '../src/components/PromotionPanel';
 import Settings from '../src/pages/Settings';
+import { InstanceDetails } from '../src/components/InstanceStatus';
 import Admin from '../src/pages/Admin';
 import IntegrationTab from '../src/components/project/tabs/IntegrationTab';
 import { validateFrontend } from '../../../scripts/frontend-environment.mjs';
@@ -39,6 +40,25 @@ test('Community settings omit commercial tabs and integration has no fallback do
   );
   expect(html).toContain('https://collector.example.test');
   expect(html).not.toMatch(/Infinity|0 \/ 3|api\.webpulseanalytics\.tech/);
+});
+
+test('only Community shows instance settings and reports real usage without invented defaults', () => {
+  expect(render(community, <Settings />)).toContain('>Instance<');
+  for (const deployment of [enabled, held, capabilities(null)]) {
+    expect(render(deployment, <Settings />)).not.toContain('>Instance<');
+  }
+  expect(render(community, <InstanceDetails usage={{ edition: 'cloud' }} />)).toBe('');
+  const summary = render(community, <InstanceDetails usage={{ edition: 'community', projectCount: 0, totalViews: 74 }} />);
+  expect(summary).toContain('>0<');
+  expect(summary).toContain('>74<');
+  expect(summary).toContain('>—<');
+  expect(summary).toContain('projects you own');
+  expect(summary).not.toContain('Instance totals');
+  const admin = render(community, <InstanceDetails usage={{
+    edition: 'community', instance: { accounts: 2, projects: 3 },
+  }} />);
+  expect(admin).toContain('2 accounts');
+  expect(admin).toContain('3 projects');
 });
 
 test('admin and checkout controls fail closed on missing, held or Community configuration', () => {

@@ -15,6 +15,7 @@
     "dev:v1": "npm --workspace=webpulse-v1 run dev",
     "dev:v2": "npm --workspace=webpulse-v2 run dev -- --port 5175",
     "dev:marketing": "npm --workspace=webpulse-marketing run dev",
+    "dev:isolated": "node scripts/dev-isolated.mjs",
     "dev:server": "npm --workspace=@webpulse/server run dev",
     "dev:backend": "npm run dev:server",
     "start:server": "npm --workspace=@webpulse/server run start",

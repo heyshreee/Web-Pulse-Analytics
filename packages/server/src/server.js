@@ -48,7 +48,7 @@ setupVisitorSocket(io);
 
 let stopCleanup;
 export default server;
-if (process.env.WP_RUNTIME !== 'vercel-functions') server.listen(env.port, () => {
+if (process.env.WP_RUNTIME !== 'vercel-functions') server.listen(env.port, process.env.NODE_ENV === 'test' && process.env.WP_LOOPBACK_ONLY === 'true' ? '127.0.0.1' : undefined, () => {
   console.log('Server running on port %d', env.port);
   if (runtime.cleanup === 'inline') stopCleanup = scheduleCleanup();
 });

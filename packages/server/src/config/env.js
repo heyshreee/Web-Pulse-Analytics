@@ -7,16 +7,17 @@ import dotenv from 'dotenv';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CANONICAL_DOMAINS, DEFAULT_DEV_PORTS, DEFAULT_DEV_URLS } from '@webpulse/constants';
-import { getPublicConfig, parseDeploymentConfig } from './deployment.js';
+import { getPublicConfig, normalizeDeploymentEnv, parseDeploymentConfig } from './deployment.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 if (process.env.NODE_ENV !== 'test') {
   dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 }
 
+const config = normalizeDeploymentEnv(process.env);
 const read = (key, required = false) => {
-  const value = process.env[key];
-  if (required && (value === undefined || value === '')) {
+  const value = config[key];
+  if (required && !value?.trim()) {
     throw new Error(`Missing required environment variable: ${key}`);
   }
   return value;
@@ -60,7 +61,7 @@ export const env = {
   // variables remain supported for existing deployments.
   frontendUrls: [
     ...splitOrigins(process.env.FRONTEND_URLS),
-    ...splitOrigins(process.env.FRONTEND_URL),
+    ...splitOrigins(config.FRONTEND_URL),
     ...splitOrigins(process.env.V1_FRONTEND_URL),
     ...splitOrigins(process.env.V2_FRONTEND_URL),
     ...splitOrigins(process.env.MARKETING_FRONTEND_URL),

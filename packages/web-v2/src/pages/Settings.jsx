@@ -13,11 +13,14 @@ import AlertsSection from '../components/settings/AlertsSection';
 import IntegrationsSection from '../components/settings/IntegrationsSection';
 import AccountSection from '../components/settings/AccountSection';
 import DangerSection from '../components/settings/DangerSection';
+import Organizations from '../components/settings/Organizations';
+import { useDeployment } from '../context/deployment';
 
 const SECTIONS = [
   { id: 'general', label: 'General', icon: 'sliders' },
   { id: 'tracking', label: 'Tracking & Installation', icon: 'code' },
   { id: 'team', label: 'Team & Permissions', icon: 'users' },
+  { id: 'organizations', label: 'Organizations', icon: 'users' },
   { id: 'privacy', label: 'Data & Privacy', icon: 'shield' },
   { id: 'alerts', label: 'Alerts & Notifications', icon: 'bell' },
   { id: 'integrations', label: 'Integrations & API', icon: 'link' },
@@ -36,6 +39,7 @@ const PROJECT_SCOPED = new Set([
 ]);
 
 export default function Settings() {
+  const { cloud } = useDeployment();
   const { tab } = useParams();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -131,7 +135,7 @@ export default function Settings() {
 
       <div className="settings-layout mt-4">
         <nav className="settings-nav" aria-label="Settings sections">
-          {SECTIONS.map((s) => (
+          {SECTIONS.filter(s => s.id !== 'organizations' || cloud).map((s) => (
             <button
               key={s.id}
               type="button"
@@ -168,7 +172,11 @@ export default function Settings() {
             </>
           )}
 
-          {activeSection === 'account' && <AccountSection user={user} loadUser={loadUser} />}
+          {cloud && activeSection === 'organizations' && (
+            <Organizations key={user?.id} userId={user?.id} projects={projects} />
+          )}
+          {(activeSection === 'account' || (!cloud && activeSection === 'organizations')) &&
+            <AccountSection user={user} loadUser={loadUser} />}
         </div>
       </div>
     </div>

@@ -12,6 +12,7 @@ test('SPA fallback excludes SDK and assets even when the file is missing', () =>
     expect(routesToHtml(path)).toBe(false);
   }
   expect(routesToHtml('/docs/getting-started')).toBe(true);
+  expect(routesToHtml('/docs/deployment')).toBe(true);
 });
 
 const preview = {
