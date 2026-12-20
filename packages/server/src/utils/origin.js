@@ -138,7 +138,7 @@ export async function verifyOriginFile(origin, token, fetcher = globalThis.fetch
       });
       if (res && res.ok) {
         const body = (await res.text()).trim();
-        if (body === expectedContent || body === token || body.includes(expectedContent)) {
+        if (body === expectedContent || body === token) {
           return { verified: true, url };
         }
       }

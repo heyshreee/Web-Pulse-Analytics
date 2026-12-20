@@ -91,7 +91,7 @@ export default function Sidebar({ user, plan = 'free', onLogout }) {
   return (
     <aside className="sidebar" aria-label="Application sidebar">
       <div className="sidebar-head">
-        <NavLink to="/dashboard" className="brand" aria-label="WebPulse Home">
+        <NavLink to="/dashboard" className="brand">
           <Icon name="brand" size={30} className="rounded-lg ring-1 ring-white/20" />
           <span className="brand-text">
             <span className="brand-name flex items-center gap-1.5">

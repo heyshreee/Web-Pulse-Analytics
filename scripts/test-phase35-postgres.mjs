@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { createServer } from 'node:net';
+import './acceptance/local-environment.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
@@ -19,8 +20,15 @@ await new Promise((resolve) => probe.listen(0, host, resolve));
 const { port } = probe.address();
 await new Promise((resolve) => probe.close(resolve));
 const pools = [];
+const clientEndings = new Set();
 function pool(database) {
   const db = new Pool({ database, host, port, password, user: 'postgres', ssl: false, max: 24 });
+  // A pool can forget a removed client while its socket is still closing.
+  db.on('connect', (client) => {
+    const ended = new Promise((resolve) => client.once('end', resolve));
+    clientEndings.add(ended);
+    ended.then(() => clientEndings.delete(ended));
+  });
   pools.push(db);
   return db;
 }
@@ -33,6 +41,7 @@ const run = (exe, ...args) =>
 let started = false;
 async function cleanup() {
   await Promise.all(pools.map((db) => db.end()));
+  await Promise.all(clientEndings);
   if (started) run('pg_ctl', '-D', dir, '-m', 'fast', '-w', 'stop');
   rmSync(temp, { recursive: true, force: true });
 }
@@ -70,6 +79,7 @@ test('disposable PostgreSQL', async (t) => {
   await root.query('create role anon; create role authenticated; create role service_role bypassrls');
   const read = (file) => readFileSync(new URL('../supabase/' + file, import.meta.url), 'utf8');
   const full = read('development_full_schema.sql');
+  const legacyRepair = read('migrations/20261219101752_reconcile_legacy_accounting.sql');
   const community = pool('community'),
     cloud = pool('cloud'),
     upgrade = pool('upgrade');
@@ -101,6 +111,8 @@ test('disposable PostgreSQL', async (t) => {
                 // Simulate an installation that inherited broad grants before the upgrade.
                 'grant all on users,user_sessions,projects,project_members,project_invitations,api_keys to anon,authenticated',
                 read('migrations/20261219000001_server_access_permissions.sql'),
+                legacyRepair,
+                read('migrations/20261220070800_revoke_sessions_on_password_change.sql'),
               ];
       for (const [i, sql] of scripts.entries()) {
         if (name === 'upgrade' && i === 1) {
@@ -109,6 +121,32 @@ test('disposable PostgreSQL', async (t) => {
           select id,'existing-session',now()+interval '1 day' from users;
           insert into projects(user_id,owner_id,name,tracking_id) select id,id,'existing','trk_existing' from users;
           insert into usages(project_id,month,views) select id,'2026-11',37 from projects;`);
+        }
+        if (sql === legacyRepair) {
+          // The original hosted tables predate the bootstrap. The RPCs install
+          // successfully against these tables, but their first invocation fails.
+          await db.query(`
+            alter table projects drop column is_public_shared;
+            drop table alpha_feature_usage;
+            alter table plans drop column allowed_origins_limit;
+            alter table counters drop column key;
+            drop index idx_usages_project_month_unique;
+            alter table usages drop column user_id, drop column count, drop column period;
+            update usages set views=30;
+            insert into usages(project_id,month,views) select id,'2026-11',7 from projects;
+            insert into counters(project_id,count) select id,37 from projects;
+          `);
+          await assert.rejects(db.query(`select consume_monthly_event_quota_v2(
+            user_id,id,'2026-11',100,'legacy-event',true) from projects`), { code: '42703' });
+          await assert.rejects(db.query(`select create_project_with_quota(
+            user_id,'another','trk_another',null,null,true) from projects`), { code: '42703' });
+          // A late counter conflict must undo even the earlier usage consolidation.
+          const extra = await row(db, 'insert into counters(project_id,count) select id,1 from projects returning id');
+          await assert.rejects(db.query(legacyRepair), { code: '23505' });
+          assert.deepEqual(await row(db, `select count(*)::int n, sum(views)::int total,
+            to_regclass('public.usage_merge_history') as archive from usages`),
+          { n: 2, total: 37, archive: null });
+          await db.query('delete from counters where id=$1', [extra.id]);
         }
         try {
           await db.query(sql);
@@ -125,6 +163,22 @@ test('disposable PostgreSQL', async (t) => {
       }
       await db.query(read('../scripts/acceptance/permissions.sql'));
       if (name === 'upgrade') {
+        assert.equal((await row(db, `select relrowsecurity and
+          has_table_privilege('service_role',oid,'INSERT') and
+          not has_table_privilege('anon',oid,'SELECT,INSERT') as protected
+          from pg_class where oid='public.alpha_feature_usage'::regclass`)).protected, true);
+        assert.equal((await row(db, 'select count(*)::int n from usages')).n, 1);
+        assert.deepEqual(await row(db, `select u.count, u.period, c.key, c.count as counter,
+          u.user_id = p.user_id as correct_owner, p.is_public_shared
+          from usages u join projects p on p.id=u.project_id join counters c on c.project_id=p.id`),
+        { count: '37', period: '2026-11', key: 'visits', counter: '37', correct_owner: true, is_public_shared: false });
+        assert.deepEqual(await row(db, `select count(*)::int n, sum((original_row->>'views')::int)::int total
+          from usage_merge_history`), { n: 2, total: 37 });
+        for (const role of ['anon', 'authenticated', 'service_role']) {
+          assert.equal((await row(db, "select has_table_privilege($1,'usage_merge_history','SELECT') allowed", role)).allowed, false);
+        }
+        await assert.rejects(db.query(`insert into usages(project_id,month,views)
+          select id,'2026-11',1 from projects`), { code: '23505' });
         const existing = await row(
           db,
           `select u.plan,s.token_id,x.views,u.custom_limits from users u
@@ -137,6 +191,39 @@ test('disposable PostgreSQL', async (t) => {
           views: '37',
           custom_limits: null,
         });
+      }
+    });
+  }
+  for (const [name, db] of Object.entries({ community, cloud, upgrade })) {
+    await t.test(name + ' password change rolls back on failed revocation and preserves unrelated sessions', async () => {
+      const client = await db.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query(`INSERT INTO users(email,password_hash) VALUES ('change@example.test','old'), ('peer@example.test','old');
+          INSERT INTO user_sessions(user_id,token_id,purpose,expires_at)
+          SELECT id,email || purpose,purpose,now()+interval '1 hour' FROM users
+          CROSS JOIN (VALUES ('session'),('password_reset')) AS kinds(purpose)
+          WHERE email IN ('change@example.test','peer@example.test');
+          CREATE FUNCTION pg_temp.reject_revoke() RETURNS trigger LANGUAGE plpgsql AS $$
+            BEGIN RAISE EXCEPTION 'test revocation failure'; END $$;
+          CREATE TRIGGER reject_revoke BEFORE UPDATE OF revoked_at ON user_sessions
+            FOR EACH ROW EXECUTE FUNCTION pg_temp.reject_revoke();
+          SET LOCAL ROLE service_role;
+          UPDATE users SET password_hash=password_hash WHERE email='change@example.test';
+          SAVEPOINT guard`);
+        const change = "UPDATE users SET password_hash='new' WHERE email='change@example.test'";
+        await assert.rejects(client.query(change), /test revocation failure/);
+        await client.query('ROLLBACK TO SAVEPOINT guard');
+        assert.equal((await row(client, "SELECT password_hash FROM users WHERE email='change@example.test'")).password_hash, 'old');
+        await client.query('RESET ROLE; DROP TRIGGER reject_revoke ON user_sessions; SET LOCAL ROLE service_role');
+        assert.equal((await client.query(change)).rowCount, 1);
+        const counts = await client.query(`SELECT email, count(revoked_at)::int revoked FROM user_sessions s
+          JOIN users u ON u.id=s.user_id WHERE email IN ('change@example.test','peer@example.test')
+          GROUP BY email ORDER BY email`);
+        assert.deepEqual(counts.rows, [{email:'change@example.test',revoked:2},{email:'peer@example.test',revoked:0}]);
+      } finally {
+        await client.query('ROLLBACK');
+        client.release();
       }
     });
   }

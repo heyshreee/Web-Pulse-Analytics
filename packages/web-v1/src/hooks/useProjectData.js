@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback } from 'react';
+import { projectSlug, nameHint } from '../utils/projectName';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { apiRequest } from '../utils/api';
 import { useToast } from '../context/ToastContext';
@@ -25,6 +26,9 @@ export default function useProjectData(idOrName, timeRange) {
   });
   
   const [loading, setLoading] = useState(true);
+  const [projectError, setProjectError] = useState(null);
+  const [statsError, setStatsError] = useState(null);
+  const statsRequest = useRef(0);
   const [loadingChart, setLoadingChart] = useState(false);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -43,75 +47,32 @@ export default function useProjectData(idOrName, timeRange) {
 
   const loadStats = useCallback(async (projectId, showLoading = false) => {
     if (!projectId) return;
+    const requestId = ++statsRequest.current;
     try {
       if (showLoading) setLoadingChart(true);
       const [statsData, detailedStats] = await Promise.all([
         apiRequest(`/analytics/projects/${projectId}/overview`),
         apiRequest(`/analytics/projects/${projectId}/traffic?range=${timeRange}&timezone=${encodeURIComponent(timezone)}`)
       ]);
+      if (requestId !== statsRequest.current) return;
+      setStatsError(null);
       setStats(statsData);
       setOverviewStats({
         ...detailedStats,
         recentActivity: detailedStats.activityList || []
       });
     } catch (err) {
-      // Silent fail
+      if (requestId === statsRequest.current) setStatsError(err);
     } finally {
-      if (showLoading) setLoadingChart(false);
+      if (requestId === statsRequest.current) setLoadingChart(false);
     }
   }, [timeRange, timezone]);
   
-  const handleLiveUpdate = useCallback((projectId, data) => {
-    if (!data) {
-      loadStats(projectId);
-      return;
-    }
-
-    setOverviewStats(prev => {
-      // Avoid duplicate activity entries if possible (match id or timestamp)
-      const isDuplicate = prev.recentActivity.some(a => a.id === data.id);
-      if (isDuplicate) return prev;
-
-      // Format location
-      const city = data.city === 'Unknown' ? '' : data.city;
-      const country = data.country === 'Unknown' ? '' : data.country;
-      const location = [city, country].filter(Boolean).join(', ') || 'Unknown Location';
-
-      const newActivity = {
-        id: data.id,
-        type: 'view',
-        location,
-        ip: data.ip_address,
-        lat: data.lat,
-        lng: data.lng,
-        path: data.page_url ? new URL(data.page_url).pathname : '/',
-        title: data.title || 'Unknown Page',
-        timestamp: data.created_at || new Date().toISOString(),
-        device: data.device_type
-      };
-
-      return {
-        ...prev,
-        realTimeVisitors: (prev.realTimeVisitors || 0) + 1,
-        recentActivity: [newActivity, ...prev.recentActivity].slice(0, 50)
-      };
-    });
-
-    setStats(prev => ({
-      ...prev,
-      total_views: (prev?.total_views || 0) + 1
-    }));
-  }, [loadStats]);
-
   const loadData = useCallback(async () => {
     try {
-      setLoadingChart(true);
-      const [projectData, statsData, detailedStats] = await Promise.all([
-        apiRequest(`/projects/${idOrName}`),
-        apiRequest(`/analytics/projects/${idOrName}/overview`),
-        apiRequest(`/analytics/projects/${idOrName}/traffic?range=${timeRange}&timezone=${encodeURIComponent(timezone)}`).catch(() => null)
-      ]);
-      
+      setLoading(true);
+      const projectData = await apiRequest('/projects/' + encodeURIComponent(idOrName));
+      setProjectError(null);
       setProject(projectData);
       setProjectName(projectData.name);
       setAllowedOrigins(projectData.allowed_origins ? projectData.allowed_origins.split(',').map(o => o.trim()) : []);
@@ -120,22 +81,18 @@ export default function useProjectData(idOrName, timeRange) {
       setShareToken(projectData.share_token || '');
       if (projectData.timezone) setTimezone(projectData.timezone);
       if (projectData.notifications) setNotifications(projectData.notifications);
-
-      setStats(statsData);
-      if (detailedStats) {
-        setOverviewStats({
-          ...detailedStats,
-          recentActivity: detailedStats.activityList || []
-        });
-      }
     } catch (err) {
       setProject(null);
-      showToast(err.message, 'error');
+      setProjectError(err);
     } finally {
       setLoading(false);
-      setLoadingChart(false);
     }
-  }, [idOrName, timeRange, timezone, showToast]);
+  }, [idOrName]);
+
+  // Range changes and analytics failures must never reset project access or settings.
+  useEffect(() => {
+    if (project?.id) loadStats(project.id, true);
+  }, [project?.id, loadStats]);
 
   useEffect(() => {
     loadData();
@@ -145,10 +102,10 @@ export default function useProjectData(idOrName, timeRange) {
     setSaving(true);
     try {
       // If updatedData is provided, use it, otherwise use local states
-      const nameToSave = updatedData?.name || projectName;
-      
-      if (!/^[a-zA-Z0-9_-]+$/.test(nameToSave)) {
-        showToast('Project name can only contain letters, numbers, underscores, and hyphens', 'error');
+      const nameToSave = projectSlug(updatedData?.name ?? projectName);
+
+      if (!nameToSave) {
+        showToast(nameHint, 'error');
         return false;
       }
 
@@ -207,10 +164,10 @@ export default function useProjectData(idOrName, timeRange) {
   };
 
   return {
-    project, updateTrackingId, stats, overviewStats, loading, loadingChart, saving, deleting,
+    projectError, statsError, project, updateTrackingId, stats, overviewStats, loading, loadingChart, saving, deleting,
     projectName, setProjectName, allowedOrigins, setAllowedOrigins, 
     targetUrl, setTargetUrl, isActive, setIsActive, timezone, setTimezone,
     notifications, setNotifications, shareToken, setShareToken,
-    loadData, loadStats, handleSaveSettings, handleDelete, handleLiveUpdate
+    loadData, loadStats, handleSaveSettings, handleDelete
   };
 }

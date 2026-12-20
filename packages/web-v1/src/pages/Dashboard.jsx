@@ -1,9 +1,11 @@
+import ProjectLoadError from '../components/ProjectLoadError';
 import { useDeployment } from '../context/deployment';
 import { trackerScriptUrl } from '../utils/snippetGenerator';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useOutletContext, useNavigate, Link } from 'react-router-dom';
 import { Plus, ArrowUpRight, Loader2, Copy, X, Lock, AlertTriangle } from 'lucide-react';
-import { apiRequest } from '../utils/api';
+import { projectSlug, projectNameHint, nameHint } from '../utils/projectName';
+import { apiRequest, optionalMetric } from '../utils/api';
 import Modal from '../components/Modal';
 import ErrorBoundary from '../components/ErrorBoundary';
 import { useToast } from '../context/ToastContext';
@@ -83,6 +85,7 @@ export default function Dashboard() {
   const [stats, setStats] = useState(null);
   const [showModal, setShowModal] = useState(false);
   const [registerDomain, setRegisterDomain] = useState(false);
+  const [loadError, setLoadError] = useState(null);
   const [projectName, setProjectName] = useState('');
   const [domain, setDomain] = useState('');
   const [loading, setLoading] = useState(true);
@@ -132,7 +135,7 @@ export default function Dashboard() {
     try {
       const [projectsData, statsData] = await Promise.all([
         apiRequest('/projects'),
-        apiRequest(`/analytics/overview?range=${timeRange}`).catch(() => null)
+        apiRequest(`/analytics/overview?range=${timeRange}`).catch(optionalMetric)
       ]);
 
       if ((community || ['max', 'enterprise'].includes(String(usageStats?.plan || user?.normalized_plan || '').toLowerCase()))) {
@@ -148,6 +151,7 @@ export default function Dashboard() {
       }
 
       setGlobeError(!statsData);
+      setLoadError(null);
       setProjects(projectsData);
 
       if (statsData) {
@@ -157,7 +161,7 @@ export default function Dashboard() {
 
       if (projectsData.length > 0) {
         const statsPromises = projectsData.map(p =>
-          apiRequest(`/analytics/projects/${p.id}/overview`).catch(() => null)
+          apiRequest(`/analytics/projects/${p.id}/overview`).catch(optionalMetric)
         );
         const allStats = await Promise.all(statsPromises);
 
@@ -174,8 +178,7 @@ export default function Dashboard() {
         setStats([]);
       }
     } catch (err) {
-      if (showLoading) showToast(err.message, 'error');
-      console.error(err);
+      setLoadError(err);
     } finally {
       inFlightRef.current = false;
       if (showLoading) {
@@ -183,12 +186,15 @@ export default function Dashboard() {
         setIsPageLoading?.(false);
       }
     }
-  }, [timeRange, showToast, setIsPageLoading, community, usageStats?.plan, user?.normalized_plan]);
+  }, [timeRange, setIsPageLoading, community, usageStats?.plan, user?.normalized_plan]);
 
   useEffect(() => {
     if (!user?.id) return;
     loadData();
+  }, [user?.id, loadData]);
 
+  useEffect(() => {
+    if (!user?.id) return;
     const interval = setInterval(() => {
       if (typeof document === 'undefined' || !document.hidden) {
         loadData(false);
@@ -205,7 +211,12 @@ export default function Dashboard() {
     }
 
     if (socket) {
-      const handleVisitorUpdate = () => loadData(false);
+      let lastRefresh = 0;
+      const handleVisitorUpdate = () => {
+        if (document.hidden || Date.now() - lastRefresh < refreshIntervalMs) return;
+        lastRefresh = Date.now();
+        loadData(false);
+      };
       const handleUsageUpdate = () => loadUserRef.current?.();
 
       socket.on('visitor_update', handleVisitorUpdate);
@@ -232,12 +243,13 @@ export default function Dashboard() {
   const handleCreateProject = async (e) => {
     e.preventDefault();
     if (creating) return;
+    if (!projectSlug(projectName)) return showToast(nameHint, 'error');
 
     setCreating(true);
     try {
       await apiRequest('/projects', {
         method: 'POST',
-        body: JSON.stringify({ name: projectName }),
+        body: JSON.stringify({ name: projectSlug(projectName) }),
       });
       setProjectName('');
       setShowModal(false);
@@ -262,8 +274,8 @@ export default function Dashboard() {
     e.preventDefault();
     if (creating) return;
 
-    if (!/^[a-zA-Z0-9_-]+$/.test(projectName)) {
-      showToast('Project name can only contain letters, numbers, underscores, and hyphens', 'error');
+    if (!projectSlug(projectName)) {
+      showToast(nameHint, 'error');
       return;
     }
 
@@ -271,7 +283,7 @@ export default function Dashboard() {
     try {
       const project = await apiRequest('/projects', {
         method: 'POST',
-        body: JSON.stringify({ name: projectName, allowedOrigins: domain }),
+        body: JSON.stringify({ name: projectSlug(projectName), allowedOrigins: domain }),
       });
       cleanUp();
       showToast('Domain registered successfully!', 'success');
@@ -303,6 +315,10 @@ export default function Dashboard() {
     if (num >= 1000) return `${(num / 1000).toFixed(0)}k`;
     return num.toLocaleString();
   };
+
+  if (loadError && !loading && !projects.length) {
+    return <ProjectLoadError error={loadError} onRetry={() => loadData()} />;
+  }
 
   if (loading) {
     return (
@@ -356,15 +372,14 @@ export default function Dashboard() {
   }
 
   const totalViewsUsed = stats?.reduce((acc, curr) => acc + (Number(curr.views) || 0), 0) || 0;
-  const viewLimit = Number(usageStats?.monthlyLimit ?? 1000);
+  const viewLimit = usageStats?.monthlyLimit;
   const ownedProjects = projects.filter(p => p.isOwner !== false);
-  const quotaUsed = usageStats?.totalViews ?? (stats ?? []).filter(p => p.isOwner !== false)
-    .reduce((sum, p) => sum + (Number(p.views) || 0), 0);
+  const quotaUsed = usageStats?.totalViews;
   const viewPercentage = viewLimit ? Math.min(Math.max((quotaUsed / viewLimit) * 100, 0), 100) : 0;
 
   const projectsUsed = usageStats?.projectCount ?? ownedProjects.length;
-  const projectLimit = usageStats?.projectLimit ?? 5;
-  const projectLimitReached = !community && projectsUsed >= projectLimit;
+  const projectLimit = usageStats?.projectLimit;
+  const projectLimitReached = !community && projectLimit != null && projectsUsed >= projectLimit;
 
   const openCreateProject = () => {
     if (projectLimitReached) {
@@ -405,7 +420,12 @@ export default function Dashboard() {
   const { realTimeVisitors = 0, trafficData = [], liveActivity = [] } = dashboardStats || {};
   const totalSessionsCount = stats?.reduce((acc, curr) => acc + (Number(curr.sessions) || 0), 0) || Number(dashboardStats?.sessions) || totalViewsUsed || 0;
   const rangeLabel = timeRange === 'realtime' ? 'Live' : timeRange;
-  const eventsCount = dashboardStats?.viewsTotal !== undefined ? Number(dashboardStats.viewsTotal) || 0 : totalViewsUsed;
+  const customEvents = (dashboardStats?.eventsSummary || []).reduce(
+    (sum, event) => sum + Number(event.occurrences), 0
+  );
+  const eventsCount = dashboardStats?.viewsTotal !== undefined
+    ? Number(dashboardStats.viewsTotal) + customEvents
+    : totalViewsUsed;
   const sessionsCount = dashboardStats?.sessions !== undefined ? Number(dashboardStats.sessions) || 0 : totalSessionsCount;
 
   return (
@@ -461,7 +481,8 @@ export default function Dashboard() {
       </div>
 
       {/* Disrupted Telemetry Notice */}
-      {globeError && (
+      {loadError && <ProjectLoadError error={loadError} onRetry={() => loadData()} />}
+      {globeError && !loadError && (
         <div className="p-2.5 rounded-md border border-amber-500/30 bg-amber-500/5 text-amber-400 text-xs flex items-center justify-between">
           <div className="flex items-center gap-2">
             <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
@@ -590,7 +611,7 @@ export default function Dashboard() {
           <div className="wp-panel p-3.5 bg-[var(--wp-bg-surface)] space-y-2">
             <div className="flex items-center justify-between">
               <span className="wp-title-card">Alpha Experimental</span>
-              <span className="text-[10px] font-mono text-amber-400 uppercase">Unstable</span>
+              <span className="text-[10px] font-mono text-[var(--wp-text-secondary)] uppercase">Unstable</span>
             </div>
             <div className="space-y-1 text-[11px] font-mono">
               {alphaFeatures.length > 0 ? alphaFeatures.map((f) => (
@@ -681,9 +702,9 @@ export default function Dashboard() {
         </div>
 
         {/* Col 4: Capacity */}
-        {community ? <div className="p-3 sm:p-3.5">
+        {community || viewLimit == null || quotaUsed == null ? <div className="p-3 sm:p-3.5">
           <span className="wp-label-section uppercase">Monthly events</span>
-          <div className="wp-kpi-value text-xl tabular-nums">{quotaUsed.toLocaleString()}</div>
+          <div className="wp-kpi-value text-xl tabular-nums">{quotaUsed?.toLocaleString() ?? '—'}</div>
         </div> :
         <div className="p-3 sm:p-3.5 flex flex-col justify-between">
           <div className="flex items-center justify-between text-[11px]">
@@ -1066,8 +1087,10 @@ export default function Dashboard() {
               value={projectName}
               onChange={(e) => setProjectName(e.target.value)}
               className="wp-input w-full text-xs h-8 px-2.5 rounded border border-[var(--wp-border-default)] bg-[var(--wp-bg-canvas)] text-[var(--wp-text-primary)] focus:outline-none focus:border-[var(--wp-text-primary)]"
-              placeholder={registerDomain ? "e.g. my-website" : "e.g. My SaaS Platform"}
+              placeholder="e.g. my-website"
+              aria-describedby="project-name-hint"
             />
+            <p id="project-name-hint" className="field-hint" aria-live="polite">{projectNameHint(projectName)}</p>
           </div>
           {registerDomain && (
             <div>

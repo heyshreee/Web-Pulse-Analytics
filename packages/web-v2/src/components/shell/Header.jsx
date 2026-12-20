@@ -132,7 +132,8 @@ export default function Header({
           type="button"
           className="header-search"
           onClick={onOpenCommand}
-          aria-label="Search (Command K)"
+          aria-label={isMobile ? 'Search' : undefined}
+          aria-keyshortcuts={isMac ? 'Meta+k' : 'Control+k'}
         >
           <Icon name="search" size={15} />
           <span className="header-search-text">Search…</span>
@@ -153,7 +154,7 @@ export default function Header({
           type="button"
           className="icon-btn relative"
           onClick={onOpenNotifications}
-          aria-label="Notifications"
+          aria-label={unreadNotificationsCount ? `${unreadNotificationsCount} unread notifications` : 'Notifications'}
           aria-haspopup="dialog"
         >
           <Icon name="bell" size={17} />
@@ -201,7 +202,7 @@ export default function Header({
           className="avatar cursor-pointer"
           aria-haspopup="menu"
           aria-expanded={userMenuOpen}
-          aria-label="Account menu"
+          aria-label={`${initials} account menu`}
           onClick={() => setUserMenuOpen((v) => !v)}
         >
           {initials}

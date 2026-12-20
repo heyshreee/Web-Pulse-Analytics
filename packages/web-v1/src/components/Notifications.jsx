@@ -43,7 +43,7 @@ export default function Notifications() {
             clearInterval(interval);
             window.removeEventListener('notification_received', handleNewNotification);
         };
-    }, []);
+    }, [showToast, triggerNotificationSpotlight]);
 
     useEffect(() => {
         const handleClickOutside = (event) => {

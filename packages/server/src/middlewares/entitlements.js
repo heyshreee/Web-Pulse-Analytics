@@ -19,13 +19,15 @@ export function detectRequestedSurface(req) {
     try {
       const url = new URL(originHeader);
       const host = url.hostname.toLowerCase();
-      let v2Host = '';
+      let v2Origin = '';
       try {
-        if (process.env.V2_FRONTEND_URL) v2Host = new URL(process.env.V2_FRONTEND_URL).hostname.toLowerCase();
+        if (process.env.V2_FRONTEND_URL) v2Origin = new URL(process.env.V2_FRONTEND_URL).origin;
       } catch {
         // Ignore invalid V2_FRONTEND_URL
       }
-      if (host === 'beta.webpulseanalytics.tech' || (v2Host && host === v2Host) || (host === 'localhost' && url.port === '5175') || (host === '127.0.0.1' && url.port === '5175')) {
+      // Compose serves V1 and Beta on the same hostname with different ports.
+      const localBeta = (host === 'localhost' || host === '127.0.0.1') && url.port === '5175';
+      if (host === 'beta.webpulseanalytics.tech' || url.origin === v2Origin || localBeta) {
         return 'v2_beta';
       }
     } catch {

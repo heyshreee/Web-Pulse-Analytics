@@ -1,3 +1,4 @@
+import { projectNameHint } from '../../../utils/projectName';
 import { useDeployment } from '../../../context/deployment';
 import React, { useState, useEffect, useCallback } from 'react';
 import {
@@ -122,11 +123,11 @@ export default function SettingsTab({
               type="text"
               value={projectName}
               disabled={!editing}
-              onChange={(e) => setProjectName(e.target.value.replace(/[^a-zA-Z0-9_-]/g, ''))}
+              onChange={(e) => setProjectName(e.target.value)}
               className="w-full h-8 px-2.5 text-xs font-mono rounded border border-[var(--wp-border-default)] bg-[var(--wp-bg-canvas)] text-[var(--wp-text-primary)] focus:border-[var(--wp-border-strong)] focus:outline-none disabled:opacity-50"
               placeholder="my-project"
             />
-            <p className="text-[11px] text-[var(--wp-text-muted)] mt-1 font-mono">Only letters, numbers, hyphens, and underscores allowed.</p>
+            <p className="text-[11px] text-[var(--wp-text-muted)] mt-1 font-mono">{projectNameHint(projectName)}</p>
           </div>
 
           {/* Time Zone */}
@@ -154,7 +155,7 @@ export default function SettingsTab({
           <div>
             <label className="wp-label-section uppercase block mb-1">Tracking ID</label>
             <div className="flex items-center justify-between gap-3 p-2 bg-[var(--wp-bg-subtle)] border border-[var(--wp-border-subtle)] rounded font-mono">
-              <code className="text-xs text-[var(--wp-text-primary)]">{project.tracking_id}</code>
+              <code className="min-w-0 break-all text-xs text-[var(--wp-text-primary)]">{project.tracking_id}</code>
               <CopyButton text={project.tracking_id} size="sm" />
             </div>
           </div>

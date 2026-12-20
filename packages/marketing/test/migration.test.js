@@ -33,6 +33,21 @@ test('preview fails closed on live services, missing origins or browser database
   expect(deploymentGuard().apply).toBe('build');
 });
 
+test('development CSP allows the configured loopback API and socket ports only', () => {
+  const plugin = deploymentGuard({ allowCustom: true });
+  plugin.configResolved({ command: 'serve', env: {
+    VITE_API_URL: 'http://127.0.0.1:3100/api',
+    VITE_SOCKET_URL: 'http://127.0.0.1:3200',
+  } });
+  for (const app of ['marketing', 'web-v1', 'web-v2']) {
+    const html = readFileSync(new URL('../../' + app + '/index.html', import.meta.url), 'utf8');
+    const policy = plugin.transformIndexHtml(html).match(/connect-src [^;]+;/)[0];
+    expect(policy).toContain('http://127.0.0.1:3100 ');
+    expect(policy).toContain('ws://127.0.0.1:3200 ');
+    expect(policy).not.toContain('127.0.0.1:*');
+  }
+});
+
 test('the CDN artifact targets the configured v1 API and keeps browser-only SDK semantics', async () => {
   const code = await compileTracker(preview.VITE_API_URL);
   expect(code).toContain('https://api.example.org/api/v1');

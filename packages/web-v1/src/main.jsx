@@ -4,7 +4,7 @@ import './index.css'
 import 'leaflet/dist/leaflet.css'
 import App from './App.jsx'
 
-import { ThemeProvider } from './context/ThemeContext';
+import { ThemeProvider } from './context/ThemeProvider';
 import { mountLocalTracker } from '@webpulse/utilities';
 
 mountLocalTracker({
