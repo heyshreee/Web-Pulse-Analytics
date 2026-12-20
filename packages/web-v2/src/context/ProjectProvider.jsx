@@ -1,11 +1,14 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { apiRequest } from '../utils/api';
 import { ProjectContext } from './ProjectContext';
+import { resolveProjectSelection } from './projectSelection';
+import GlobalLoader from '../components/GlobalLoader';
 
 export function ProjectProvider({ children }) {
   const [projects, setProjects] = useState([]);
   const [loadingProjects, setLoadingProjects] = useState(true);
-  const [selectedProjectId, setSelectedProjectIdState] = useState(() => {
+  const [projectLoadFailed, setProjectLoadFailed] = useState(false);
+  const [preferredProject, setSelectedProjectIdState] = useState(() => {
     try {
       const prefs = JSON.parse(localStorage.getItem('webpulse.prefs') || '{}');
       return prefs.projectId || 'all';
@@ -31,11 +34,13 @@ export function ProjectProvider({ children }) {
   const refreshProjects = useCallback(async () => {
     try {
       const data = await apiRequest('/projects');
-      const list = Array.isArray(data) ? data : [];
-      setProjects(list);
-      return list;
+      if (!Array.isArray(data)) throw new Error('Invalid project list');
+      setProjects(data);
+      setProjectLoadFailed(false);
+      return data;
     } catch (err) {
       setProjects([]);
+      setProjectLoadFailed(true);
       console.error('Failed to load projects in ProjectContext', err);
       return [];
     } finally {
@@ -48,6 +53,13 @@ export function ProjectProvider({ children }) {
     refreshProjects();
   }, [refreshProjects]);
 
+  // Preferences can outlive a project or a membership. Only expose IDs
+  // resolved against this user's current list to analytics and settings.
+  const selectedProjectId = useMemo(
+    () => resolveProjectSelection(projects, preferredProject),
+    [projects, preferredProject],
+  );
+
   const currentProject = useMemo(() => {
     if (!projects.length) return null;
     if (selectedProjectId === 'all') {
@@ -59,8 +71,7 @@ export function ProjectProvider({ children }) {
         isAll: true
       };
     }
-    const found = projects.find((p) => p.id === selectedProjectId);
-    return found ?? projects.find(p => p.isOwner !== false && p.name === selectedProjectId) ?? null;
+    return projects.find((p) => p.id === selectedProjectId) ?? null;
   }, [projects, selectedProjectId]);
 
   const openAddProject = useCallback(() => setAddProjectOpen(true), []);
@@ -102,5 +113,16 @@ export function ProjectProvider({ children }) {
     ]
   );
 
+  if (loadingProjects && preferredProject !== 'all') {
+    return <GlobalLoader label="Loading projects…" subLabel="" />;
+  }
+  if (projectLoadFailed && preferredProject !== 'all') {
+    return (
+      <main className="min-h-screen grid place-content-center gap-4">
+        <p role="alert">Could not load your projects.</p>
+        <button type="button" onClick={() => { setLoadingProjects(true); refreshProjects(); }}>Retry</button>
+      </main>
+    );
+  }
   return <ProjectContext.Provider value={value}>{children}</ProjectContext.Provider>;
 }

@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import Icon from '../components/ui/Icon';
 import { Button } from '../components/ui/Button';
@@ -28,7 +28,7 @@ const METRICS = [
 ];
 
 export default function Dashboard() {
-  const { currentProject, selectedProjectId, openAddProject } = useProject();
+  const { currentProject, selectedProjectId, refreshProjects, openAddProject } = useProject();
   const { showToast } = useToast();
 
   const [range, setRange] = useState('24h');
@@ -36,27 +36,40 @@ export default function Dashboard() {
   const [compare, setCompare] = useState(false);
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState(null);
+  const latestRequest = useRef(null);
 
   const loadData = useCallback(async (showSpin = true) => {
+    const request = Symbol();
+    latestRequest.current = request;
     if (showSpin) setLoading(true);
     try {
       const res = await fetchAnalyticsData({
         projectId: selectedProjectId,
         range
       });
-      setData(res);
+      if (request === latestRequest.current) setData(res);
     } catch (err) {
+      if (request !== latestRequest.current) return;
+      if (err.status === 404 && selectedProjectId !== 'all') {
+        // The project may have been removed since the last refresh.
+        setData(null);
+        const projects = await refreshProjects();
+        if (request !== latestRequest.current || !projects.some(p => p.id === selectedProjectId)) return;
+      }
       console.error('Failed to load dashboard analytics', err);
       showToast('Could not load recent analytics', 'error');
     } finally {
-      if (showSpin) setLoading(false);
+      if (request === latestRequest.current) setLoading(false);
     }
-  }, [selectedProjectId, range, showToast]);
+  }, [selectedProjectId, range, refreshProjects, showToast]);
 
   useEffect(() => {
     loadData();
     const interval = setInterval(() => loadData(false), 12000);
-    return () => clearInterval(interval);
+    return () => {
+      latestRequest.current = null;
+      clearInterval(interval);
+    };
   }, [loadData]);
 
   const handleExport = () => {
