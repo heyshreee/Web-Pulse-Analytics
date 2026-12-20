@@ -1,4 +1,4 @@
-import React, { useRef, useEffect, useMemo, useState, useCallback } from 'react';
+import React, { useRef, useEffect, useEffectEvent, useMemo, useState, useCallback } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { MapPin, RefreshCw, Loader2, Globe, Plus, Minus } from 'lucide-react';
@@ -238,9 +238,12 @@ const NetworkGlobe = ({
   const hasData = prepared.nodes.length > 0;
 
   // -------------------------------------------------------------------------
+  // Read the current palette on creation. Theme changes update materials in place.
+  const getSceneTheme = useEffectEvent(() => isDark);
   // Scene bootstrap
   // -------------------------------------------------------------------------
   useEffect(() => {
+    const darkAtCreation = getSceneTheme();
     const container = containerRef.current;
     if (!container) return;
 
@@ -303,9 +306,9 @@ const NetworkGlobe = ({
 
     // --- Grid lines + transparent globe surface ---
     const gridMat = new THREE.LineBasicMaterial({
-      color: isDark ? STUDIO_GRID : 0xe5e5e5,
+      color: darkAtCreation ? STUDIO_GRID : 0xe5e5e5,
       transparent: true,
-      opacity: isDark ? 0.35 : 0.5,
+      opacity: darkAtCreation ? 0.35 : 0.5,
     });
     const grid = new THREE.LineSegments(
       new THREE.BufferGeometry().setFromPoints(createLatLngGrid(1, isLowPower ? 16 : 24)),
@@ -315,9 +318,9 @@ const NetworkGlobe = ({
     sceneGroup.add(grid);
 
     const surfaceMat = new THREE.MeshPhongMaterial({
-      color: isDark ? STUDIO_SURFACE : 0xfcfcfc,
+      color: darkAtCreation ? STUDIO_SURFACE : 0xfcfcfc,
       transparent: true,
-      opacity: isDark ? 0.65 : 0.25,
+      opacity: darkAtCreation ? 0.65 : 0.25,
       depthWrite: false,
       side: THREE.DoubleSide,
     });
@@ -330,9 +333,9 @@ const NetworkGlobe = ({
 
     // --- Atmosphere halo (subtle monochrome) ---
     const haloMat = new THREE.MeshBasicMaterial({
-      color: isDark ? 0xffffff : 0x000000,
+      color: darkAtCreation ? 0xffffff : 0x000000,
       transparent: true,
-      opacity: isDark ? 0.03 : 0.02,
+      opacity: darkAtCreation ? 0.03 : 0.02,
       side: THREE.BackSide,
       depthWrite: false,
     });
@@ -361,9 +364,9 @@ const NetworkGlobe = ({
     const MAX_LAND_DOTS = 8192;
     const dotGeo = new THREE.SphereGeometry(0.008, 5, 5);
     const dotMat = new THREE.MeshBasicMaterial({
-      color: isDark ? STUDIO_WHITE : STUDIO_SLATE,
+      color: darkAtCreation ? STUDIO_WHITE : STUDIO_SLATE,
       transparent: true,
-      opacity: isDark ? 0.65 : 0.5,
+      opacity: darkAtCreation ? 0.65 : 0.5,
       depthWrite: false
     });
     const landDots = new THREE.InstancedMesh(dotGeo, dotMat, MAX_LAND_DOTS);

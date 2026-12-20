@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
-import { ToastProvider } from '../src/context/ToastContext';
+import { ToastProvider } from '../src/context/ToastProvider';
 import IntegrationTab from '../src/components/project/tabs/IntegrationTab';
 
 test('shows website, install and check in order with optional controls collapsed', () => {

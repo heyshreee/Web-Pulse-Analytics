@@ -496,7 +496,7 @@
 
 /* ---- Editorial word-reveal manifesto ------------------------------------- */
 .editorial-word {
-  color: rgba(245, 245, 244, 0.24);
+  color: #969690;
   transition: color 360ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .editorial-word.is-lit {

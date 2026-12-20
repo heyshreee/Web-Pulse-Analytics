@@ -66,7 +66,44 @@ const AUTH_PATHS = ['/login', '/register', '/verify-email', '/forgot-password', 
 
 const API_URL = getApiUrl();
 
-export async function apiRequest(endpoint, options = {}) {
+// Share only concurrent, identical dashboard reads. Never retain response data
+// across requests or share caller-specific headers, abort signals or writes.
+const pendingReads = new Map();
+let blockedUntil = 0;
+
+function rateLimitError(retryAt) {
+  const error = new Error('Request limit reached. Please try again shortly.');
+  error.status = 429;
+  error.retryAt = retryAt;
+  return error;
+}
+
+export function apiRequest(endpoint, options = {}) {
+  if (endpoint.startsWith('/auth/') && options.method && options.method !== 'GET') {
+    blockedUntil = 0;
+  }
+  if (options.method && options.method !== 'GET') pendingReads.clear();
+  if (Object.keys(options).length || !/^\/(projects|analytics|usage|notifications)(?:[/?]|$)/.test(endpoint)) {
+    return request(endpoint, options);
+  }
+  if (blockedUntil > Date.now()) return Promise.reject(rateLimitError(blockedUntil));
+  blockedUntil = 0;
+  if (!pendingReads.has(endpoint)) {
+    const pending = request(endpoint, options).finally(() => {
+      if (pendingReads.get(endpoint) === pending) pendingReads.delete(endpoint);
+    });
+    pendingReads.set(endpoint, pending);
+  }
+  return pendingReads.get(endpoint);
+}
+
+// Optional metrics can be unavailable, but throttling needs a visible retry.
+export function optionalMetric(error) {
+  if (error.status === 429) throw error;
+  return null;
+}
+
+async function request(endpoint, options) {
   const headers = {
     'Content-Type': 'application/json',
     'Cache-Control': 'no-cache, no-store, must-revalidate',
@@ -86,7 +123,14 @@ export async function apiRequest(endpoint, options = {}) {
 
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({ error: 'Request failed' }));
-    const error = new Error(errorData.error || 'Request failed');
+    const seconds = Number(response.headers?.get('Retry-After'));
+    const limited = response.status === 429 && !endpoint.startsWith('/auth/');
+    const retryAt = limited && seconds > 0 && Number.isFinite(seconds)
+      ? Date.now() + seconds * 1000 : 0;
+    if (limited && errorData?.error === 'API_RATE_LIMIT_EXCEEDED') {
+      blockedUntil = Math.max(blockedUntil, retryAt);
+    }
+    const error = limited ? rateLimitError(retryAt) : new Error(errorData.error || 'Request failed');
     error.data = errorData;
     error.status = response.status;
 

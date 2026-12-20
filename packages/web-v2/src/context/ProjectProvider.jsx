@@ -1,7 +1,6 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { apiRequest } from '../utils/api';
-
-const ProjectContext = createContext(null);
+import { ProjectContext } from './ProjectContext';
 
 export function ProjectProvider({ children }) {
   const [projects, setProjects] = useState([]);
@@ -104,12 +103,4 @@ export function ProjectProvider({ children }) {
   );
 
   return <ProjectContext.Provider value={value}>{children}</ProjectContext.Provider>;
-}
-
-export function useProject() {
-  const ctx = useContext(ProjectContext);
-  if (!ctx) {
-    throw new Error('useProject must be used within a ProjectProvider');
-  }
-  return ctx;
 }

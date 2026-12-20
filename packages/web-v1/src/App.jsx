@@ -24,8 +24,8 @@ const VerifyEmail = lazy(() => import('./pages/VerifyEmail'));
 const ForgotPassword = lazy(() => import('./pages/ForgotPassword'));
 const ResetPassword = lazy(() => import('./pages/ResetPassword'));
 const GoogleCallback = lazy(() => import('./pages/GoogleCallback'));
-import { ToastProvider } from './context/ToastContext';
-import { ThemeSync } from './context/ThemeContext';
+import { ToastProvider } from './context/ToastProvider';
+import { ThemeSync } from './context/ThemeProvider';
 import GoogleAuth from './components/GoogleAuth';
 import './App.css';
 

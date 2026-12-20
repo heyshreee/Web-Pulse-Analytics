@@ -1,6 +1,6 @@
 # Deployment & Infrastructure Guide
 
-This guide covers deploying WebPulse Analytics across development, beta, and production environments. The npm workspaces monorepo ships three independent Vite SPAs (`packages/marketing`, `packages/web-v1`, `packages/web-v2`), a standalone tracker SDK (`packages/tracker`), shared packages (`shared/*`), one long-lived Node.js backend (`packages/server`), and Supabase Postgres migrations (`supabase/migrations/`). Database migrations are **never** auto-applied by CI, deployment workflows, or releases.
+This guide covers deploying WebPulse Analytics across development, beta, and production environments. The npm workspaces monorepo ships three independent Vite SPAs (`packages/marketing`, `packages/web-v1`, `packages/web-v2`), a standalone tracker SDK (`packages/tracker`), shared packages (`shared/*`), one API with persistent Node.js and Vercel Functions entry points (`packages/server`), and Supabase Postgres migrations (`supabase/migrations/`). Database migrations are **never** auto-applied by CI, deployment workflows, or releases.
 
 - [Target Architecture & Branch Mapping](#target-architecture--branch-mapping)
 - [Automated GitHub Actions Workflows](#automated-github-actions-workflows)
@@ -38,7 +38,7 @@ Related runbooks:
 
 ## Automated GitHub Actions Workflows
 
-Located in `.github/workflows/`:
+The Deploy Orchestrator is held. The following files describe the workflow definitions in `.github/workflows/`. Keep the orchestrator disabled and follow the [release runbook](dual-release.md) for approved changes.
 
 - **`deploy.yml`:** Central orchestrator triggered on push to `development`, `beta`, `main`, or `workflow_dispatch`.
 - **`deploy-marketing.yml`:** Builds `webpulse-marketing` from root workspaces, packages `.vercel/output` (COOP header + SPA rewrite), and deploys prebuilt artifacts to Vercel (`development` or `production`).
@@ -52,22 +52,22 @@ Located in `.github/workflows/`:
 
 | Component | Package | Deployment Target |
 | :--- | :--- | :--- |
-| **Marketing** | `packages/marketing` (`webpulse-marketing`) | Vercel (`web-pulse-analytics-marketting`) |
-| **V1 Dashboard** | `packages/web-v1` (`webpulse-v1`) | Vercel (`web-pulse-analytics`) |
-| **V2 Beta Dashboard** | `packages/web-v2` (`webpulse-v2`) | Vercel (`web-pulse-analytics-beta`) |
-| **Backend API & Socket.IO** | `packages/server` (`@webpulse/server`) | Persistent Node 22 host (Render, Railway, Fly.io, Docker/VPS) |
+| **Marketing** | `packages/marketing` (`webpulse-marketing`) | Vercel (`webpulse-site`) |
+| **V1 Dashboard** | `packages/web-v1` (`webpulse-v1`) | Vercel (`webpulse-v1`) |
+| **V2 Beta Dashboard** | `packages/web-v2` (`webpulse-v2`) | Vercel (`webpulse-beta`) |
+| **Backend API & Socket.IO** | `packages/server` (`@webpulse/server`) | Vercel (`webpulse-api`) for Cloud or persistent Node 24 for self-hosting |
 | **Tracker SDK** | `packages/tracker` (`@webpulse/tracker`) | Bundled into `@webpulse/server` + CDN (`cdn.webpulseanalytics.tech/tracker.js`) |
 | **Database** | `supabase/` | Supabase PostgreSQL 17 (manual migrations only) |
 
 > [!WARNING]
-> `@webpulse/server` maintains persistent Socket.IO WebSocket connections, hourly `setInterval` cleanup jobs (`NotificationService.cleanup()` and `RetentionService.cleanupExpiredData()`), and `geoip-lite` lookup data. It must **never** be deployed to Vercel Serverless (`backend/vercel.json` was removed and `web-pulse-analytics-backend` is retired).
+> Cloud uses `packages/server/api/index.js` with `WP_RUNTIME=vercel-functions`, distributed sockets, shared rate limits and external cleanup. Persistent Node runs `src/server.js`. Keep listeners and retention timers out of the Functions entry point.
 
 ---
 
 ## Prerequisites
 
 - Supabase project with reviewed migrations applied (see [Database Migrations](../database/migrations.md))
-- Persistent Node.js 22 host for `@webpulse/server` supporting WebSockets
+- Node.js 24 and npm 10 or later for source development
 - Vercel projects for the three frontend SPAs (see [Vercel Deployment Guide](vercel.md))
 - HTTPS custom domains under `webpulseanalytics.tech`
 - Optional provider keys (`GOOGLE_CLIENT_ID`/`SECRET`, `RAZORPAY_KEY_ID`/`SECRET`, `RESEND_API_KEY`, `CLOUDINARY_*`, `TELEGRAM_BOT_TOKEN`)
@@ -78,7 +78,7 @@ Located in `.github/workflows/`:
 
 ### Host Requirements & Commands
 
-- **Runtime:** Node.js `22 LTS` (`>=20.0.0`)
+- **Runtime:** Node.js 24 or later
 - **Build from repo root (required for workspace resolution):**
   ```bash
   npm ci
@@ -96,6 +96,8 @@ Located in `.github/workflows/`:
 | Variable | Required | Notes |
 | :--- | :---: | :--- |
 | `NODE_ENV` | Yes | `production` |
+| `CLOUD_MODE` | Yes | `true` for managed Cloud, `false` for Community |
+| `BILLING_ENABLED` / `BILLING_HOLD` | Yes | Keep `false` / `true` in both editions |
 | `PORT` | Host-set | Defaults to `3000` (`DEFAULT_DEV_PORTS.API`) |
 | `BACKEND_URL` | Recommended | `https://api.webpulseanalytics.tech` |
 | `FRONTEND_URL` | Yes | Primary dashboard origin (`https://app.webpulseanalytics.tech`) |
@@ -142,7 +144,9 @@ Summary of build-time `VITE_*` variables (compiled publicly into Vite bundles â€
 
 ## 3. Docker Self-Hosting
 
-The repository ships a root [`docker-compose.yml`](../../docker-compose.yml) and multi-stage [`packages/server/Dockerfile`](../../packages/server/Dockerfile) (`node:22-alpine`, non-root `USER node`, port `3000`, `/health` check):
+Choose the [edition and database](mode-verification.md) first. Follow the [Community setup guide](community.md) for local database, email and Redis preparation.
+
+The repository ships a root [`docker-compose.yml`](../../docker-compose.yml) and multi-stage [`packages/server/Dockerfile`](../../packages/server/Dockerfile) (`node:24-alpine`, non-root `USER node`, port `3000`, `/health` check):
 
 ```bash
 # Backend API + Socket.IO only (default)
@@ -161,7 +165,7 @@ Docker Compose expects an external or local Supabase instance (`SUPABASE_URL` an
 
 ## 4. Apply Database Migrations
 
-SQL migrations (`13` ordered files in [`supabase/migrations/`](../../supabase/migrations/)) are applied manually after staging verification. Never run `supabase/seed.sql` in production. Follow [Database Migrations & Reconciliation](../database/migrations.md) for the exact `supabase migration repair` and `supabase db push` runbook for `brjltpxgthgjiaufycvc`.
+Apply only missing, reviewed SQL in the [dual-deployment runbook](dual-release.md) after backup, isolated rehearsal and approval. Preserve existing sessions and usage. Keep seed and reset commands away from production.
 
 ---
 
@@ -169,11 +173,11 @@ SQL migrations (`13` ordered files in [`supabase/migrations/`](../../supabase/mi
 
 | Surface | Canonical Domain | Target |
 | :--- | :--- | :--- |
-| **Marketing** | `webpulseanalytics.tech`, `www.webpulseanalytics.tech` | Vercel `web-pulse-analytics-marketting` |
-| **Stable V1** | `app.webpulseanalytics.tech` | Vercel `web-pulse-analytics` |
-| **Beta V2** | `beta.webpulseanalytics.tech` | Vercel `web-pulse-analytics-beta` |
-| **Backend API** | `api.webpulseanalytics.tech` | Persistent Node 22 host |
-| **Tracker CDN** | `cdn.webpulseanalytics.tech/tracker.js` | Static CDN serving `@webpulse/tracker/dist/tracker.min.js` |
+| **Marketing** | `webpulseanalytics.tech`, `www.webpulseanalytics.tech` | Vercel `webpulse-site` |
+| **Stable V1** | `app.webpulseanalytics.tech` | Vercel `webpulse-v1` |
+| **Beta V2** | `beta.webpulseanalytics.tech` | Vercel `webpulse-beta` |
+| **Backend API** | `api.webpulseanalytics.tech` | Vercel `webpulse-api` |
+| **Tracker CDN** | `cdn.webpulseanalytics.tech/tracker.js` | Vercel `webpulse-site` serving the configured tracker bundle |
 
 Set `COOKIE_DOMAIN=.webpulseanalytics.tech` on `@webpulse/server` (`auth.controller.js` issues `HttpOnly`, `Secure` in production, `SameSite=Lax` cookies) so V1 and V2 share authenticated sessions under `*.webpulseanalytics.tech`.
 
@@ -185,7 +189,7 @@ Set `COOKIE_DOMAIN=.webpulseanalytics.tech` on `@webpulse/server` (`auth.control
 2. Verify `GET https://api.webpulseanalytics.tech/api/v1/track/script.js` returns `200` `application/javascript`.
 3. Verify Marketing, V1, and V2 load with zero console/CSP errors and survive deep-link refreshes (`/dashboard/projects`).
 4. Verify sign-in cookie (`HttpOnly`, `Secure`, `COOKIE_DOMAIN`), CSRF `X-Requested-With` header enforcement, and Socket.IO upgrade.
-5. Verify tracking ingestion (`POST /api/v1/track/events`) and live count updates.
+5. Verify tracking ingestion (`POST /api/v1/track/events`) and dashboard updates on isolated fixtures. Keep production audits read-only.
 
 ---
 

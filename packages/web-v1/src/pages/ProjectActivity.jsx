@@ -1,5 +1,5 @@
 import { useDeployment } from '../context/deployment';
-import { useState, useEffect } from 'react';
+import { useCallback, useState, useEffect, useRef } from 'react';
 import { useParams, useOutletContext, useNavigate } from 'react-router-dom';
 import {
     Search, Download, ChevronLeft, ChevronRight, ChevronDown,
@@ -12,23 +12,9 @@ import { useToast } from '../context/ToastContext';
 export default function ProjectActivity() {
     const { idOrName } = useParams();
     const navigate = useNavigate();
-    // const { project } = useOutletContext(); // This might fail if not in Layout context correctly or if context is different.
-    // ProjectActivity is rendered inside Layout -> PrivateRoute.
-    // But wait, App.jsx renders it as:
-    // <Route path="/dashboard/projects/:idOrName/activity" element={<PrivateRoute><ProjectActivity /></PrivateRoute>} />
-    // It is NOT inside the nested Route element={<Layout />}> ... </Route> block in App.jsx?
-    // Let's check App.jsx again.
-    // Line 50: It is OUTSIDE the Layout route wrapper.
-    // So useOutletContext() will NOT work if it expects Layout's context.
-    // However, the screenshot shows the sidebar.
-    // If it's outside Layout, it won't have the sidebar.
-    // The user wants it in the sidebar, so it should be part of the dashboard layout.
-    // I should move the route INSIDE the Layout wrapper in App.jsx.
-
-    // For now, I will write the component assuming I will fix the route in App.jsx next.
-    // I'll fetch project data if context is missing or just use idOrName.
-
-    const [project, setProject] = useState(null);
+    const [resolved, setResolved] = useState(null);
+    const project = resolved && resolved.route === idOrName ? resolved.project : null;
+    const requestSequence = useRef(0);
     const [logs, setLogs] = useState([]);
     const [loading, setLoading] = useState(true);
     const [search, setSearch] = useState('');
@@ -43,8 +29,6 @@ export default function ProjectActivity() {
     const { socket, user, setIsPageLoading } = useOutletContext() || {}; // Get user to check plan
 
     useEffect(() => {
-        loadData();
-
         // Socket listener
         const handleNewActivity = (newLog) => {
             if (!isLive) return; // Only update if live mode is on
@@ -71,23 +55,24 @@ export default function ProjectActivity() {
                 socket.off('activity_new', handleNewActivity);
             }
         };
-    }, [idOrName, project, page, search, eventType, timeRange, socket, isLive]);
+    }, [idOrName, project, socket, isLive]);
 
-    const loadData = async () => {
+    const loadData = useCallback(async () => {
+        const request = ++requestSequence.current;
         setLoading(true);
         try {
-            // 1. Get Project ID if we only have name
-            let projectId = project?.id;
-            if (idOrName && !projectId) {
-                const p = await apiRequest(`/projects/${encodeURIComponent(idOrName)}`);
-                if (p.isOwner !== false && idOrName === p.id) {
-                    navigate(`/dashboard/projects/${encodeURIComponent(p.name)}/activity`, { replace: true });
+            // Resolve once per route. Filter and page changes only need the logs.
+            if (idOrName && !project) {
+                const data = await apiRequest('/projects/' + encodeURIComponent(idOrName));
+                if (request !== requestSequence.current) return;
+                if (data.isOwner !== false && idOrName === data.id) {
+                    navigate('/dashboard/projects/' + encodeURIComponent(data.name) + '/activity', { replace: true });
+                } else {
+                    setResolved({ route: idOrName, project: data });
                 }
-                setProject(p);
-                projectId = p.id;
+                return;
             }
-
-            // 2. Get Logs
+            const projectId = project?.id;
             const query = new URLSearchParams({
                 page,
                 limit: 10,
@@ -98,16 +83,23 @@ export default function ProjectActivity() {
 
             const endpoint = projectId ? `/activity/${projectId}` : '/activity';
             const data = await apiRequest(`${endpoint}?${query.toString()}`);
+            if (request !== requestSequence.current) return;
             setLogs(data.logs);
             setTotalPages(data.totalPages);
             setTotalLogs(data.total);
         } catch (err) {
-            showToast('Failed to load activity logs', 'error');
+            if (request === requestSequence.current) showToast('Failed to load activity logs', 'error');
         } finally {
-            setLoading(false);
-            setIsPageLoading?.(false);
+            if (request === requestSequence.current) {
+                setLoading(false);
+                setIsPageLoading?.(false);
+            }
         }
-    };
+    }, [idOrName, project, navigate, page, search, eventType, timeRange, showToast, setIsPageLoading]);
+
+    useEffect(() => {
+        loadData();
+    }, [loadData]);
 
     const getIcon = (action) => {
         if (action.includes('API Key')) return <Key className="h-4 w-4 text-blue-500" />;

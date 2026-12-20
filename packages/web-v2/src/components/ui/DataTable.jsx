@@ -175,7 +175,7 @@ export default function DataTable({
         </Popover>
       </div>
 
-      <div className="table-wrap">
+      <div className="table-wrap" tabIndex={0} role="region" aria-label="Scrollable data table">
         <table className="data-table">
           <thead>
             <tr>

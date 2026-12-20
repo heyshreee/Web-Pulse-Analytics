@@ -2404,8 +2404,12 @@
   .chart {
     position: relative;
     width: 100%;
+    min-width: 0;
+    container-type: inline-size;
   }
 
+  /* Recharts measures the outer container. Its inner sizing div is zero
+     width, so a percentage max-width on the chart wrapper hides the plot. */
   .chart svg {
     width: 100%;
     display: block;

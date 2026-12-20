@@ -1,10 +1,12 @@
+import ProjectLoadError from '../components/ProjectLoadError';
 import { useDeployment } from '../context/deployment';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useOutletContext, Link, useNavigate } from 'react-router-dom';
 import {
     Plus, Loader2, Search, Grid, List, ArrowRight, Settings
 } from 'lucide-react';
-import { apiRequest } from '../utils/api';
+import { projectSlug, projectNameHint, nameHint } from '../utils/projectName';
+import { apiRequest, optionalMetric } from '../utils/api';
 import Modal from '../components/Modal';
 import { useToast } from '../context/ToastContext';
 
@@ -14,6 +16,7 @@ export default function Projects() {
     const [projects, setProjects] = useState([]);
     const [stats, setStats] = useState({});
     const [showModal, setShowModal] = useState(false);
+    const [loadError, setLoadError] = useState(null);
     const [projectName, setProjectName] = useState('');
     const [allowedOrigins, setAllowedOrigins] = useState('');
     const [loading, setLoading] = useState(true);
@@ -24,21 +27,16 @@ export default function Projects() {
     const navigate = useNavigate();
     const { showToast } = useToast();
 
-    useEffect(() => {
-        loadProjects();
-        const interval = setInterval(() => loadProjects(false), 30000);
-        return () => clearInterval(interval);
-    }, []);
-
-    const loadProjects = async (showLoading = true) => {
+    const loadProjects = useCallback(async (showLoading = true) => {
         try {
             if (showLoading) setLoading(true);
             const projectsData = await apiRequest('/projects');
+            setLoadError(null);
             setProjects(projectsData);
 
             if (projectsData.length > 0) {
                 const statsPromises = projectsData.map(p =>
-                    apiRequest(`/analytics/projects/${p.id}/overview`).catch(() => null)
+                    apiRequest(`/analytics/projects/${p.id}/overview`).catch(optionalMetric)
                 );
                 const allStats = await Promise.all(statsPromises);
 
@@ -49,22 +47,33 @@ export default function Projects() {
                 setStats(statsMap);
             }
         } catch (err) {
-            showToast(err.message, 'error');
+            setLoadError(err);
         } finally {
             if (showLoading) {
                 setLoading(false);
                 setIsPageLoading?.(false);
             }
         }
-    };
+    }, [setIsPageLoading]);
 
+    const refreshMs = Math.max(30, Number(usageStats?.limits?.dashboard_refresh_seconds) || 60) * 1000;
+    useEffect(() => {
+        loadProjects();
+    }, [loadProjects]);
+
+    useEffect(() => {
+        const interval = setInterval(() => {
+            if (!document.hidden) loadProjects(false);
+        }, refreshMs);
+        return () => clearInterval(interval);
+    }, [loadProjects, refreshMs]);
 
     const handleCreateProject = async (e) => {
         e.preventDefault();
         if (creating) return;
 
-        if (!/^[a-zA-Z0-9_-]+$/.test(projectName)) {
-            showToast('Project name can only contain letters, numbers, underscores, and hyphens', 'error');
+        if (!projectSlug(projectName)) {
+            showToast(nameHint, 'error');
             return;
         }
 
@@ -72,7 +81,7 @@ export default function Projects() {
         try {
             await apiRequest('/projects', {
                 method: 'POST',
-                body: JSON.stringify({ name: projectName, allowedOrigins }),
+                body: JSON.stringify({ name: projectSlug(projectName), allowedOrigins }),
             });
             setProjectName('');
             setAllowedOrigins('');
@@ -87,6 +96,10 @@ export default function Projects() {
         }
     };
 
+
+    if (loadError && !loading && !projects.length) {
+        return <ProjectLoadError error={loadError} onRetry={() => loadProjects()} />;
+    }
 
     if (loading) {
         return (
@@ -137,14 +150,16 @@ export default function Projects() {
         );
     }
 
-    const projectLimit = usageStats?.projectLimit ?? 5;
+    const projectLimit = usageStats?.projectLimit;
     const ownedProjects = projects.filter(p => p.isOwner !== false);
     const projectsUsed = ownedProjects.length;
     const projectPath = p => '/dashboard/projects/' + encodeURIComponent(p.isOwner === false ? p.id : p.name);
 
-    // Calculate total monthly views across owned projects (fall back to viewCount or total_views if usages table is yet to sync)
-    const totalMonthlyViews = ownedProjects.map(p => stats[p.id]).reduce((acc, curr) => acc + (curr?.current_month_views || curr?.viewCount || curr?.total_views || 0), 0);
-    const viewLimit = usageStats?.monthlyLimit ?? 1000;
+    const projectLimitReached = !community && projectLimit != null && projectsUsed >= projectLimit;
+    const totalMonthlyViews = usageStats?.totalViews;
+    const viewLimit = usageStats?.monthlyLimit;
+    const hasCapacity = [projectLimit, totalMonthlyViews, viewLimit, usageStats?.storageUsed, usageStats?.storageLimit]
+        .every(Number.isFinite);
 
     const filteredProjects = projects.filter(p =>
         p.name.toLowerCase().includes(searchQuery.toLowerCase())
@@ -154,6 +169,7 @@ export default function Projects() {
 
     return (
         <div className="space-y-3 font-sans">
+            {loadError && <ProjectLoadError error={loadError} onRetry={() => loadProjects()} />}
             {(deletingId || creating) && (
                 <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm">
                     <Loader2 className="h-7 w-7 text-[var(--wp-text-primary)] animate-spin" />
@@ -174,7 +190,7 @@ export default function Projects() {
                     </span>}
                     <button
                         onClick={() => setShowModal(true)}
-                        disabled={!community && projectsUsed >= projectLimit}
+                        disabled={projectLimitReached}
                         className="wp-btn wp-btn-primary h-7 text-xs px-2.5 gap-1.5"
                     >
                         <Plus className="h-3.5 w-3.5" />
@@ -184,7 +200,7 @@ export default function Projects() {
             </div>
 
             {/* 3-Column Unified Metric Bar */}
-            {!community && <div className="wp-panel grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-[var(--wp-border-subtle)] bg-[var(--wp-bg-surface)]">
+            {!community && hasCapacity && <div className="wp-panel grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-[var(--wp-border-subtle)] bg-[var(--wp-bg-surface)]">
                 {/* 1: Project Capacity */}
                 <div className="p-3 sm:p-3.5 flex flex-col justify-between">
                     <div className="flex items-center justify-between text-[11px]">
@@ -352,7 +368,7 @@ export default function Projects() {
                     {/* New Project Dropzone Frame */}
                     <button
                         onClick={() => setShowModal(true)}
-                        disabled={!community && projectsUsed >= projectLimit}
+                        disabled={projectLimitReached}
                         className="wp-studio-canvas border border-dashed border-[var(--wp-border-strong)] rounded-lg min-h-[140px] flex flex-col items-center justify-center p-4 hover:border-[var(--wp-text-secondary)] transition-colors text-center group disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                         <div className="w-7 h-7 rounded-md bg-[var(--wp-bg-surface)] border border-[var(--wp-border-default)] flex items-center justify-center text-[var(--wp-text-muted)] group-hover:text-[var(--wp-text-primary)] transition-colors mb-2">
@@ -360,7 +376,7 @@ export default function Projects() {
                         </div>
                         <span className="text-xs font-medium text-[var(--wp-text-primary)]">New Project</span>
                         <span className="text-[10.5px] font-mono text-[var(--wp-text-muted)] mt-0.5">
-                            {!community && projectsUsed >= projectLimit ? 'Quota reached' : 'Connect domain or API'}
+                            {projectLimitReached ? 'Quota reached' : 'Connect domain or API'}
                         </span>
                     </button>
                 </div>
@@ -454,9 +470,9 @@ export default function Projects() {
                             value={projectName}
                             onChange={(e) => setProjectName(e.target.value)}
                             className="input"
-                            placeholder="my-portfolio"
+                            placeholder="my-portfolio" aria-describedby="project-name-hint"
                         />
-                        <p className="field-hint">Only letters, numbers, hyphens, and underscores allowed.</p>
+                        <p className="field-hint" id="project-name-hint" aria-live="polite">{projectNameHint(projectName)}</p>
                     </div>
                     <div>
                         <label className="label">Allowed Origins (optional)</label>

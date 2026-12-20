@@ -51,8 +51,24 @@ export function deploymentGuard({ allowCustom = false } = {}) {
 
   return {
     name: 'webpulse-environment',
-    apply: 'build',
+    apply: allowCustom ? undefined : 'build',
     configResolved(config) {
+      if (config.command === 'serve') {
+        validateFrontend(config.env, 'development');
+        // Vite serves the source HTML in Compose. localhost CSP entries do
+        // not cover an API or WebSocket listening on the numeric loopback.
+        const { VITE_API_URL: api, VITE_SOCKET_URL: socket } = config.env;
+        const sources = new Set();
+        for (const value of [api, socket || api]) {
+          if (!value || value.startsWith('/')) continue;
+          const url = new URL(value);
+          if (url.hostname !== '127.0.0.1' || !['http:', 'https:'].includes(url.protocol)) continue;
+          sources.add(url.origin);
+          if (value === (socket || api)) sources.add(url.origin.replace(/^http/, 'ws'));
+        }
+        connections = [...sources].join(' ');
+        return;
+      }
       const stage = process.env.VERCEL_ENV || process.env.WP_ENVIRONMENT;
       const custom = allowCustom && process.env.WP_ALLOW_CUSTOM_ORIGINS === 'true' && !process.env.VERCEL && !process.env.VERCEL_ENV;
       validateFrontend(config.env, stage || (custom ? 'production' : undefined), custom);

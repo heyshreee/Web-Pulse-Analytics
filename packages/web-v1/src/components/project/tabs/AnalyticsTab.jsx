@@ -98,6 +98,7 @@ export default function AnalyticsTab({
             className="h-7 px-2 text-xs font-mono rounded border border-[var(--wp-border-default)] bg-[var(--wp-bg-canvas)] w-28 disabled:opacity-50"
           />
           <select
+            aria-label="Filter by device"
             value={filters.device}
             onChange={(e) => setFilters((f) => ({ ...f, device: e.target.value }))}
             disabled={!canFilter}
@@ -109,6 +110,7 @@ export default function AnalyticsTab({
             <option value="tablet">Tablet</option>
           </select>
           <select
+            aria-label="Filter by traffic source"
             value={filters.source}
             onChange={(e) => setFilters((f) => ({ ...f, source: e.target.value }))}
             disabled={!canFilter}

@@ -1,6 +1,6 @@
 # Dual-deployment release runbook
 
-**Status — held.** The feature branch and review PR to development are authorized. Keep the deployment orchestrator and Vercel preview holds in their current state. Neither a merge nor live billing activation is part of this review.
+**BLOCKED.** This candidate is local. Obtain explicit owner approval before pushing, merging or deploying. Keep deployment and billing holds in place.
 
 ## Changes to communicate
 
@@ -29,6 +29,17 @@ For an existing database compare the migration ledger, checksums, installed func
 | 20261218000008_shared_project_discovery.sql | Service-only discovery, membership revocation and owned counts |
 | 20261218000009_atomic_project_access.sql | Service-only invitation transitions, seat reservation and atomic key rotation |
 | 20261219000001_server_access_permissions.sql | Remove browser-role grants on the six server-managed identity and project access tables |
+| 20261219101752_reconcile_legacy_accounting.sql | Pending Cloud repair for project creation, owner detail, usage, counters and the Alpha usage ledger |
+| 20261220070800_revoke_sessions_on_password_change.sql | Both editions. Verify no session mutation at install, revocation on password change, and rollback on a failed session write |
+
+### Rehearse the pending Cloud repair
+
+The migration ledger alone cannot prove that the original tables match the stored functions. Check actual columns, indexes and role grants. Use a restored, isolated copy for the following checks. The repository fixture reproduces the known differences with synthetic rows.
+
+1. Record the sum of `views` and the number of rows per project and month, all counter values and session counts. Check for foreign keys referencing usage IDs, orphaned usage records, unexpected null keys and duplicate counters. Resolve these before rollout. Preserve a restorable backup.
+2. Run the repair in a transaction during an approved write pause. The migration takes table locks. It retains the oldest usage ID per duplicate bucket, sums its views and archives every original row in that bucket in `usage_merge_history` with application access revoked and RLS enabled. The archive is only created if duplicates exist. A lock timeout, duplicate counter or failed constraint aborts the repair.
+3. Compare all monthly totals and counter values. The reduction in usage rows must equal the sum of excess rows in the duplicate buckets. Verify session counts, plan limits, service grants and archive isolation. Confirm PostgREST has reloaded its schema. Rehearse project creation, owner detail, tracker ingestion, duplicate delivery and quota reads with local fixtures.
+4. Roll back before commit if any comparison fails. After commit use a reviewed forward repair or an isolated restore with write reconciliation. Redeploying an older API cannot undo a data migration.
 
 Apply only reviewed missing migrations to an explicitly approved target. Stop on schema drift, SQL failure or count discrepancies. Refresh the API schema cache and verify denial for anonymous and authenticated database roles. Existing Community installations need an individual schema comparison because the Cloud upgrade path introduces commercial tables. Never use seed, reset or historical migration edits for recovery.
 

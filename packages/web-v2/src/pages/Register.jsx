@@ -24,7 +24,7 @@ export default function Register() {
     const location = useLocation();
 
     const returnUrl = getSafeReturnUrl(searchParams.get('returnUrl') || location.state?.from?.pathname);
-    const { cloud } = useDeployment();
+    const { cloud, community } = useDeployment();
     const selectedPlan = cloud && searchParams.get('plan');
 
     useEffect(() => {
@@ -127,7 +127,7 @@ export default function Register() {
         <AuthShell
             showGlobe
             eyebrow="01 // V2 BETA REGISTER"
-            headline="Start on Nano. Live in two minutes."
+            headline={community ? 'Set up your self-hosted workspace.' : cloud ? 'Start on Nano. Live in two minutes.' : 'Set up your workspace.'}
             description="No credit card required. Generate a project key, drop the script into your app, and watch the first event land."
         >
             {!showVerification && <AuthTabs active="register" />}
@@ -155,7 +155,7 @@ export default function Register() {
                                 Create account
                             </h1>
                             <p className="mt-1.5 text-sm text-[#969690]">
-                                Start tracking with a free Nano account.
+                                {community ? 'Create an account on this self-hosted Community Edition server.' : cloud ? 'Start tracking with a free Nano account on WebPulse Cloud.' : 'Create your WebPulse account.'}
                             </p>
                         </div>
 

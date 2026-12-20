@@ -66,7 +66,7 @@ class EmailService {
             if (error) throw error;
             return data;
         } catch (error) {
-            console.error('[EmailService] Contact request failed:', error.message);
+            console.error('[EmailService] Contact request failed');
             throw error;
         }
     }
@@ -101,10 +101,9 @@ class EmailService {
             });
 
             if (error) throw error;
-            console.log(`[Email] Verification email sent to ${email}`);
             return data;
-        } catch (error) {
-            console.error('[Email] Failed to send verification email:', error);
+        } catch {
+            console.error('[Email] Failed to send verification email');
             return null;
         }
     }
@@ -177,10 +176,9 @@ class EmailService {
             });
 
             if (error) throw error;
-            console.log(`[Email] Payment success email sent to ${email}`);
             return data;
-        } catch (error) {
-            console.error('[Email] Failed to send payment success email:', error);
+        } catch {
+            console.error('[Email] Failed to send payment success email');
             return null;
         }
     }
@@ -217,10 +215,9 @@ class EmailService {
             });
 
             if (error) throw error;
-            console.log(`[Email] Payment failed email sent to ${email}`);
             return data;
-        } catch (error) {
-            console.error('[Email] Failed to send payment failed email:', error);
+        } catch {
+            console.error('[Email] Failed to send payment failed email');
             return null;
         }
     }
@@ -265,10 +262,9 @@ class EmailService {
             });
 
             if (error) throw error;
-            console.log(`[Email] New login email sent to ${email}`);
             return data;
-        } catch (error) {
-            console.error('[Email] Failed to send new login email:', error);
+        } catch {
+            console.error('[Email] Failed to send new login email');
             return null;
         }
     }
@@ -299,10 +295,9 @@ class EmailService {
             });
 
             if (error) throw error;
-            console.log(`[Email] Password changed email sent to ${email}`);
             return data;
-        } catch (error) {
-            console.error('[Email] Failed to send password changed email:', error);
+        } catch {
+            console.error('[Email] Failed to send password changed email');
             return null;
         }
     }
@@ -341,10 +336,9 @@ class EmailService {
             });
 
             if (error) throw error;
-            console.log(`[Email] Report ready email sent to ${email}`);
             return data;
-        } catch (error) {
-            console.error('[Email] Failed to send report ready email:', error);
+        } catch {
+            console.error('[Email] Failed to send report ready email');
             return null;
         }
     }
@@ -373,10 +367,9 @@ class EmailService {
             });
 
             if (error) throw error;
-            console.log(`[Email] Plan downgraded email sent to ${email}`);
             return data;
-        } catch (error) {
-            console.error('[Email] Failed to send plan downgraded email:', error);
+        } catch {
+            console.error('[Email] Failed to send plan downgraded email');
             return null;
         }
     }
@@ -409,10 +402,9 @@ class EmailService {
             });
 
             if (error) throw error;
-            console.log(`[Email] Receipt email sent to ${email}`);
             return data;
-        } catch (error) {
-            console.error('[Email] Failed to send receipt email:', error);
+        } catch {
+            console.error('[Email] Failed to send receipt email');
             return null;
         }
     }
@@ -440,10 +432,9 @@ class EmailService {
             });
 
             if (error) throw error;
-            console.log(`[Email] Welcome email sent to ${email}`);
             return data;
-        } catch (error) {
-            console.error('[Email] Failed to send welcome email:', error);
+        } catch {
+            console.error('[Email] Failed to send welcome email');
             return null;
         }
     }

@@ -99,7 +99,6 @@ export function TrafficChart({
           minWidth={0}
           minHeight={fallbackHeight}
           initialDimension={{ width: 640, height: fallbackHeight }}
-          debounce={50}
         >
           <RAreaChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
             <defs>
@@ -159,7 +158,6 @@ export function DistributionChart({ data = [], dataKey = 'views', height = 200, 
         minWidth={0}
         minHeight={fallbackHeight}
         initialDimension={{ width: 640, height: fallbackHeight }}
-        debounce={50}
       >
         <RBarChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
           <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
@@ -192,7 +190,6 @@ export function TrendChart({ data = [], dataKey = 'views', compareKey, height = 
         minWidth={0}
         minHeight={fallbackHeight}
         initialDimension={{ width: 640, height: fallbackHeight }}
-        debounce={50}
       >
         <ComposedChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
           <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
