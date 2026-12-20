@@ -7,6 +7,7 @@ import { healthCheck } from '../../utils/ApiResponse.js';
 // Import sub-routers
 import authRoutes from './auth.routes.js';
 import projectRoutes from './projects.routes.js';
+import organizationRoutes from './organizations.routes.js';
 import analyticsRoutes from './analytics.routes.js';
 import trackRoutes from './track.routes.js';
 import usageRoutes from './usage.routes.js';
@@ -51,6 +52,7 @@ const requireCloudEdition = (message) => (_req, res, next) => {
 
 router.use('/notifications', notificationRoutes);
 router.use('/activity', activityRoutes);
+router.use('/organizations', requireCloudEdition('Organizations disabled'), organizationRoutes);
 router.use('/admin', requireCloudEdition('Administration disabled'), adminRoutes);
 router.use('/payment', paymentRoutes);
 router.use('/user', userRoutes);
