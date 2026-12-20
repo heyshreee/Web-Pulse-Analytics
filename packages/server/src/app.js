@@ -139,6 +139,7 @@ const createApp = () => {
     },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    exposedHeaders: ['Retry-After'],
     allowedHeaders: [
       'Content-Type',
       'Authorization',

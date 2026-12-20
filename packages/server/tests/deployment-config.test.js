@@ -196,6 +196,24 @@ test('GET /api/config returns public capabilities only, sets no-store cache, and
   }
 });
 
+test('Cloud distinguishes V1 and Beta origins sharing a hostname', async t => {
+  const { detectRequestedSurface } = await import('../src/middlewares/entitlements.js');
+  const previous = process.env.V2_FRONTEND_URL;
+  t.after(() => {
+    if (previous === undefined) delete process.env.V2_FRONTEND_URL;
+    else process.env.V2_FRONTEND_URL = previous;
+  });
+  const detect = headers => detectRequestedSurface({ headers });
+  for (const host of ['localhost', '127.0.0.1']) {
+    process.env.V2_FRONTEND_URL = 'http://' + host + ':18175/';
+    assert.equal(detect({ origin: 'http://' + host + ':18173' }), 'v1');
+    assert.equal(detect({ referer: 'http://' + host + ':18175/dashboard' }), 'v2_beta');
+    assert.equal(detect({ origin: 'http://' + host + ':5175' }), 'v2_beta');
+    assert.equal(detect({ origin: 'http://' + host + ':18173', 'x-webpulse-app': 'v2' }), 'v2_beta');
+  }
+  assert.equal(detect({ origin: 'https://beta.webpulseanalytics.tech' }), 'v2_beta');
+});
+
 test('production tier alone does not identify a managed deployment', () => {
   const prod = { NODE_ENV: 'production', WP_ENVIRONMENT: 'production', FRONTEND_URL: 'https://app.example.org',
     BACKEND_URL: 'https://api.example.org', SUPABASE_URL: 'https://db.example.org' };
@@ -219,6 +237,7 @@ test('Community credentialed requests accept the installation and reject officia
     assert.equal(isAllowedOrigin(origin), allowed);
     const response = await fetch(base + '/api/v1/auth/session', { headers: { origin } });
     assert.equal(response.headers.get('access-control-allow-origin'), allowed ? origin : null);
+    assert.equal(response.headers.get('access-control-expose-headers'), allowed ? 'Retry-After' : null);
     assert.equal(response.status, allowed ? 200 : 403);
   }
 });

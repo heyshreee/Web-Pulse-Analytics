@@ -18,7 +18,7 @@
 
     --wp-text-primary: #0a0a0a;
     --wp-text-secondary: #525252;
-    --wp-text-muted: #737373;
+    --wp-text-muted: #686868;
     --wp-text-inverted: #ffffff;
 
     --wp-accent-solid: #0a0a0a;
@@ -71,7 +71,7 @@
 
     --wp-text-primary: #ededed;
     --wp-text-secondary: #a1a1a1;
-    --wp-text-muted: #666666;
+    --wp-text-muted: #909090;
     --wp-text-inverted: #000000;
 
     --wp-accent-solid: #ffffff;
@@ -455,7 +455,7 @@
   -webkit-font-smoothing: antialiased;
 }
 
-.mkt-shell a {
+.mkt-shell a:not(.underline) {
   text-decoration: none;
 }
 

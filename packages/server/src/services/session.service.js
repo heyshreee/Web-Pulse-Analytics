@@ -205,8 +205,11 @@ export const revokeSessionByTokenId = async (userId, tokenId) => {
  * a stolen token cannot outlive the credential it was issued against.
  * `exceptTokenId` keeps the caller's own session alive.
  */
-export const revokeAllSessions = async (userId, { exceptTokenId = null } = {}) => {
-    if (!(await isStoreAvailable())) return 0;
+export const revokeAllSessions = async (userId, { exceptTokenId = null, strict = false } = {}) => {
+    if (!(await isStoreAvailable())) {
+        if (strict) throw new Error('Session store unavailable');
+        return 0;
+    }
 
     let query = supabase
         .from(TABLE)
@@ -222,6 +225,7 @@ export const revokeAllSessions = async (userId, { exceptTokenId = null } = {}) =
     const { data, error } = await query.select('token_id');
 
     if (error) {
+        if (strict) throw error;
         console.error('[sessions] failed to revoke sessions:', error.message);
         return 0;
     }

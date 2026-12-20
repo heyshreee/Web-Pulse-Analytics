@@ -163,22 +163,8 @@ export const deleteProject = asyncHandler(async (req, res) => {
         'system'
     );
 
-    // Activity Log
-    await ActivityLogService.log(
-        projectId,
-        userId,
-        'project.delete',
-        `Project deleted`,
-        'success',
-        req.ip,
-        {
-            resource: `/projects/${id}`,
-            http_method: 'DELETE',
-            http_status: 200,
-            user_agent: req.headers['user-agent']
-        }
-    );
-
+    // The project and its activity rows are gone. The account audit above
+    // records deletion without inserting a dangling project foreign key.
     // Emit usage update
     if (global.io) {
         const updatedUsage = await usageService.calculateUsage(userId);

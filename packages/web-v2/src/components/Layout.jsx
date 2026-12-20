@@ -21,7 +21,8 @@ import AddProjectWizard from './shell/AddProjectWizard';
 import ProjectCodeModal from './shell/ProjectCodeModal';
 import GlobalLoader from './GlobalLoader';
 import { hasBetaAccess, useDeployment, visibleNotification } from '../context/deployment';
-import { ProjectProvider, useProject } from '../context/ProjectContext';
+import { ProjectProvider } from '../context/ProjectProvider';
+import { useProject } from '../context/ProjectContext';
 
 export default function Layout() {
   const [user, setUser] = useState(null);

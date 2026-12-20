@@ -5,6 +5,7 @@ import supabase from '../config/supabase.js';
 import { getHighAccuracyGeo } from '../services/geo.service.js';
 import { UAParser } from 'ua-parser-js';
 import { isUuid } from '../utils/uuid.js';
+import { resolveAuthorizedProject } from '../utils/projectAuth.js';
 import usageService from '../services/usage.service.js';
 import { getClientIp, anonymizeIp } from '../utils/ip.js';
 import { extractExactOriginFromHeaders } from '../utils/origin.js';
@@ -418,8 +419,13 @@ export const getLiveVisitors = asyncHandler(async (req, res) => {
 });
 
 export const getDashboardStats = asyncHandler(async (req, res) => {
-    const userId = req.user.id;
     const { range, projectId } = req.query;
+    if (projectId !== undefined && (typeof projectId !== 'string' || !isUuid(projectId))) {
+        throw AppError.badRequest('Invalid project ID');
+    }
+    // Sessions and events are scoped by project only. Check access before any reads.
+    const selected = projectId ? await resolveAuthorizedProject(projectId, req.user.id) : null;
+    const userId = selected ? selected.user_id : req.user.id;
 
     const scope = (table, select, opts = {}) => {
         let q = supabase.from(table).select(select, opts);
@@ -494,7 +500,11 @@ export const getDashboardStats = asyncHandler(async (req, res) => {
         .lt('created_at', startDateStr)
         .limit(50000);
 
-    const bucketKey = (iso) => (range === '24h' ? iso.slice(0, 13) + ':00:00.000Z' : iso.split('T')[0]);
+    // PostgREST may return offsets other than UTC. Match the UTC chart keys.
+    const bucketKey = (timestamp) => {
+        const iso = new Date(timestamp).toISOString();
+        return range === '24h' ? iso.slice(0, 13) + ':00:00.000Z' : iso.split('T')[0];
+    };
     const bucketLabel = (iso) => (range === '24h'
         ? new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
         : new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }));
@@ -722,11 +732,9 @@ export const getDashboardStats = asyncHandler(async (req, res) => {
     const uniqueVisitors = uniqueVisitorIds.size;
     const viewsTotal = trafficData.reduce((acc, d) => acc + d.views, 0);
 
-    const { data: userProjects } = await supabase
-        .from('projects')
-        .select('id')
-        .eq('user_id', userId);
-    const projectIds = projectId ? [projectId] : (userProjects || []).map(p => p.id);
+    const { data: userProjects } = selected ? { data: [selected] } :
+        await supabase.from('projects').select('id').eq('user_id', userId);
+    const projectIds = (userProjects || []).map(p => p.id);
 
     let eventsSummary = [];
     let sessionsList = [];

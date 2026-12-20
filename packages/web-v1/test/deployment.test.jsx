@@ -1,8 +1,10 @@
 import { expect, test } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { GoogleOAuthProvider } from '@react-oauth/google';
+import Register from '../src/pages/Register';
 import { MemoryRouter } from 'react-router-dom';
 import { Deployment, capabilities, canManageBilling, canUseTelegram } from '../src/context/deployment';
-import { ToastProvider } from '../src/context/ToastContext';
+import { ToastProvider } from '../src/context/ToastProvider';
 import PromotionPanel from '../src/components/PromotionPanel';
 import Settings from '../src/pages/Settings';
 import Admin from '../src/pages/Admin';
@@ -79,4 +81,14 @@ test('custom origins require an explicit isolated build and preserve secret and 
   ]) {
     expect(() => validateFrontend({ ...env, ...extra }, 'production', true)).toThrow();
   }
+});
+
+test('registration explains the active deployment without advertising Nano on Community', () => {
+  const render = value => renderToStaticMarkup(
+    <MemoryRouter><Deployment.Provider value={value}><ToastProvider><GoogleOAuthProvider clientId="fixture"><Register /></GoogleOAuthProvider></ToastProvider></Deployment.Provider></MemoryRouter>
+  );
+  const local = render(community);
+  expect(local).toContain('self-hosted Community Edition');
+  expect(local).not.toContain('Nano');
+  expect(render(held)).toContain('WebPulse Cloud');
 });

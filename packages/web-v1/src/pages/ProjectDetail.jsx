@@ -1,3 +1,4 @@
+import ProjectLoadError from '../components/ProjectLoadError';
 import { lazy, Suspense } from 'react';
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate, useOutletContext } from 'react-router-dom';
@@ -48,17 +49,17 @@ function ProjectView() {
 
   // Custom Data Hook
   const {
-    project, updateTrackingId, stats, overviewStats, loading, loadingChart, saving, deleting,
+    projectError, statsError, loadData, project, updateTrackingId, stats, overviewStats, loading, loadingChart, saving, deleting,
     projectName, setProjectName, allowedOrigins, setAllowedOrigins,
     targetUrl, setTargetUrl, isActive, timezone, setTimezone,
     notifications, setNotifications, shareToken, setShareToken,
-    loadStats, handleSaveSettings, handleDelete, handleLiveUpdate
+    loadStats, handleSaveSettings, handleDelete
    } = useProjectData(idOrName, timeRange);
   const shared = project?.isOwner === false;
   const activeTab = shared && !['overview', 'analytics'].includes(requestedTab) ? 'overview' : requestedTab;
 
   // WebSocket Hook
-  useProjectSocket(project?.id, handleLiveUpdate);
+  useProjectSocket(project?.id, loadStats, usageStats?.limits?.dashboard_refresh_seconds);
 
   // Modal Visibility States
   const [showDeleteModal, setShowDeleteModal] = useState(false);
@@ -185,6 +186,9 @@ function ProjectView() {
     const success = await handleSaveSettings();
     if (success) {
       setEditing(false);
+      if (success.name !== project.name && idOrName === project.name) {
+        navigate('/dashboard/projects/' + encodeURIComponent(success.name) + '/settings', { replace: true });
+      }
     }
   };
 
@@ -254,6 +258,10 @@ function ProjectView() {
       </div>
     );
   }
+  if (projectError && ![403, 404].includes(projectError.status)) {
+    return <ProjectLoadError error={projectError} onRetry={loadData} />;
+  }
+
   if (!project) return (
     <div className="flex h-96 items-center justify-center text-center text-ink-muted text-sm font-mono">
       Project not found or access denied.
@@ -273,8 +281,12 @@ function ProjectView() {
         onTabChange={handleTabChange} 
       />
 
+      {statsError && ['overview', 'analytics'].includes(activeTab) && (
+        <ProjectLoadError error={statsError} onRetry={handleRefresh} />
+      )}
+
       <Suspense fallback={<div role="status">Loading...</div>}>
-      {activeTab === 'overview' && (
+      {activeTab === 'overview' && (!statsError || stats) && (
         <OverviewTab 
           stats={stats}
           overviewStats={overviewStats}
@@ -287,7 +299,7 @@ function ProjectView() {
         />
       )}
 
-      {activeTab === 'analytics' && (
+      {activeTab === 'analytics' && (!statsError || stats) && (
         <AnalyticsTab 
           overviewStats={overviewStats}
           loadingChart={loadingChart}

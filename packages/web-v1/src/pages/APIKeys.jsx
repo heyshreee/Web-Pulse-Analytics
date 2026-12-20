@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useCallback, useState, useEffect } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
 import { apiRequest } from '../utils/api';
 import { Copy, Key } from 'lucide-react';
@@ -10,11 +10,7 @@ export default function APIKeys() {
     const [loading, setLoading] = useState(true);
     const { showToast } = useToast();
 
-    useEffect(() => {
-        loadProjects();
-    }, []);
-
-    const loadProjects = async () => {
+    const loadProjects = useCallback(async () => {
         try {
             const data = await apiRequest('/projects');
             setProjects(data);
@@ -24,7 +20,11 @@ export default function APIKeys() {
             setLoading(false);
             setIsPageLoading?.(false);
         }
-    };
+    }, [showToast, setIsPageLoading]);
+
+    useEffect(() => {
+        loadProjects();
+    }, [loadProjects]);
 
     const copyToClipboard = (text) => {
         navigator.clipboard.writeText(text);

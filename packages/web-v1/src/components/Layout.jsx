@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useEffectEvent, useRef } from 'react';
 import { useDeployment, canManageBilling } from '../context/deployment';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import {
@@ -41,26 +41,23 @@ export default function Layout() {
     const [isPageLoading, setIsPageLoading] = useState(true);
     const [sidebarOpen, setSidebarOpen] = useState(false);
     const [pinnedProjects, setPinnedProjects] = useState([]);
-    const [usageStats, setUsageStats] = useState({
-        totalViews: 0,
-        monthlyLimit: 1000,
-        storageUsed: 0,
-        storageLimit: 1024 * 1024 * 1024,
-        plan: 'free',
-        projectLimit: 5,
-        liveLogs: false,
-        emailIntegrity: false,
-        allowedOriginsLimit: 1
-    });
+    const [usageStats, setUsageStats] = useState({});
     const location = useLocation();
     const navigate = useNavigate();
 
     const [socket, setSocket] = useState(null);
+    const [connected, setConnected] = useState(false);
     const socketRef = useRef(null);
     const loggingOutRef = useRef(false);
 
+    // Route changes should not re-fetch the session or reconnect the socket.
+    const loadInitialUser = useEffectEvent(() => loadUser());
+    const refreshSidebar = useEffectEvent(initial => loadSidebarData(initial));
+    const userId = user?.id;
+    const refreshMs = Math.max(30000, (Number(usageStats?.limits?.dashboard_refresh_seconds) || 60) * 1000);
+
     useEffect(() => {
-        loadUser();
+        loadInitialUser();
         const timer = setTimeout(() => {
             setIsPageLoading(false);
         }, 1200);
@@ -101,9 +98,9 @@ export default function Layout() {
     }, [navigate]);
 
     useEffect(() => {
-        if (!user || isLoggingOut) return;
+        if (!userId || isLoggingOut) return;
 
-        loadSidebarData(true);
+        refreshSidebar(true);
 
         if (isSocketEnabled()) {
             const newSocket = io(getSocketUrl(), {
@@ -119,10 +116,10 @@ export default function Layout() {
             setSocket(newSocket);
 
             newSocket.on('connect', () => {
-                if (user) {
-                    newSocket.emit('join', `user_${user.id}`);
-                }
+                setConnected(true);
+                newSocket.emit('join', `user_${userId}`);
             });
+            newSocket.on('disconnect', () => setConnected(false));
 
             newSocket.on('connect_error', (err) => {
                 if (import.meta.env.DEV) {
@@ -131,12 +128,7 @@ export default function Layout() {
             });
 
             newSocket.on('usage_update', (data) => {
-                setUsageStats(prev => ({
-                    ...prev,
-                    totalViews: data.totalViews,
-                    storageUsed: data.storageUsed,
-                    storageLimit: data.storageLimit
-                }));
+                setUsageStats(prev => ({ ...prev, ...data }));
             });
 
             newSocket.on('new_notification', (data) => {
@@ -144,18 +136,7 @@ export default function Layout() {
             });
         }
 
-        const sidebarIntervalMs = Math.max(
-            30000,
-            Number(usageStats?.limits?.dashboard_refresh_seconds || 60) * 1000
-        );
-        const interval = setInterval(() => {
-            if (typeof document === 'undefined' || !document.hidden) {
-                loadSidebarData();
-            }
-        }, sidebarIntervalMs);
-
         return () => {
-            clearInterval(interval);
             if (socketRef.current) {
                 const s = socketRef.current;
                 socketRef.current = null;
@@ -167,7 +148,15 @@ export default function Layout() {
                 }
             }
         };
-    }, [user?.id, isLoggingOut]);
+    }, [userId, isLoggingOut]);
+
+    useEffect(() => {
+        if (!userId || isLoggingOut) return;
+        const interval = setInterval(() => {
+            if (!document.hidden) refreshSidebar(false);
+        }, refreshMs);
+        return () => clearInterval(interval);
+    }, [userId, isLoggingOut, refreshMs]);
 
     const loadUser = async () => {
         try {
@@ -514,6 +503,7 @@ export default function Layout() {
                                             <Link
                                                 key={item.path}
                                                 to={item.path}
+                                                aria-current={isActive ? 'page' : undefined}
                                                 onClick={() => setSidebarOpen(false)}
                                                 className={`h-[30px] px-2 rounded-md text-[12.5px] font-medium flex items-center gap-2 transition-colors ${isActive
                                                     ? 'bg-[var(--wp-bg-active)] text-[var(--wp-text-primary)]'
@@ -583,6 +573,8 @@ export default function Layout() {
                                 </div>
                                 <div className="h-7 w-full bg-[var(--wp-border-subtle)] rounded mt-1" />
                             </div>
+                        ) : usageStats.monthlyLimit == null ? (
+                            <span className="text-xs text-[var(--wp-text-muted)]">Usage unavailable</span>
                         ) : (
                             <>
                                 <div>
@@ -640,14 +632,14 @@ export default function Layout() {
                     <div className="flex items-center gap-2">
                         <span>WebPulse Studio</span>
                         <span>•</span>
-                        <span>Realtime Edge</span>
-                        <span>•</span>
                         <a href="/features" className="hover:text-[var(--wp-text-secondary)] transition-colors">How it works</a>
                     </div>
-                    <div className="flex items-center gap-1.5">
-                        <span className="wp-live-dot" />
-                        <span>100% operational</span>
-                    </div>
+                    {socket && (
+                        <div role="status" className="flex items-center gap-1.5">
+                            {connected && <span className="wp-live-dot" />}
+                            <span>{connected ? 'Connected' : 'Disconnected'}</span>
+                        </div>
+                    )}
                 </footer>
             </div>
         </div>

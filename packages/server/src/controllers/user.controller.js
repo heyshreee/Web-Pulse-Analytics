@@ -4,6 +4,7 @@ import bcrypt from 'bcryptjs';
 import usageService from '../services/usage.service.js';
 import ActivityLogService from '../services/activity.service.js';
 import sessionService from '../services/session.service.js';
+import EmailService from '../services/email.service.js';
 import asyncHandler from '../utils/asyncHandler.js';
 import AppError from '../errors/AppError.js';
 import { validatePassword } from '../utils/validators.js';
@@ -120,7 +121,7 @@ export const updatePassword = asyncHandler(async (req, res) => {
     // Verify current password when a local password is already set
     const { data: user, error: lookupError } = await supabase
         .from('users')
-        .select('password_hash')
+        .select('password_hash, email, name, updated_at')
         .eq('id', userId)
         .single();
 
@@ -145,9 +146,17 @@ export const updatePassword = asyncHandler(async (req, res) => {
     const { error } = await supabase
         .from('users')
         .update({ password_hash: passwordHash })
-        .eq('id', userId);
+        .eq('id', userId)
+        // Keep the password hash out of PostgREST query strings and access logs.
+        .eq('updated_at', user.updated_at)
+        .select('id')
+        .single();
 
     if (error) throw error;
+    await sessionService.revokeAllSessions(userId, { strict: true });
+    const changedAt = new Date();
+    await EmailService.sendPasswordChangedEmail(user.email, changedAt.toLocaleDateString(),
+        changedAt.toLocaleTimeString(), user.name);
 
     await ActivityLogService.log(
         null,

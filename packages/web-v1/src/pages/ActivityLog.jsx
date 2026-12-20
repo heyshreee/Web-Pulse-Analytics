@@ -23,6 +23,28 @@ export default function ActivityLog() {
     const { showToast } = useToast();
 
     useEffect(() => {
+        const loadLogs = async () => {
+            setLoading(true);
+            try {
+                const query = new URLSearchParams({
+                    page,
+                    limit: 10,
+                    search,
+                    type: eventType,
+                    days: timeRange
+                });
+
+                const data = await apiRequest(`/activity/${project.id}?${query.toString()}`);
+                setLogs(data.logs);
+                setTotalPages(data.totalPages);
+                setTotalLogs(data.total);
+            } catch (err) {
+                showToast('Failed to load activity logs', 'error');
+            } finally {
+                setLoading(false);
+            }
+        };
+
         if (project?.id && socket && liveLogs) {
             loadLogs();
 
@@ -57,29 +79,7 @@ export default function ActivityLog() {
         } else if (project?.id) {
             loadLogs();
         }
-    }, [project?.id, page, search, eventType, timeRange, socket, liveLogs]);
-
-    const loadLogs = async () => {
-        setLoading(true);
-        try {
-            const query = new URLSearchParams({
-                page,
-                limit: 10,
-                search,
-                type: eventType,
-                days: timeRange
-            });
-
-            const data = await apiRequest(`/activity/${project.id}?${query.toString()}`);
-            setLogs(data.logs);
-            setTotalPages(data.totalPages);
-            setTotalLogs(data.total);
-        } catch (err) {
-            showToast('Failed to load activity logs', 'error');
-        } finally {
-            setLoading(false);
-        }
-    };
+    }, [project?.id, page, search, eventType, timeRange, socket, liveLogs, showToast]);
 
     const getIcon = (action) => {
         if (action.includes('API Key')) return <Key className="h-4 w-4 text-blue-500" />;

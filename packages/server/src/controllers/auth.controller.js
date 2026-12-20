@@ -187,7 +187,8 @@ export const login = asyncHandler(async (req, res) => {
         location: 'Unknown Location',
         device: req.headers['user-agent']
     };
-    EmailService.sendNewLoginEmail(user.email, loginDetails, user.name || 'User').catch(console.error);
+    EmailService.sendNewLoginEmail(user.email, loginDetails, user.name || 'User')
+        .catch(() => console.warn('[Auth] New login email delivery failed'));
 
     setSessionCookie(res, token);
 
@@ -404,7 +405,8 @@ export const resetPassword = asyncHandler(async (req, res) => {
 
     const date = new Date().toLocaleDateString();
     const time = new Date().toLocaleTimeString();
-    EmailService.sendPasswordChangedEmail(user?.email || 'User', date, time, user?.name || 'User').catch(console.error);
+    EmailService.sendPasswordChangedEmail(user?.email || 'User', date, time, user?.name || 'User')
+        .catch(() => console.warn('[Auth] Password changed email delivery failed'));
 
     res.json({ success: true, message: 'Password reset successfully' });
 });
@@ -455,8 +457,7 @@ export const googleLogin = asyncHandler(async (req, res) => {
                 redirect_uri: redirectUri || 'postmessage',
             });
             candidateToken = tokens?.id_token || tokens?.access_token;
-        } catch (exchangeErr) {
-            console.error('Failed to exchange Google authorization code:', exchangeErr?.message || exchangeErr);
+        } catch {
             throw AppError.unauthorized('Failed to exchange Google authorization code');
         }
     }
@@ -473,8 +474,7 @@ export const googleLogin = asyncHandler(async (req, res) => {
                 audience: env.googleClientId,
             });
             payload = ticket.getPayload();
-        } catch (jwtErr) {
-            console.error('Google ID token verification failed:', jwtErr?.message || jwtErr);
+        } catch {
             throw AppError.unauthorized('Invalid, expired, or untrusted Google token');
         }
     } else {
@@ -492,7 +492,6 @@ export const googleLogin = asyncHandler(async (req, res) => {
             // Strict audience validation: ensure token was issued for this application
             const audience = tokenInfo.aud || tokenInfo.azp;
             if (audience !== env.googleClientId) {
-                console.error(`Google token audience mismatch. Expected ${env.googleClientId}, got ${audience}`);
                 throw AppError.unauthorized('Google token was not issued for this application');
             }
 
@@ -505,25 +504,28 @@ export const googleLogin = asyncHandler(async (req, res) => {
                 throw AppError.unauthorized('Failed to fetch Google user profile');
             }
             const profile = await profileRes.json();
+            if (tokenInfo.sub && profile.sub !== tokenInfo.sub) {
+                throw AppError.unauthorized('Google account mismatch');
+            }
             payload = {
-                sub: profile.sub || tokenInfo.sub,
-                email: profile.email || tokenInfo.email,
-                email_verified: profile.email_verified ?? (tokenInfo.email_verified === 'true' || tokenInfo.email_verified === true),
+                sub: profile.sub,
+                email: profile.email,
+                email_verified: profile.email_verified,
                 name: profile.name || profile.given_name || 'User',
                 picture: profile.picture || null,
             };
         } catch (tokenErr) {
             if (tokenErr.isOperational) throw tokenErr;
-            console.error('Google access token verification error:', tokenErr?.message || tokenErr);
             throw AppError.unauthorized('Invalid or untrusted Google token');
         }
     }
 
-    if (!payload || !payload.email || !payload.sub) {
+    if (typeof payload?.email !== 'string' || !validateEmail(normalizeEmail(payload.email)) ||
+        typeof payload.sub !== 'string' || !payload.sub.trim()) {
         throw AppError.unauthorized('Incomplete Google identity claims');
     }
 
-    if (!payload.email_verified) {
+    if (payload.email_verified !== true && payload.email_verified !== 'true') {
         throw AppError.badRequest('Google email must be verified');
     }
 
@@ -554,7 +556,8 @@ export const googleLogin = asyncHandler(async (req, res) => {
             location: 'Unknown Location',
             device: req.headers['user-agent']
         };
-        EmailService.sendNewLoginEmail(user.email, loginDetails, user.name || 'User').catch(console.error);
+        EmailService.sendNewLoginEmail(user.email, loginDetails, user.name || 'User')
+        .catch(() => console.warn('[Auth] New login email delivery failed'));
     } else {
         const { data: newUser, error } = await supabase
             .from('users')

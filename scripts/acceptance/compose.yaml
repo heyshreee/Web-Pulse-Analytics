@@ -2,10 +2,11 @@
 services:
   db:
     image: postgres:17-alpine
+    command: ["postgres", "-c", "shared_buffers=32MB", "-c", "work_mem=2MB"]
     environment:
       POSTGRES_PASSWORD: disposable-only
-    tmpfs:
-      - /var/lib/postgresql/data
+    volumes:
+      - acceptance-db:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "postgres", "-h", "127.0.0.1"]
       interval: 2s
@@ -14,6 +15,7 @@ services:
   rest:
     image: postgrest/postgrest:v13.0.7
     environment:
+      GHCRTS: "-N1"
       PGRST_DB_URI: postgres://authenticator:local-acceptance@db:5432/postgres
       PGRST_DB_ANON_ROLE: anon
       PGRST_JWT_SECRET: ${TEST_REST_SECRET:?fixture secret required}
@@ -26,10 +28,12 @@ services:
     depends_on: [rest, tracker-cdn]
   server: &api
     image: wp-accept-server
+    mem_limit: 384m
     command: ["node", "--import=/app/test-mail.mjs", "packages/server/src/server.js"]
     depends_on: [gateway, redis]
     environment:
       NODE_ENV: test
+      NODE_OPTIONS: --max-old-space-size=192
       CLOUD_MODE: ${CLOUD_MODE:?edition required}
       WP_RUNTIME: persistent
       WP_ENVIRONMENT: development
@@ -57,12 +61,20 @@ services:
       retries: 25
   tracker-cdn:
     image: wp-accept-tracker
-  marketing:
+  marketing: &frontend
     image: wp-accept-frontend
+    mem_limit: 384m
+    environment:
+      NODE_OPTIONS: --max-old-space-size=192
+      GOMAXPROCS: "1"
+      GOGC: "25"
+      GOMEMLIMIT: 96MiB
   web-v1:
-    image: wp-accept-frontend
+    <<: *frontend
   web-v2:
-    image: wp-accept-frontend
+    <<: *frontend
+volumes:
+  acceptance-db:
 networks:
   default:
     internal: true

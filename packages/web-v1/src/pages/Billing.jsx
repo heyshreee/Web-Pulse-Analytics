@@ -272,7 +272,7 @@ export default function Billing() {
                 modal: {
                     ondismiss: function () {
                         setLoading(false);
-                        console.log('Payment cancelled by user');
+                        showToast('Checkout cancelled. Your plan has not changed.', 'info');
                     }
                 },
                 prefill: {
@@ -287,6 +287,9 @@ export default function Billing() {
             };
 
             const paymentObject = new window.Razorpay(options);
+            paymentObject.on('payment.failed', () => {
+                showToast('Payment failed. Your plan has not changed.', 'error');
+            });
             paymentObject.open();
 
         } catch (error) {

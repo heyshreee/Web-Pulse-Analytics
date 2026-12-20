@@ -232,11 +232,12 @@ export function Popover({ open, onClose, trigger, anchorRef: externalAnchorRef, 
   );
 }
 
-export function MenuItem({ icon, danger, meta, className, children, ...rest }) {
+export function MenuItem({ icon, danger, meta, active, className, children, ...rest }) {
   return (
     <button
       type="button"
       role="menuitem"
+      aria-current={active ? 'true' : undefined}
       className={cn('menu-item', danger && 'menu-item-danger', className)}
       {...rest}
     >
