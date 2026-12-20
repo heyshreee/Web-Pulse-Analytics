@@ -1,0 +1,48 @@
+# Opt-in override for a private PostgreSQL 17 stack. Only the API is public.
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?required}
+      REST_DB_PASSWORD: ${REST_DB_PASSWORD:?required}
+      SELF_HOSTED_ADMIN_EMAIL: ${SELF_HOSTED_ADMIN_EMAIL:-}
+      SELF_HOSTED_ADMIN_PASSWORD: ${SELF_HOSTED_ADMIN_PASSWORD:-}
+    volumes:
+      - community_data:/var/lib/postgresql/data
+      - ./docker/community.sql:/docker-entrypoint-initdb.d/10-community.sql:ro
+      - ./docker/community-account.sql:/community-account.sql:ro
+      - ./supabase/community_core_schema.sql:/community_core_schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres && psql -U postgres -Atc 'SELECT 1 FROM public.users LIMIT 1' | grep -qx 1"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+  rest:
+    image: postgrest/postgrest:v13.0.7
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGRST_DB_URI: postgres://authenticator:${REST_DB_PASSWORD:?required}@db:5432/postgres
+      PGRST_JWT_SECRET: ${REST_JWT_SECRET:?required}
+      PGRST_LOG_LEVEL: error
+      GHCRTS: "-N1"
+  gateway:
+    image: nginx:alpine
+    restart: unless-stopped
+    depends_on: [rest]
+    volumes:
+      - ./docker/community-rest.conf:/etc/nginx/conf.d/default.conf:ro
+  server:
+    command: ["node", "packages/server/scripts/start-community.mjs"]
+    depends_on: [gateway]
+    environment:
+      CLOUD_MODE: "false"
+      SUPABASE_URL: http://gateway
+      SUPABASE_SERVICE_KEY: ""
+      JWT_SECRET: ${JWT_SECRET:?required}
+      REST_JWT_SECRET: ${REST_JWT_SECRET:?required}
+volumes:
+  community_data:

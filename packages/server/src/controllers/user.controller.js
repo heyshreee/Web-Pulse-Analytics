@@ -1,5 +1,6 @@
 import { profileColumns, publicProfile } from '../utils/publicUser.js';
 import supabase from '../config/supabase.js';
+import { env } from '../config/env.js';
 import bcrypt from 'bcryptjs';
 import usageService from '../services/usage.service.js';
 import ActivityLogService from '../services/activity.service.js';
@@ -33,6 +34,19 @@ const getCloudinary = () => {
 export const getUsageStats = asyncHandler(async (req, res) => {
     const userId = req.user.id;
     const usage = await usageService.calculateUsage(userId);
+    if (!env.cloudMode && req.query.instance === '1') {
+        // Check the local operator role on every request, never from client claims.
+        const { data, error } = await supabase.from('users').select('role').eq('id', userId).single();
+        if (error && error.code !== '42703') throw new AppError(503, 'Instance status unavailable');
+        if (!error && data?.role === 'admin') {
+            const [accounts, projects] = await Promise.all(['users', 'projects'].map(table =>
+                supabase.from(table).select('id', { count: 'exact', head: true })
+            ));
+            if (accounts.error || projects.error) throw new AppError(503, 'Instance counts unavailable');
+            usage.instance = { accounts: accounts.count, projects: projects.count };
+        }
+        res.set('Cache-Control', 'private, no-store');
+    }
     res.json(usage);
 });
 
