@@ -87,6 +87,7 @@ function App() {
                             {/* Documentation Rail */}
                             <Route path="/docs" element={<DocsLayout />}>
                                 <Route index element={<DocsIndex />} />
+                                <Route path="deployment" element={<DocPage slug="deployment" />} />
                                 <Route path="getting-started" element={<DocPage slug="getting-started" />} />
                                 <Route path="tracking" element={<DocPage slug="tracking" />} />
                                 <Route path="tracking/events" element={<DocPage slug="tracking-events" />} />

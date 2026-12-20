@@ -1,9 +1,11 @@
+import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import {
     ArrowRight, Check, Info, ShieldAlert, BookMarked
 } from 'lucide-react';
 import CodeBlock from './CodeBlock';
 import { docsContent } from './docsContent';
+import { getCanonicalAppUrl } from '../../utils/urls';
 
 const Inline = ({ text }) => {
     const parts = String(text).split(/(\*\*[^*]+\*\*|`[^`]+`)/g).filter(Boolean);
@@ -145,6 +147,34 @@ const renderBlock = (block) => {
 
 export default function DocPage({ slug }) {
     const page = docsContent[slug];
+    useEffect(() => {
+        if (slug !== 'deployment' || !page) return;
+        const title = page.title + ' | WebPulse Docs';
+        const url = getCanonicalAppUrl('marketing') + '/docs/deployment';
+        const previousTitle = document.title;
+        document.title = title;
+        const restore = [];
+        for (const [selector, value] of [
+            ['link[rel="canonical"]', url],
+            ['meta[name="description"]', page.description],
+            ['meta[property="og:title"]', title],
+            ['meta[property="og:description"]', page.description],
+            ['meta[property="og:url"]', url],
+            ['meta[name="twitter:title"]', title],
+            ['meta[name="twitter:description"]', page.description],
+        ]) {
+            const tag = document.querySelector(selector);
+            if (!tag) continue;
+            const attr = tag.tagName === 'LINK' ? 'href' : 'content';
+            const before = tag.getAttribute(attr);
+            tag.setAttribute(attr, value);
+            restore.push(() => before === null ? tag.removeAttribute(attr) : tag.setAttribute(attr, before));
+        }
+        return () => {
+            document.title = previousTitle;
+            restore.forEach(reset => reset());
+        };
+    }, [slug, page]);
 
     if (!page) {
         return (
@@ -158,7 +188,7 @@ export default function DocPage({ slug }) {
     }
 
     return (
-        <div>
+        <div className={slug === 'deployment' ? '[overflow-wrap:anywhere] [&_table]:min-w-[32rem]' : undefined}>
             <div className="mb-12">
                 <div className="mb-4 flex items-center gap-3">
                     <div className="flex h-11 w-11 items-center justify-center rounded-[2px] border border-white/15 bg-[#FFFFFF]/10">
