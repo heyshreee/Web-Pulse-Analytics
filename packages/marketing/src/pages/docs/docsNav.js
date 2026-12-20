@@ -2,6 +2,7 @@ export const docsNav = [
     {
         label: 'Getting Started',
         items: [
+            { label: 'Cloud or self-hosted?', to: '/docs/deployment' },
             { label: 'Introduction', to: '/docs/getting-started' },
             { label: 'Quick Start', to: '/docs/getting-started#quick-start' },
             { label: 'Concepts', to: '/docs/getting-started#concepts' }

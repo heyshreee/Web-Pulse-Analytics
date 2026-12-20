@@ -74,6 +74,9 @@ export default function DocsIndex() {
                     Set up tracking, send events, query analytics, and integrate WebPulse into your application.
                 </p>
                 <div className="mt-8 flex flex-wrap justify-center gap-3">
+                    <Link to="/docs/deployment" className="mkt-btn mkt-btn-secondary mkt-btn-md">
+                        Cloud or self-hosted?
+                    </Link>
                     <Link to="/docs/getting-started" className="mkt-btn mkt-btn-primary mkt-btn-md">
                         Read the guides <ArrowRight className="h-4 w-4" aria-hidden="true" />
                     </Link>

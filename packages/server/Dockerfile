@@ -58,6 +58,7 @@ RUN npm ci --omit=dev \
 
 # Copy runtime sources and built @webpulse/tracker artifacts
 COPY --chown=node:node packages/server/src ./packages/server/src
+COPY --chown=node:node packages/server/scripts/start-community.mjs ./packages/server/scripts/start-community.mjs
 COPY --chown=node:node packages/tracker/src ./packages/tracker/src
 COPY --chown=node:node packages/tracker/README.md ./packages/tracker/README.md
 COPY --chown=node:node --from=builder /app/packages/tracker/dist ./packages/tracker/dist

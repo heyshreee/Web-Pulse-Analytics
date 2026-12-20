@@ -1,5 +1,18 @@
 const MANAGED_SUPABASE_HOST = 'brjltpxgthgjiaufycvc.supabase.co';
 
+export function normalizeDeploymentEnv(source) {
+  const config = { ...source };
+  for (const [key, alias] of [
+    ['JWT_SECRET', 'AUTH_SECRET'],
+    ['SUPABASE_SERVICE_KEY', 'SUPABASE_SERVICE_ROLE_KEY'],
+    ['FRONTEND_URL', 'APP_URL'],
+    ['BACKEND_URL', 'API_URL'],
+  ]) {
+    if (!config[key] && config[alias]) config[key] = config[alias];
+  }
+  return config;
+}
+
 const URL_INDICATOR_KEYS = [
   'FRONTEND_URL',
   'BACKEND_URL',
@@ -62,6 +75,7 @@ export function productionBillingReady(config) {
 }
 
 export function parseDeploymentConfig(sourceEnv = process.env) {
+  sourceEnv = normalizeDeploymentEnv(sourceEnv);
   for (const key of ['WP_ENVIRONMENT', 'VERCEL_ENV']) {
     const tier = readTrimmed(sourceEnv, key);
     if (tier && !['production', 'preview', 'development'].includes(tier)) throw new Error('Invalid ' + key);

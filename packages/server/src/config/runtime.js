@@ -1,5 +1,5 @@
 import { CANONICAL_DOMAINS } from '@webpulse/constants';
-import { parseDeploymentConfig } from './deployment.js';
+import { normalizeDeploymentEnv, parseDeploymentConfig } from './deployment.js';
 
 function requireUrl(value, protocols, key) {
   let url;
@@ -10,6 +10,7 @@ function requireUrl(value, protocols, key) {
 
 // Validate the actual listener separately from offline build verification.
 export function runtimeConfig(config) {
+  config = normalizeDeploymentEnv(config);
   const deployment = parseDeploymentConfig(config);
   const hosted = config.VERCEL === '1' || ['production', 'preview'].includes(config.VERCEL_ENV);
   const functions = config.WP_RUNTIME === 'vercel-functions';

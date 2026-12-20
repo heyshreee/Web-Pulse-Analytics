@@ -39,6 +39,55 @@ export interface CaptureReconciliation {
 export interface Database {
   public: {
     Tables: {
+      organizations: {
+        Row: { id: string; owner_id: string; name: string; created_at: string };
+        Insert: { id?: string; owner_id: string; name: string; created_at?: string };
+        Update: Partial<Database['public']['Tables']['organizations']['Row']>;
+        Relationships: [{
+          foreignKeyName: 'organizations_owner_id_fkey';
+          columns: ['owner_id'];
+          referencedRelation: 'users';
+          referencedColumns: ['id'];
+        }];
+      };
+      organization_members: {
+        Row: {
+          organization_id: string;
+          user_id: string;
+          role: 'owner' | 'admin' | 'member' | 'viewer';
+          status: 'active' | 'pending';
+        };
+        Insert: Database['public']['Tables']['organization_members']['Row'];
+        Update: Partial<Database['public']['Tables']['organization_members']['Row']>;
+        Relationships: [{
+          foreignKeyName: 'organization_members_organization_id_fkey';
+          columns: ['organization_id'];
+          referencedRelation: 'organizations';
+          referencedColumns: ['id'];
+        }, {
+          foreignKeyName: 'organization_members_user_id_fkey';
+          columns: ['user_id'];
+          referencedRelation: 'users';
+          referencedColumns: ['id'];
+        }];
+      };
+      organization_projects: {
+        Row: { organization_id: string; project_id: string };
+        Insert: Database['public']['Tables']['organization_projects']['Row'];
+        Update: Partial<Database['public']['Tables']['organization_projects']['Row']>;
+        Relationships: [{
+          foreignKeyName: 'organization_projects_organization_id_fkey';
+          columns: ['organization_id'];
+          referencedRelation: 'organizations';
+          referencedColumns: ['id'];
+        }, {
+          foreignKeyName: 'organization_projects_project_id_fkey';
+          columns: ['project_id'];
+          isOneToOne: true;
+          referencedRelation: 'projects';
+          referencedColumns: ['id'];
+        }];
+      };
       capture_reconciliation: {
         Row: CaptureReconciliation;
         Insert: Pick<CaptureReconciliation, 'provider_payment_id' | 'provider_order_id' | 'amount_paise' | 'currency' | 'state'> & Partial<CaptureReconciliation>;
@@ -1792,6 +1841,23 @@ export interface Database {
       };
       list_accessible_projects: {
         Args: { p_user: string };
+        Returns: Json;
+      };
+      list_organizations: {
+        Args: { p_user: string };
+        Returns: Json;
+      };
+      manage_organization: {
+        Args: {
+          p_user: string;
+          p_action: 'create' | 'rename' | 'delete' | 'invite' | 'role' | 'accept' | 'remove' | 'attach' | 'detach';
+          p_org?: string | null;
+          p_name?: string | null;
+          p_email?: string | null;
+          p_role?: 'admin' | 'member' | 'viewer' | null;
+          p_member?: string | null;
+          p_project?: string | null;
+        };
         Returns: Json;
       };
       manage_promotion: {

@@ -144,7 +144,9 @@ Web-Pulse-Analytics/
 
 ---
 
-## 7. Quickstart (<5 Minutes)
+## 7. Quickstart
+
+Choose [self-hosted Community](docs/self-host-mode.md) for a private database and local login or [Cloud](docs/cloud-mode.md) for managed plan enforcement. Both use the [same analytics API](docs/architecture.md). For a refused connection on port 3000, start with [API troubleshooting](docs/troubleshooting.md).
 
 1. **Install prerequisites:** Node.js `>=20.0.0` (Node `22 LTS` recommended) and npm `>=10.0.0`.
 2. **Clone and install all workspaces from root:**
@@ -160,10 +162,10 @@ Web-Pulse-Analytics/
    ```
 4. **Configure backend `.env`** (only needed if running `@webpulse/server` locally — frontend UI and `@webpulse/tracker` development do not require Supabase/OAuth/Razorpay keys):
    ```bash
-   cp packages/server/.env.example packages/server/.env
+   test -e packages/server/.env || cp packages/server/.env.example packages/server/.env
    ```
 
-See [docs/development/getting-started.md](docs/development/getting-started.md) for the full walkthrough.
+Replace placeholders with [local settings](docs/environment-variables.md) before starting the API. For a disposable database use `npm run dev:isolated` with its [local prerequisites](docs/troubleshooting.md). See [docs/development/getting-started.md](docs/development/getting-started.md) for the full walkthrough.
 
 ---
 
@@ -182,8 +184,8 @@ Embed `@webpulse/tracker` on any site:
 
 ```html
 <script src="https://cdn.webpulseanalytics.tech/tracker.js" data-site="auto" defer></script>
-<!-- Or self-hosted / API-served script: -->
-<script src="https://api.webpulseanalytics.tech/api/v1/track/YOUR_TRACKING_ID/script.js" defer></script>
+<!-- Self-hosted alternative. Replace the example hosts and site ID. -->
+<script src="https://site.example.test/tracker.js" data-api="https://api.example.test/api/v1" data-site="YOUR_TRACKING_ID" defer></script>
 ```
 
 Verify a running backend with `node scripts/health-check.js --url=http://localhost:3000`. See [docs/tracking/sdk-guide.md](docs/tracking/sdk-guide.md) and [docs/tracking/api-reference.md](docs/tracking/api-reference.md).
@@ -192,7 +194,7 @@ Verify a running backend with `node scripts/health-check.js --url=http://localho
 
 ## 9. Environment Configuration
 
-- Root [`.env.example`](.env.example) documents all `35` server and `VITE_*` variables, classifying each as **Server-Only Secret**, **Server-Only Config**, or **Browser-Visible Public**.
+- Root [`.env.example`](.env.example) distinguishes server settings and browser-visible `VITE_*` variables.
 - Package-level templates live in `packages/{server,web-v1,web-v2,marketing}/.env.example`.
 - Validate active environments safely without printing values:
   ```bash
@@ -232,17 +234,19 @@ npm run build
 
 ## 11. Database Migration Instructions
 
-All `13` migrations live in [`supabase/migrations/`](supabase/migrations/) and are **never** auto-executed by CI/CD or release workflows:
+Review [versioned migrations](supabase/migrations/) separately from [fresh database installation](docs/database-migrations.md).
 
-- **Local Postgres 17 development:** Start `npx supabase start` (using [`supabase/config.toml`](supabase/config.toml)), apply [`supabase/development_full_schema.sql`](supabase/development_full_schema.sql), and optionally run [`supabase/seed.sql`](supabase/seed.sql) locally.
+- **Local PostgreSQL 17 development** — choose exactly one baseline for an empty database. Never stack a bootstrap on an already migrated database.
 - **Static validation:** Run `npm run check:migrations` (`scripts/check-migrations.mjs`).
-- **Production (`brjltpxgthgjiaufycvc`):** Rehearse on staging first, repair `schema_migrations` drift via `supabase migration repair`, and apply manually via `supabase db push` (never run `seed.sql` in production).
+- **Production** — keep audits read-only. Follow [backup and recovery](docs/backup-restore.md) and [release gates](docs/deployment.md). Every production migration requires separate approval.
 
 See [docs/database/migrations.md](docs/database/migrations.md), [docs/database/schema.md](docs/database/schema.md), and [docs/database/rls-policies.md](docs/database/rls-policies.md).
 
 ---
 
 ## 12. Docker Self-Hosting
+
+For a fresh local installation with its own database, follow the [self-host setup](docs/self-host-mode.md) and [security checklist](docs/security.md). The base commands below require a separately configured database API.
 
 [`packages/server/Dockerfile`](packages/server/Dockerfile) builds a multi-stage `node:24-alpine` runtime running as non-root `USER node` on port `3000` with a `/health` check. Root [`docker-compose.yml`](docker-compose.yml) supports the following local configurations:
 

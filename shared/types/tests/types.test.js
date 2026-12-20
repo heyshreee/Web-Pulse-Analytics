@@ -25,6 +25,9 @@ test('runtime exports package identifier and frozen Supabase table list', () => 
     'counters',
     'payments',
     'notifications',
+    'organization_members',
+    'organization_projects',
+    'organizations',
     'activity_logs',
     'audit_logs',
     'project_origins',
@@ -53,6 +56,8 @@ test('database.d.ts models required Supabase tables including projects.is_pinned
   assert.match(dbDts, /\barchived_at:\s*string\s*\|\s*null/);
   assert.match(dbDts, /\bconsume_monthly_event_quota:/);
   assert.match(dbDts, /\bcheck_shared_report_quota:/);
+  assert.match(dbDts, /\blist_organizations:/);
+  assert.match(dbDts, /\bmanage_organization:/);
   assert.match(dbDts, /\bcleanup_expired_analytics:/);
   assert.match(dbDts, /\bhas_project_access:/);
 });

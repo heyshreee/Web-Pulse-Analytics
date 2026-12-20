@@ -10,25 +10,29 @@ import { apiRequest, getApiUrl } from '../utils/api';
 import { useToast } from '../context/ToastContext';
 import { useDeployment, canUseTelegram } from '../context/deployment';
 import { formatINR, getPlanById } from '../data/plans';
+import InstanceStatus from '../components/InstanceStatus';
+import Organizations from '../components/Organizations';
 
 export default function Settings() {
     const context = useOutletContext() || {};
     const { user, loadUser } = context;
     const { tab } = useParams();
     const navigate = useNavigate();
-    const { cloud } = useDeployment();
-    const activeTab = !cloud && ['billing','usage'].includes(tab) ? 'profile' : tab || 'profile';
+    const { cloud, community } = useDeployment();
     const { showToast } = useToast();
 
     const tabs = [
         { id: 'profile', label: 'Profile', icon: User },
         { id: 'security', label: 'Security', icon: Shield },
         { id: 'notifications', label: 'Notifications', icon: Bell },
+        ...(community ? [{ id: 'instance', label: 'Instance', icon: Monitor }] : []),
         { id: 'usage', label: 'Usage & Quota', icon: BarChart2 },
         { id: 'projects', label: 'Projects & Teams', icon: Briefcase },
+        ...(cloud ? [{ id: 'organizations', label: 'Organizations', icon: Briefcase }] : []),
         { id: 'billing', label: 'Billing & Invoices', icon: CreditCard },
         { id: 'linked_accounts', label: 'Linked Accounts', icon: MessageSquare },
     ].filter(item => cloud || !['billing','usage'].includes(item.id));
+    const activeTab = tabs.some(item => item.id === tab) ? tab : 'profile';
 
     return (
         <div className="space-y-3 font-sans">
@@ -73,8 +77,10 @@ export default function Settings() {
                     {activeTab === 'profile' && <ProfileSection user={user} loadUser={loadUser} showToast={showToast} />}
                     {activeTab === 'security' && <SecuritySection showToast={showToast} />}
                     {activeTab === 'notifications' && <NotificationsSection user={user} showToast={showToast} />}
+                    {activeTab === 'instance' && <InstanceStatus />}
                     {activeTab === 'usage' && <UsageSection />}
                     {activeTab === 'projects' && <ProjectsSection />}
+                    {activeTab === 'organizations' && <Organizations key={user?.id} userId={user?.id} />}
                     {activeTab === 'billing' && <BillingSection user={user} />}
                     {activeTab === 'linked_accounts' && <LinkedAccountsSection showToast={showToast} />}
                 </div>
