@@ -8,7 +8,7 @@ export default function ProjectHeader({ project, onShowShare }) {
 
   return (
     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[var(--wp-border-subtle)]">
-      <div>
+      <div className="min-w-0">
         <div className="flex items-center gap-1.5 text-xs text-[var(--wp-text-muted)] mb-1">
           <Link to="/dashboard/projects" className="inline-flex items-center gap-1 hover:text-[var(--wp-text-primary)] transition-colors">
             <ArrowLeft className="h-3 w-3" />
@@ -26,8 +26,8 @@ export default function ProjectHeader({ project, onShowShare }) {
           </div>
 
           {project.tracking_id && (
-            <div className="flex items-center gap-1.5 px-2 py-0.5 rounded border border-[var(--wp-border-subtle)] bg-[var(--wp-bg-subtle)] text-[11px] font-mono text-[var(--wp-text-secondary)]">
-              <span>{project.tracking_id}</span>
+            <div className="flex min-w-0 max-w-full items-center gap-1.5 px-2 py-0.5 rounded border border-[var(--wp-border-subtle)] bg-[var(--wp-bg-subtle)] text-[11px] font-mono text-[var(--wp-text-secondary)]">
+              <span className="min-w-0 break-all">{project.tracking_id}</span>
               <CopyButton text={project.tracking_id} size="sm" />
             </div>
           )}

@@ -1,7 +1,6 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-
-const ThemeContext = createContext();
+import { ThemeContext, useTheme } from './ThemeContext';
 
 const isDashboardPath = (pathname) =>
     pathname === '/dashboard' || pathname.startsWith('/dashboard/');
@@ -43,12 +42,4 @@ export const ThemeSync = () => {
     }, [theme, pathname]);
 
     return null;
-};
-
-export const useTheme = () => {
-    const context = useContext(ThemeContext);
-    if (!context) {
-        throw new Error('useTheme must be used within a ThemeProvider');
-    }
-    return context;
 };

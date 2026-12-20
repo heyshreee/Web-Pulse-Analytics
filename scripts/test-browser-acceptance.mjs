@@ -1,0 +1,1324 @@
+// Reproducible end-to-end browser acceptance test using playwright-core + Chrome,
+// disposable local PostgreSQL, PostgREST, Express, and Vite.
+// Supports env overrides:
+//   EDITION=community|cloud (default: community)
+//   PLAYWRIGHT_MODULE=/path/to/playwright-core
+//   PG_BIN=/path/to/postgres/bin
+//   POSTGREST_BIN=/path/to/postgrest
+//   EVIDENCE_DIR=/path/to/output/screenshots
+// WP_TEST_CHECKOUT_FILE opts Cloud into hosted Razorpay test orders only.
+import './acceptance/local-environment.mjs';
+import assert from 'node:assert/strict';
+import { execFileSync, spawn } from 'node:child_process';
+import { createHmac, randomBytes } from 'node:crypto';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer as createHttpServer } from 'node:http';
+import { createServer } from 'node:net';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const require = createRequire(import.meta.url);
+const REPO_ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
+const EDITION = (process.env.EDITION || 'community').toLowerCase();
+const IS_CLOUD = EDITION === 'cloud';
+if (!['community', 'cloud'].includes(EDITION)) {
+  throw new Error(`Invalid EDITION=${EDITION}. Use community or cloud.`);
+}
+
+const HOST = '127.0.0.1';
+const API_PORT = 3000;
+const V1_PORT = 5173;
+const MKT_PORT = 5174;
+const V2_PORT = 5175;
+const API_URL = `http://${HOST}:${API_PORT}`;
+const V1_URL = `http://${HOST}:${V1_PORT}`;
+const MKT_URL = `http://${HOST}:${MKT_PORT}`;
+const V2_URL = `http://${HOST}:${V2_PORT}`;
+
+const EVIDENCE_DIR = resolve(
+  process.env.EVIDENCE_DIR || join(tmpdir(), 'webpulse-browser-evidence', EDITION),
+);
+mkdirSync(EVIDENCE_DIR, { recursive: true });
+
+function loadPlaywright() {
+  const candidates = [
+    process.env.PLAYWRIGHT_MODULE,
+    'playwright-core',
+    'playwright',
+    join(tmpdir(), 'wp5-browser', 'node_modules', 'playwright-core'),
+  ].filter(Boolean);
+  for (const mod of candidates) {
+    try {
+      return require(mod);
+    } catch {
+      // try next
+    }
+  }
+  throw new Error(
+    `playwright-core not found. Set PLAYWRIGHT_MODULE or install playwright-core. Tried: ${candidates.join(', ')}`,
+  );
+}
+
+const PG_BIN = process.env.PG_BIN || '';
+const POSTGREST_BIN =
+  process.env.POSTGREST_BIN ||
+  (process.platform === 'win32'
+    ? join(process.env.LOCALAPPDATA || '', 'WebPulseLocal', 'rest', 'postgrest.exe')
+    : 'postgrest');
+import { finish, checkRoute } from './acceptance/verdict.mjs';
+import { checkoutAsset, checkoutAbort, checkoutHeader } from './acceptance/provider-network.mjs';
+import { accessibilityAudit } from './acceptance/accessibility.mjs';
+
+function freePort() {
+  return new Promise((res, rej) => {
+    const s = createServer();
+    s.on('error', rej);
+    s.listen(0, HOST, () => {
+      const { port } = s.address();
+      s.close(() => res(port));
+    });
+  });
+}
+
+function b64u(input) {
+  return Buffer.from(input).toString('base64').replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
+}
+
+function signHs256(payload, secret) {
+  const h = b64u(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
+  const b = b64u(JSON.stringify(payload));
+  const sig = b64u(createHmac('sha256', secret).update(`${h}.${b}`).digest());
+  return `${h}.${b}.${sig}`;
+}
+
+async function waitForHttp(url, timeoutMs = 45000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    try {
+      const res = await fetch(url, { signal: AbortSignal.timeout(4000) });
+      if (res.status < 500) return res;
+    } catch {
+      // retry
+    }
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  throw new Error(`Timed out waiting for ${url}`);
+}
+
+const runPg = (exe, ...args) =>
+  execFileSync(join(PG_BIN, exe), args, { encoding: 'utf8', windowsHide: true, stdio: 'ignore' });
+
+function killProc(proc) {
+  if (!proc || proc.exitCode !== null) return;
+  try {
+    if (process.platform === 'win32' && proc.pid) {
+      execFileSync('taskkill', ['/PID', String(proc.pid), '/T', '/F'], {
+        stdio: 'ignore',
+        windowsHide: true,
+      });
+    } else {
+      proc.kill('SIGTERM');
+    }
+  } catch {
+    // already gone
+  }
+}
+
+async function startVite(workspace, port, tempDir) {
+  const viteRunner = join(REPO_ROOT, 'scripts', 'acceptance', 'vite.mjs');
+  const proc = spawn(process.execPath, [viteRunner, String(port), join(tempDir, String(port))], {
+    cwd: join(REPO_ROOT, workspace),
+    env: {
+      ...Object.fromEntries(
+        Object.entries(process.env).filter(
+          ([key]) => !/^(RAZORPAY_|SUPABASE_|RESEND_|JWT_SECRET|WP_TEST_CHECKOUT_FILE)/.test(key),
+        ),
+      ),
+      NODE_OPTIONS: '--max-old-space-size=768',
+      GOMAXPROCS: '1',
+      GOMEMLIMIT: '96MiB',
+      VITE_API_URL: `${API_URL}/api`,
+      VITE_SOCKET_URL: API_URL,
+      VITE_ENABLE_SOCKET: 'true',
+      VITE_APP_URL: V1_URL,
+      VITE_V1_APP_URL: V1_URL,
+      VITE_V2_APP_URL: V2_URL,
+      VITE_MARKETING_URL: MKT_URL,
+      VITE_CDN_URL: API_URL,
+      VITE_GOOGLE_CLIENT_ID: '',
+      VITE_RAZORPAY_KEY_ID: '',
+    },
+    stdio: 'ignore',
+    windowsHide: true,
+  });
+  try {
+    await waitForHttp(`http://${HOST}:${port}/`, 60000);
+  } catch (e) {
+    killProc(proc);
+    throw e;
+  }
+  return proc;
+}
+
+const VIEWPORTS = [
+  { name: '360x800', width: 360, height: 800 },
+  { name: '390x844', width: 390, height: 844 },
+  { name: '768x1024', width: 768, height: 1024 },
+  { name: '1024x768', width: 1024, height: 768 },
+  { name: '1280x800', width: 1280, height: 800 },
+  { name: '1440x900', width: 1440, height: 900 },
+  { name: '1920x1080', width: 1920, height: 1080 },
+];
+
+async function checkOverflow(page, label) {
+  const result = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    innerWidth: window.innerWidth,
+  }));
+  return { label, ...result, overflow: result.scrollWidth > result.innerWidth + 2 };
+}
+
+async function run() {
+  const checkoutFile = process.env.WP_TEST_CHECKOUT_FILE;
+  const { Pool } = require('pg');
+  const { chromium } = loadPlaywright();
+
+  const tempDir = mkdtempSync(join(tmpdir(), `wp-browser-${EDITION}-`));
+  const pgData = join(tempDir, 'data');
+  const pgLog = join(tempDir, 'pg.log');
+  const pgPwFile = join(tempDir, 'pw');
+  const pgPassword = randomBytes(24).toString('hex');
+  const pgPort = await freePort();
+  const restPort = await freePort();
+  const proxyPort = await freePort();
+  const pgrstSecret = randomBytes(32).toString('hex');
+  const appJwtSecret = randomBytes(32).toString('hex');
+  const serviceRoleJwt = signHs256({ role: 'service_role', iat: Math.floor(Date.now() / 1000) }, pgrstSecret);
+
+  let pgStarted = false;
+  let restProc = null;
+  let restProxy = null;
+  let trackedSite = null;
+  let trackedTrackingId = 'trk_placeholder';
+  let backendServer = null;
+  let viteV1 = null;
+  let viteMkt = null;
+  let viteV2 = null;
+  let browser = null;
+  let rootPool = null;
+  let dbPool = null;
+
+  const summary = report;
+  const audit = report.audit ? accessibilityAudit(EVIDENCE_DIR, IS_CLOUD) : null;
+  const record = (name, ok, detail = '') => {
+    summary.steps.push({ name, ok, detail });
+    persist();
+    console.log(`[${ok ? 'PASS' : 'FAIL'}] ${name}${detail ? ` — ${detail}` : ''}`);
+  };
+
+  try {
+    // Fail before creating fixtures if any fixed port belongs to an existing service.
+    for (const port of [API_PORT, V1_PORT, MKT_PORT, V2_PORT]) {
+      await new Promise((resolve, reject) => {
+        const probe = createServer();
+        probe.once('error', reject);
+        probe.listen(port, HOST, () => probe.close(resolve));
+      });
+    }
+    // 1. Disposable PostgreSQL
+    writeFileSync(pgPwFile, pgPassword, { mode: 0o600 });
+    runPg(
+      'initdb',
+      '-D',
+      pgData,
+      '-U',
+      'postgres',
+      '-A',
+      'scram-sha-256',
+      `--pwfile=${pgPwFile}`,
+      '-E',
+      'UTF8',
+      '--locale=C',
+    );
+    const pgOpts = `-h ${HOST} -p ${pgPort}${process.platform === 'win32' ? '' : ' -c unix_socket_directories='}`;
+    runPg('pg_ctl', '-D', pgData, '-l', pgLog, '-o', pgOpts, '-w', 'start');
+    pgStarted = true;
+
+    rootPool = new Pool({
+      host: HOST,
+      port: pgPort,
+      user: 'postgres',
+      password: pgPassword,
+      database: 'postgres',
+      ssl: false,
+      max: 10,
+    });
+    await rootPool.query(
+      'CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN; CREATE ROLE service_role NOLOGIN BYPASSRLS;',
+    );
+    await rootPool.query(`CREATE DATABASE ${EDITION}`);
+
+    dbPool = new Pool({
+      host: HOST,
+      port: pgPort,
+      user: 'postgres',
+      password: pgPassword,
+      database: EDITION,
+      ssl: false,
+      max: 20,
+    });
+    await dbPool.query(`
+      CREATE SCHEMA IF NOT EXISTS auth;
+      CREATE TABLE IF NOT EXISTS auth.users(id uuid PRIMARY KEY);
+      CREATE OR REPLACE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql AS 'SELECT null::uuid';
+      CREATE OR REPLACE FUNCTION auth.jwt() RETURNS jsonb LANGUAGE sql AS 'SELECT null::jsonb';
+      ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO service_role;
+      ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON SEQUENCES TO service_role;
+    `);
+    const readSql = (rel) => readFileSync(join(REPO_ROOT, rel), 'utf8');
+    await dbPool.query(
+      readSql(IS_CLOUD ? 'supabase/development_full_schema.sql' : 'supabase/community_core_schema.sql'),
+    );
+    await dbPool.query(readSql('scripts/acceptance/permissions.sql'));
+    await dbPool.query(`
+      GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
+      GRANT ALL ON ALL TABLES IN SCHEMA public TO service_role;
+      GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO service_role;
+      GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO service_role;
+    `);
+
+    // 2. PostgREST + /rest/v1 proxy
+    const restConf = join(tempDir, 'postgrest.conf');
+    writeFileSync(
+      restConf,
+      [
+        `db-uri = "postgres://postgres:${pgPassword}@${HOST}:${pgPort}/${EDITION}"`,
+        'db-schemas = "public"',
+        'db-anon-role = "anon"',
+        'db-pool = 20',
+        `server-host = "${HOST}"`,
+        `server-port = ${restPort}`,
+        `jwt-secret = "${pgrstSecret}"`,
+      ].join('\n'),
+      { mode: 0o600 },
+    );
+    restProc = spawn(POSTGREST_BIN, [restConf], { stdio: 'ignore', windowsHide: true });
+    await waitForHttp(`http://${HOST}:${restPort}/`);
+
+    const realFetch = globalThis.fetch;
+    restProxy = createHttpServer((req, res) => {
+      const rawUrl = req.url || '/';
+      const stripped = rawUrl.startsWith('/rest/v1/')
+        ? rawUrl.slice('/rest/v1'.length)
+        : rawUrl === '/rest/v1'
+          ? '/'
+          : rawUrl;
+      const chunks = [];
+      req.on('data', (c) => chunks.push(c));
+      req.on('end', async () => {
+        try {
+          const upstream = await realFetch(`http://${HOST}:${restPort}${stripped}`, {
+            method: req.method,
+            headers: { ...req.headers, host: `${HOST}:${restPort}` },
+            body: ['GET', 'HEAD'].includes(req.method) ? undefined : Buffer.concat(chunks),
+          });
+          res.statusCode = upstream.status;
+          upstream.headers.forEach((v, k) => {
+            if (k.toLowerCase() !== 'transfer-encoding' && k.toLowerCase() !== 'content-encoding')
+              res.setHeader(k, v);
+          });
+          res.end(Buffer.from(await upstream.arrayBuffer()));
+        } catch {
+          res.statusCode = 502;
+          res.setHeader('Content-Type', 'application/json');
+          res.end(JSON.stringify({ message: 'PostgREST unreachable' }));
+        }
+      });
+    });
+    await new Promise((r) => restProxy.listen(proxyPort, HOST, r));
+
+    // 3. Independent local tracked website
+    const trackedPort = await freePort();
+    const trackedOrigin = `http://${HOST}:${trackedPort}`;
+    trackedSite = createHttpServer((req, res) => {
+      const path = req.url === '/pricing' ? '/pricing' : req.url === '/docs' ? '/docs' : '/';
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      res.end(`<!doctype html><html><head><title>Tracked Fixture ${path}</title>
+<script>window.tracker=window.tracker||function(){(window.tracker.q=window.tracker.q||[]).push(arguments)};</script>
+<script src="${API_URL}/api/track/script.js" data-site="${trackedTrackingId}" async></script>
+</head><body><h1>Tracked Page ${path}</h1>
+<a href="/pricing">Pricing</a> <a href="/docs">Docs</a>
+<button id="fire-evt" onclick="window.tracker('track','signup_click',{plan:'demo'})">Fire Event</button>
+</body></html>`);
+    });
+    await new Promise((r) => trackedSite.listen(trackedPort, HOST, r));
+
+    // 4. Express + Socket.IO backend (intercept external Resend calls only)
+    const notifications = [],
+      receipts = [];
+    const hosted = IS_CLOUD && checkoutFile;
+    const { testCredentials, hostedCheckout } = await import('./acceptance/hosted-checkout.mjs');
+    if (hosted) Object.assign(process.env, testCredentials(hosted));
+    const sentOtps = new Map();
+    Object.assign(process.env, {
+      NODE_ENV: 'test',
+      CLOUD_MODE: IS_CLOUD ? 'true' : 'false',
+      BILLING_HOLD: IS_CLOUD ? 'false' : 'true',
+      BILLING_ENABLED: IS_CLOUD ? 'true' : 'false',
+      WP_PROMOTIONS_ENABLED: 'false',
+      SUPABASE_URL: `http://${HOST}:${proxyPort}`,
+      SUPABASE_SERVICE_KEY: serviceRoleJwt,
+      JWT_SECRET: appJwtSecret,
+      RESEND_API_KEY: 're_test_browser_fixture',
+      RESEND_FROM_EMAIL: 'noreply@example.test',
+      FRONTEND_URL: V1_URL,
+      FRONTEND_URLS: `${V1_URL},${MKT_URL},${V2_URL},${trackedOrigin}`,
+      V1_FRONTEND_URL: V1_URL,
+      V2_FRONTEND_URL: V2_URL,
+      MARKETING_FRONTEND_URL: MKT_URL,
+      BACKEND_URL: API_URL,
+      PORT: String(API_PORT),
+    });
+
+    globalThis.fetch = async (url, options) => {
+      const parsed = typeof url === 'string' ? new URL(url) : url instanceof URL ? url : new URL(url.url);
+      if (parsed.hostname === 'api.resend.com') {
+        const body = options?.body ? JSON.parse(String(options.body)) : {};
+        const to = Array.isArray(body.to) ? body.to[0] : body.to;
+        const textOnly = String(body.html || '').replace(/<[^>]+>/g, ' ');
+        if (body.subject?.startsWith('Receipt for Transaction') && body.attachments?.length)
+          receipts.push(to);
+        if (textOnly.includes('Password Has Been Changed')) notifications.push(to);
+        const otpMatch = textOnly.match(/\b(\d{6})\b/);
+        if (to && otpMatch) sentOtps.set(String(to).toLowerCase(), otpMatch[1]);
+        return new Response(JSON.stringify({ id: 'browser_email_fixture' }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      if (parsed.hostname === 'ipwho.is') return Response.json({ success: false });
+      assert.equal(parsed.hostname, HOST);
+      return realFetch(url, { ...options, redirect: 'error' });
+    };
+
+    const { createServer: createNodeHttp } = await import('node:http');
+    const { Server: SocketServer } = await import('socket.io');
+    const { default: createApp } = await import('../packages/server/src/app.js');
+    const { default: setupVisitorSocket } = await import('../packages/server/src/socket/visitorSocket.js');
+
+    const startBackend = async () => {
+      const app = createApp();
+      const httpSrv = createNodeHttp(app);
+      const io = new SocketServer(httpSrv, {
+        cors: { origin: [V1_URL, MKT_URL, V2_URL], credentials: true },
+      });
+      global.io = io;
+      setupVisitorSocket(io);
+      await new Promise((r) => httpSrv.listen(API_PORT, HOST, r));
+      return { httpSrv, io };
+    };
+    backendServer = await startBackend();
+    await waitForHttp(`${API_URL}/health`);
+    record('Isolated backend + DB + PostgREST startup', true, `${EDITION} on :${API_PORT}`);
+
+    // 5. Start Vite dev servers sequentially
+    viteMkt = await startVite('packages/marketing', MKT_PORT, tempDir);
+    viteV1 = await startVite('packages/web-v1', V1_PORT, tempDir);
+    viteV2 = await startVite('packages/web-v2', V2_PORT, tempDir);
+    record('Vite frontends startup', true, '5173 (v1), 5174 (marketing), 5175 (v2)');
+
+    // 6. Launch Chrome
+    browser = await chromium.launch({
+      channel: 'chrome',
+      headless: true,
+      args: ['--disable-gpu', '--no-sandbox'],
+    });
+
+    const monitored = async () => {
+      const requests = new WeakMap();
+      const isolatedScripts = new Set();
+      const observe = (scenario, kind, host) => summary.checkoutObservations.push({ scenario, kind, host });
+      const activeScenario = () => {
+        if (!hosted) return;
+        const last = summary.steps.at(-1)?.name || '';
+        return /^(?:Test order |Hosted )(cancel|failure|success)$/.exec(last)?.[1];
+      };
+      const ctx = await browser.newContext({
+        viewport: { width: 1280, height: 800 },
+        serviceWorkers: 'block',
+      });
+      await ctx.routeWebSocket('**/*', (socket) => {
+        const u = new URL(socket.url());
+        if (u.hostname === HOST) return socket.connectToServer();
+        summary.blockedProductionAttempts.push(u.hostname);
+        return socket.close();
+      });
+      await ctx.route('**/*', (route) => {
+        const u = new URL(route.request().url());
+        const scenario = activeScenario();
+        if (hosted && u.protocol === 'https:' && !u.port && !u.username && !u.password) {
+          const request = route.request();
+          const info = {
+            scenario,
+            url: u,
+            frame: new URL(request.frame().url() || 'about:blank').origin,
+            method: request.method(),
+            type: request.resourceType(),
+          };
+          requests.set(request, info);
+          if (/(^|\.)(razorpay\.(com|in)|rzp\.io)$/.test(u.hostname)) return route.continue();
+          const asset = scenario && checkoutAsset(info);
+          if (asset === 'read') return route.continue();
+          if (asset === 'isolate') {
+            info.isolated = true;
+            isolatedScripts.add(u.href);
+            observe(scenario, 'optional script blocked by guard', u.hostname);
+            return route.abort();
+          }
+        }
+        if (u.hostname === HOST) return route.continue();
+        if (['fonts.googleapis.com', 'fonts.gstatic.com'].includes(u.hostname))
+          return route.fulfill({ contentType: 'text/css', body: '' });
+        if (
+          u.hostname === 'raw.githubusercontent.com' &&
+          u.pathname ===
+            '/vasturiano/react-globe.gl/master/example/datasets/ne_110m_admin_0_countries.geojson'
+        )
+          return route.fulfill({ json: { type: 'FeatureCollection', features: [] } });
+        summary.blockedProductionAttempts.push(u.hostname);
+        return route.abort();
+      });
+      // BrowserContext emits weberror for every page, including bank popups.
+      ctx.on('weberror', (event) => summary.pageErrors.push(event.error()?.name || 'Error'));
+      ctx.on('requestfailed', (r) => {
+        const path = new URL(r.url()).pathname,
+          error = r.failure().errorText;
+        // Chromium can cancel the initial logo before Playwright dispatches
+        // its route. Require the original provider referrer for this case.
+        const info =
+          requests.get(r) ??
+          (hosted && r.resourceType() === 'image'
+            ? {
+                scenario: activeScenario(),
+                url: new URL(r.url()),
+                method: r.method(),
+                type: 'image',
+                frame: new URL(r.headers().referer || 'about:blank').origin,
+              }
+            : null);
+        if (info) {
+          const reason =
+            info.isolated && error === 'net::ERR_FAILED'
+              ? 'guard rejected optional script'
+              : checkoutAbort(info, error);
+          if (reason) return observe(info.scenario, reason, info.url.hostname);
+        }
+        // React StrictMode cancels the first metadata effect during dev remount.
+        if (path === '/api/v1/meta' && error === 'net::ERR_ABORTED') return;
+        if (
+          error === 'net::ERR_ABORTED' &&
+          path === '/api/v1/projects/browser-one/analytics/export' &&
+          r.isNavigationRequest()
+        )
+          return; // Chrome hands the navigation to the download manager. File asserted below.
+        const host = new URL(r.url()).hostname;
+        summary.networkFailures.push({
+          host,
+          after: summary.steps.at(-1)?.name,
+          path: host === HOST ? path : 'external',
+          type: r.resourceType(),
+          error,
+        });
+      });
+      ctx.on('response', (r) => {
+        const u = new URL(r.url());
+        if (
+          hosted &&
+          u.origin === 'https://api.razorpay.com' &&
+          u.pathname === '/v1/standard_checkout/consents'
+        ) {
+          observe(activeScenario(), r.request().method() + ' consent HTTP ' + r.status(), u.hostname);
+        }
+        if (r.status() < 400) return;
+        const path = new URL(r.url()).pathname;
+        summary.networkFailures.push({
+          host: new URL(r.url()).hostname,
+          after: summary.steps.at(-1)?.name,
+          path: new URL(r.url()).hostname === HOST ? path : 'external',
+          status: r.status(),
+        });
+      });
+      ctx.on('console', (m) => {
+        if (m.type() !== 'error') return;
+        const source = new URL(m.location().url || 'about:blank');
+        const scenario = activeScenario();
+        if (scenario && checkoutHeader(source, m.text()))
+          return observe(scenario, 'SDK cannot read cross-origin response header', source.hostname);
+        if (isolatedScripts.has(source.href) && m.text() === 'Failed to load resource: net::ERR_FAILED')
+          return observe(scenario, 'browser reported blocked optional script', source.hostname);
+        summary.consoleErrors.push({
+          source: new URL(m.location().url || 'about:blank').hostname,
+          line: m.location().lineNumber,
+        });
+      });
+      return ctx;
+    };
+    const context = await monitored();
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: V1_URL });
+    const page = await context.newPage();
+    page.setDefaultTimeout(8000);
+    page.setDefaultNavigationTimeout(30000);
+    // Playwright's load state can still be idle from the previous SPA route.
+    // Wait for the current route's requests before replacing its document.
+    const pending = new Set();
+    let lastActivity = 0;
+    page.on('request', (request) => {
+      const host = new URL(request.url()).hostname;
+      if (
+        [HOST, 'raw.githubusercontent.com'].includes(host) &&
+        ['fetch', 'xhr'].includes(request.resourceType())
+      ) {
+        pending.add(request);
+        lastActivity = Date.now();
+      }
+    });
+    const complete = (request) => {
+      if (pending.delete(request)) lastActivity = Date.now();
+    };
+    page.on('requestfinished', complete);
+    page.on('requestfailed', complete);
+    const settle = async () => {
+      const deadline = Date.now() + 10000;
+      lastActivity = Date.now();
+      while (pending.size || Date.now() - lastActivity < 750) {
+        assert.ok(Date.now() < deadline, 'Dashboard requests did not settle');
+        await page.waitForTimeout(50);
+      }
+    };
+    const go = async (url) => {
+      await settle();
+      await page.goto(url, { waitUntil: 'networkidle', timeout: 30000 });
+      console.log('Route', new URL(page.url()).pathname, await page.locator('h1').allTextContents());
+    };
+    const button = (name) => page.getByRole('button', { name, exact: true }).first();
+    const action = async (path, click, status = 200) => {
+      const [res] = await Promise.all([
+        page.waitForResponse(
+          (r) =>
+            new URL(r.url()).pathname === '/api/v1' + path &&
+            !['GET', 'OPTIONS'].includes(r.request().method()),
+        ),
+        click(),
+      ]);
+      assert.equal(res.status(), status, path);
+      return res.json();
+    };
+    const snap = async (name) => {
+      const p = join(EVIDENCE_DIR, `${name}.png`);
+      await page.screenshot({
+        path: p,
+        mask: [
+          page.locator('pre, input[type=password], input[inputmode=numeric]'),
+          page.getByText(/^trk_[A-Za-z0-9_-]+$/),
+        ],
+        maskColor: '#444',
+        fullPage: false,
+        animations: 'disabled',
+      });
+      summary.screenshots.push(p);
+    };
+
+    const responsive = async (label, dashboard = true) => {
+      if (process.argv.includes('--diagnostic')) return;
+      const expectedUrl = page.url();
+      for (const theme of ['dark', 'light']) {
+        await page.evaluate((t) => localStorage.setItem('theme', t), theme);
+        if (label !== 'otp') {
+          await settle();
+          await page.reload({ waitUntil: 'networkidle' });
+        }
+        await page.keyboard.press('Tab');
+        await page.waitForTimeout(180);
+        assert.ok(
+          await page.evaluate(() => document.activeElement !== document.body),
+          label + ' keyboard focus',
+        );
+        for (const vp of VIEWPORTS) {
+          await page.setViewportSize({ width: vp.width, height: vp.height });
+          // Allow ResizeObserver and the chart render to finish before measuring.
+          await page.evaluate(
+            () =>
+              new Promise((resolve) =>
+                requestAnimationFrame(() =>
+                  requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+                ),
+              ),
+          );
+          const key = label + '-' + theme + '-' + vp.name;
+          if (label === 'dashboard' && vp.width === 390) {
+            await button('Open navigation menu').click();
+            const selected = page.locator('a[aria-current=page]').first();
+            await selected.click();
+            await page.waitForTimeout(200);
+          }
+          if (label === 'beta') {
+            // Sidebar transitions and the chart's ResizeObserver run on
+            // different frames. Measure only once the SVG fits its new card.
+            await page.waitForFunction(() => {
+              const shell = document.querySelector('.app');
+              if (!shell || shell.getAnimations().some(
+                (animation) => animation.transitionProperty === 'grid-template-columns' &&
+                  animation.playState === 'running',
+              )) return false;
+              const chart = document.querySelector('.chart');
+              const plot = chart?.querySelector('.recharts-area-curve');
+              if (!plot) return false;
+              const frame = chart.getBoundingClientRect();
+              const line = plot.getBoundingClientRect();
+              return line.width > 100 && line.height > 10 && line.left >= Math.max(frame.left - 2, 0) &&
+                line.right <= Math.min(frame.right, innerWidth) + 2 && line.width >= frame.width - 60;
+            });
+          }
+          const state = await page.evaluate(() => {
+            const root = document.documentElement,
+              style = getComputedStyle(root);
+            return {
+              dark: root.classList.contains('dark'),
+              theme: localStorage.getItem('theme'),
+              bg: style.getPropertyValue(location.port === '5175' ? '--background' : '--wp-bg-canvas').trim(),
+              focus: document.activeElement.tagName,
+              text: document.body.innerText.length,
+              clipped: [...document.querySelectorAll('input,button,select,table,canvas,[role=img]')]
+                .filter((el) => {
+                  const box = el.getBoundingClientRect();
+                  return box.width && box.left >= 0 && box.left < innerWidth && box.right > innerWidth + 2;
+                })
+                .filter((el) => {
+                  // A wide table is usable only when its own container scrolls.
+                  if (el.tagName !== 'TABLE') return true;
+                  for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+                    if (
+                      ['auto', 'scroll'].includes(getComputedStyle(p).overflowX) &&
+                      p.scrollWidth > p.clientWidth
+                    )
+                      return false;
+                  }
+                  return true;
+                })
+                .map((el) => el.tagName),
+            };
+          });
+          assert.ok(state.text > 30);
+          assert.equal(page.url(), expectedUrl);
+          assert.doesNotMatch(
+            await page.locator('body').innerText(),
+            /Something went wrong|An unexpected client error occurred/i,
+          );
+          if (!dashboard) assert.equal(state.dark, true);
+          if (dashboard) {
+            assert.equal(state.theme, theme);
+            assert.equal(state.dark, theme === 'dark');
+            assert.equal(
+              state.bg,
+              label === 'beta' ? (state.dark ? '#09090b' : '#fafafa') : state.dark ? '#000000' : '#ffffff',
+            );
+          }
+          const ov = await checkOverflow(page, key);
+          if (ov.overflow || state.clipped.length) {
+            summary.overflows.push({ ...ov, clipped: state.clipped });
+            await snap('overflow-' + key);
+          }
+          if (label === 'beta') {
+            // The card can have a normal size while its SVG is collapsed.
+            // This fixture has one visitor in the latest hourly bucket.
+            const curve = page.locator('.chart .recharts-area-curve').first();
+            await curve.waitFor({ state: 'visible' });
+            const box = await curve.boundingBox();
+            assert.ok(
+              box && box.width > 100 && box.height > 10 && box.x >= 0 && box.x + box.width <= vp.width + 2,
+              key + ' visible V2 traffic series',
+            );
+            state.chart = { width: Math.round(box.width), height: Math.round(box.height) };
+          }
+          summary.surfaces.push({ key, ...state });
+          if (['390x844', '1440x900'].includes(vp.name)) {
+            if (label === 'analytics') {
+              // Give Recharts time to finish resizing and tracing the week's two views.
+              await page.waitForFunction(() => {
+                const chart = document.querySelector('.recharts-area-curve');
+                if (!chart) return false;
+                const box = chart.getBoundingClientRect();
+                return box.width > 100 && box.height > 10 && box.right <= innerWidth + 2;
+              });
+              await page.waitForTimeout(1600);
+            }
+            await snap(key);
+            await audit?.scan(page, key);
+          }
+        }
+      }
+      await page.setViewportSize({ width: 1280, height: 800 });
+    };
+    // --- Marketing Journey ---
+    await page.goto(`${MKT_URL}/`, { waitUntil: 'networkidle' });
+    await responsive('marketing', false);
+    checkRoute(
+      page.url(),
+      MKT_URL + '/',
+      await page.getByRole('heading', { name: /Understand your traffic/i }).isVisible(),
+      await page.getByText('Live demo', { exact: true }).first().isVisible(),
+    );
+    record('Marketing homepage', true, await page.title());
+
+    await page.goto(`${MKT_URL}/pricing`, { waitUntil: 'networkidle' });
+    await responsive('pricing', false);
+    checkRoute(
+      page.url(),
+      MKT_URL + '/pricing',
+      await page.getByRole('heading', { name: /Simple, transparent/i }).isVisible(),
+      await page.getByText('Managed Cloud', { exact: true }).first().isVisible(),
+    );
+    record('Marketing pricing', true);
+
+    await page.goto(`${MKT_URL}/docs`, { waitUntil: 'networkidle' });
+    await responsive('docs', false);
+    checkRoute(
+      page.url(),
+      MKT_URL + '/docs',
+      await page.getByRole('heading', { name: /Everything you need/i }).isVisible(),
+      await page.getByText('Read the guides', { exact: true }).first().isVisible(),
+    );
+    record('Marketing docs', true);
+
+    // --- Registration & Email Verification ---
+    // Hosted checkout validates the account's prefilled email domain.
+    const email = hosted ? 'webpulse-checkout@example.com' : `browser-${EDITION}@example.test`;
+    const password = 'StrongTestPassword123!';
+    const newPassword = 'UpdatedTestPassword456!';
+
+    await page.goto(`${V1_URL}/register`, { waitUntil: 'networkidle' });
+    // No remaining journey uses the marketing server. Release its Vite
+    // process before loading either dashboard on memory-constrained hosts.
+    killProc(viteMkt);
+    viteMkt = null;
+    await responsive('register', false);
+    await page.fill('input[name="name"], input[placeholder*="name" i], input[type="text"]', 'Browser Tester');
+    await page.fill('input[type="email"]', email);
+    await page.fill('input[type="password"]', password);
+    const submitBtn = page.locator('button[type="submit"]').first();
+    await submitBtn.click();
+    await page.locator('input[inputmode=numeric]').first().waitFor();
+
+    // Confirm user exists in DB and fetch OTP from controlled email capture
+    const userRow = (await dbPool.query('SELECT id, is_verified FROM users WHERE lower(email) = $1', [email]))
+      .rows[0];
+    assert.ok(userRow, `Expected registered user ${email} in PostgreSQL`);
+    const otp = sentOtps.get(email);
+    assert.ok(otp, `Expected captured OTP for ${email}`);
+
+    await responsive('otp', false);
+    const digits = page.locator('input[inputmode=numeric]');
+    for (let i = 0; i < 6; i++) await digits.nth(i).fill(otp[i]);
+    await action('/auth/verify-email', () => button('Verify account').click());
+    await page.waitForURL(V1_URL + '/dashboard');
+    await page.getByText('Global Insights').waitFor();
+    // The globe mounts lazily after the overview response and loads its fixture.
+    await page.waitForTimeout(2000);
+    await page.waitForLoadState('networkidle');
+    assert.equal(
+      (await dbPool.query('select is_verified from users where id=$1', [userRow.id])).rows[0].is_verified,
+      true,
+    );
+    record('registration', true);
+
+    // Also get a direct API token for DB assertions & helper operations
+    const loginApi = await fetch(`${API_URL}/api/v1/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+      body: JSON.stringify({ email, password }),
+    });
+    assert.equal(loginApi.status, 200);
+    const { token: userToken, user: loggedUser } = await loginApi.json();
+    assert.ok(userToken);
+
+    if (IS_CLOUD) {
+      assert.equal(loggedUser.plan, 'nano', 'New Cloud account must receive nano');
+      record('Cloud default Nano plan', true, `plan=${loggedUser.plan}`);
+    } else {
+      assert.equal(loggedUser.plan, null, 'Community account must have null plan');
+      record('Community null plan (no commercial quotas)', true);
+    }
+
+    // --- Projects, Origins & Limits ---
+    const api = async (path, status = 200, body, token = userToken, method = body ? 'POST' : 'GET') => {
+      const res = await fetch(API_URL + '/api/v1' + path, {
+        method,
+        headers: {
+          Authorization: 'Bearer ' + token,
+          'Content-Type': 'application/json',
+          'X-Requested-With': 'XMLHttpRequest',
+        },
+        body: JSON.stringify(body),
+      });
+      assert.equal(res.status, status, path);
+      return res.json();
+    };
+    const rows = async (sql, ...args) => (await dbPool.query(sql, args)).rows;
+    await go(V1_URL + '/dashboard/projects');
+    const create = async (name, status) => {
+      await button('New Project').click();
+      await page.getByPlaceholder('my-portfolio').fill(name);
+      await page.getByPlaceholder(/https:\/\/example.com/).fill(trackedOrigin);
+      if (name === 'browser-one') {
+        await page.setViewportSize({ width: 360, height: 800 });
+        await button('Create Project').scrollIntoViewIfNeeded();
+        const box = await button('Create Project').boundingBox();
+        assert.ok(box && box.x >= 0 && box.x + box.width <= 360 && box.y + box.height <= 800);
+        await snap('project-dialog-360x800');
+        await page.setViewportSize({ width: 1280, height: 800 });
+      }
+      return action('/projects', () => button('Create Project').click(), status);
+    };
+    const project = await create('browser-one', 201);
+    const projectId = project.id,
+      path = '/projects/' + projectId,
+      detail = '/dashboard/projects/browser-one';
+    trackedTrackingId = project.tracking_id;
+    assert.ok(trackedTrackingId);
+    await page.getByText('browser-one', { exact: true }).first().waitFor();
+    if (!IS_CLOUD) {
+      await create('browser-two', 201);
+      // The POST resolves before Projects finishes reloading both overview cards.
+      await page.getByText('browser-two', { exact: true }).first().waitFor();
+    }
+    if (IS_CLOUD) {
+      const second = await api('/projects', 403, { name: 'browser-two' });
+      assert.equal(second.code, 'PROJECT_LIMIT_REACHED');
+      assert.match(second.error, /limit/i);
+      await page.getByText('Quota reached', { exact: true }).waitFor();
+      assert.ok(await button('New Project').isDisabled());
+    }
+    assert.equal(
+      (await rows('select id from projects where user_id=$1', userRow.id)).length,
+      IS_CLOUD ? 1 : 2,
+    );
+    assert.equal((await api(path)).id, projectId);
+    assert.equal((await rows('select id from project_origins where project_id=$1', projectId)).length, 1);
+    record('projects', true);
+    await page.waitForLoadState('networkidle');
+    // Verify ownership in DB so strict/auto tracking accepts fixture origin
+    await dbPool.query(
+      `UPDATE project_origins SET status='verified', verified_at=now() WHERE project_id=$1`,
+      [projectId],
+    );
+
+    // --- Visit Tracked Website in Independent Browser Context ---
+    const waitUntil = async (predicate) => {
+      for (let i = 0; i < 80; i++) {
+        if (await predicate()) return;
+        await page.waitForTimeout(100);
+      }
+      throw new Error('Condition timed out');
+    };
+    await go(V1_URL + detail);
+    const room = () => backendServer.io.sockets.adapter.rooms.get('project_' + projectId);
+    await waitUntil(() => room()?.size === 1);
+    const original = [...room()][0];
+    const socket = backendServer.io.sockets.sockets.get(original);
+    assert.equal(socket.conn.transport.name, 'websocket');
+    const connection = page.locator('footer [role=status]');
+    await connection.getByText('Connected', { exact: true }).waitFor();
+    const refreshes = [];
+    const countRefresh = (request) => {
+      if (
+        request.url() === API_URL + '/api/v1/analytics/projects/' + projectId + '/overview' &&
+        request.method() === 'GET'
+      )
+        refreshes.push(request.method());
+    };
+    page.on('request', countRefresh);
+    const total = async (n) =>
+      page.waitForFunction(
+        (expected) => document.querySelectorAll('.wp-kpi-value')[1]?.textContent.trim() === String(expected),
+        n,
+      );
+    const visitorCtx = await monitored();
+    const visitorPage = await visitorCtx.newPage();
+    await visitorPage.goto(`${trackedOrigin}/`, { waitUntil: 'networkidle' });
+    await total(1);
+    assert.equal(refreshes.length, 1);
+    await new Promise((r) => backendServer.io.close(r));
+    assert.equal(socket.connected, false);
+    await connection.getByText('Disconnected', { exact: true }).waitFor();
+    backendServer = await startBackend();
+    await waitUntil(() => room()?.size === 1);
+    await connection.getByText('Connected', { exact: true }).waitFor();
+    assert.ok(!room().has(original));
+    assert.equal((await api('/auth/session')).authenticated, true);
+    await visitorPage.goto(`${trackedOrigin}/pricing`, { waitUntil: 'networkidle' });
+    await total(2);
+    await visitorPage.click('#fire-evt');
+    await total(3);
+    page.off('request', countRefresh);
+    assert.equal(refreshes.length, 3);
+    assert.equal(room().size, 1);
+    record('restart', true, 'One WebSocket project subscription and three overview refreshes for three hits');
+    await visitorCtx.close();
+
+    // Verify persisted metrics in PostgreSQL
+    const pvCount = (
+      await dbPool.query('SELECT count(*)::int AS n FROM page_views WHERE project_id=$1', [projectId])
+    ).rows[0].n;
+    const evtCount = (
+      await dbPool.query('SELECT count(*)::int AS n FROM events WHERE project_id=$1', [projectId])
+    ).rows[0].n;
+    assert.deepEqual([pvCount, evtCount], [2, 1]);
+    assert.equal(
+      (
+        await rows(
+          `select s.id from sessions s join page_views p on p.session_id=s.id and p.visitor_id=s.visitor_id
+      join events e on e.session_id=s.id and e.visitor_id=s.visitor_id where s.project_id=$1 and e.event_name='signup_click'`,
+          projectId,
+        )
+      ).length,
+      2,
+    );
+    if (IS_CLOUD) assert.equal((await api('/usage')).totalViews, 3);
+    await settle();
+    await page.reload({ waitUntil: 'networkidle' });
+    await total(3);
+    record(
+      'tracking',
+      true,
+      'Two pageviews and one signup_click in one visitor session, dashboard total 3 after reload' +
+        (IS_CLOUD ? ', usage 3' : ''),
+    );
+    const memberEmail = 'member-' + EDITION + '@example.test';
+    const invitation = { email: memberEmail, role: 'viewer' };
+    const members = path + '/members';
+    const beta = V2_URL + '/dashboard';
+    if (IS_CLOUD) {
+      assert.equal((await api(members, 403, invitation)).code, 'TEAM_LIMIT_REACHED');
+      await go(beta);
+      await snap('nano');
+      checkRoute(
+        page.url(),
+        beta,
+        await page.getByRole('heading', { name: 'V2 Beta access is restricted' }).isVisible(),
+        await page.getByText('Open V1 Stable').isVisible(),
+      );
+      assert.doesNotMatch(await page.locator('body').innerText(), /browser-one/i);
+      const denied = await fetch(API_URL + '/api/v1/projects', {
+        headers: { Authorization: 'Bearer ' + userToken, 'X-WebPulse-App': 'v2_beta' },
+      });
+      assert.equal(denied.status, 403);
+      assert.doesNotMatch(await denied.text(), /browser-one/i);
+      record('Nano restricted', true);
+      if (hosted) {
+        try {
+          const checkBeta = async (paid) => {
+            const response = await fetch(API_URL + '/api/v1/projects', {
+              headers: { Authorization: 'Bearer ' + userToken, 'X-WebPulse-App': 'v2_beta' },
+            });
+            assert.equal(response.status, paid ? 200 : 403);
+            if (paid) assert.ok((await response.json()).some((item) => item.id === projectId));
+            else assert.doesNotMatch(await response.text(), /browser-one/i);
+          };
+          await hostedCheckout({
+            page,
+            go,
+            button,
+            api,
+            action,
+            rows,
+            record,
+            receipts,
+            waitUntil,
+            checkBeta,
+            email,
+          });
+          assert.ok(
+            summary.checkoutObservations.some((event) => event.kind === 'POST consent HTTP 200'),
+            'Expected successful test checkout consent',
+          );
+        } catch (error) {
+          record(
+            'Hosted checkout',
+            false,
+            error.name + ' ' + error.stack?.split('\n').find((l) => l.includes('at hostedCheckout')),
+          );
+        }
+      }
+      await rows("update users set plan='pro' where id=$1", userRow.id);
+      assert.equal((await api('/auth/session')).user.plan, 'pro');
+    } else await api('/payment/downgrade', 503, { planId: 'nano' });
+    record('billing', true, IS_CLOUD ? 'Pro fixture only' : 'Disabled');
+    await go(beta);
+    await snap('11-beta');
+    checkRoute(
+      page.url(),
+      beta,
+      await page.getByRole('heading', { name: 'Dashboard', exact: true }).isVisible(),
+      await page.locator('.nav-item.is-active').getByText('Dashboard').isVisible(),
+    );
+    await page.locator('#project-switch').click();
+    await page.getByText('browser-one', { exact: true }).first().click();
+    await page.locator('.project-switch-name', { hasText: 'browser-one' }).waitFor();
+    await page.waitForFunction(
+      () =>
+        /Events\s+1\b/i.test(document.body.innerText) && /Page views\s+2\b/i.test(document.body.innerText),
+    );
+    record('beta', true, 'Selected browser-one, 2 pageviews and 1 event');
+    await responsive('beta');
+    const routes = [
+      ['/dashboard', 'Global Insights', /Traffic momentum|Live geography|Total events/i],
+      ['/dashboard/projects', 'Your Projects', /browser-one/i],
+      [detail, 'browser-one', /Live visitors/i],
+      [detail + '/analytics', 'browser-one', /CSV/i],
+      [detail + '/integration', 'browser-one', /Copy snippet/i],
+      ['/dashboard/api-key', 'API Keys & Tracking IDs', /Project tracking IDs/i],
+      ['/dashboard/activity', 'Activity Log', /Monitor|telemetry|Logs/i],
+      ['/dashboard/settings', 'Account Settings', /Profile/i],
+      ...(IS_CLOUD ? [['/dashboard/billing', 'Billing & Subscription', /Pro/i]] : []),
+      [detail + '/settings', 'browser-one', /Project Information/i],
+    ];
+    for (const [route, heading, content] of routes) {
+      await go(V1_URL + route);
+      const validate = async () => {
+        if (route === '/dashboard') await total(3);
+        checkRoute(
+          page.url(),
+          V1_URL + route,
+          await page.getByRole('heading', { name: heading, exact: true }).first().isVisible(),
+          await page.getByText(content).filter({ visible: true }).first().isVisible(),
+        );
+        assert.doesNotMatch(
+          await page.locator('body').innerText(),
+          /Something went wrong|Failed to load|Loading\.\.\./i,
+        );
+        if (route === '/dashboard/settings')
+          assert.match(await button('Profile').getAttribute('class'), /wp-bg-active/);
+        else
+          assert.equal(
+            await page.locator('a[aria-current=page]').first().getAttribute('href'),
+            route.startsWith(detail) ? '/dashboard/projects' : route,
+          );
+      };
+      await validate();
+      await responsive(route === detail + '/settings' ? 'team' : route.split('/').pop());
+      await validate();
+      if (route.endsWith('/integration')) {
+        await button('Copy snippet').click();
+        assert.ok(
+          await page.evaluate(
+            (id) => navigator.clipboard.readText().then((s) => s.includes(id) && s.includes('<script')),
+            trackedTrackingId,
+          ),
+        );
+      }
+      if (route.endsWith('/analytics')) {
+        const [download] = await Promise.all([
+          page.waitForEvent('download'),
+          page.getByTitle('Export CSV').click(),
+        ]);
+        assert.match(download.suggestedFilename(), /\.csv$/);
+        assert.ok(
+          readFileSync(await download.path(), 'utf8')
+            .trim()
+            .split('\n').length > 1,
+        );
+      }
+      if (route === '/dashboard/settings') {
+        await button('Edit').click();
+        await page.getByPlaceholder('e.g. Senior Developer').fill('Fixture Analyst');
+        await action('/user/profile', () => button('Save Changes').click());
+        assert.equal(
+          (await rows('select job_title from users where id=$1', userRow.id))[0].job_title,
+          'Fixture Analyst',
+        );
+      }
+    }
+    record('routes', true);
+    await button('Edit').click();
+    await action(path, () => button('Save Changes').click());
+    await api('/auth/register', 201, { name: 'Member Tester', email: memberEmail, password });
+    await waitUntil(() => sentOtps.has(memberEmail));
+    await api('/auth/verify-email', 200, { email: memberEmail, code: sentOtps.get(memberEmail) });
+    const viewer = (await api('/auth/login', 200, { email: memberEmail, password })).token;
+    await api(members, 404, invitation, viewer);
+    const scoped = '/analytics/overview?projectId=' + projectId;
+    await api(scoped, 404, undefined, viewer);
+    await api(members, 400, { email: 'invalid' });
+    const invites = () => rows('select status from project_invitations where project_id=$1', projectId);
+    assert.deepEqual(await invites(), []);
+    await page.getByPlaceholder('teammate@company.com').fill(memberEmail);
+    const invite = await action(members + '/invite', () => button('Invite').click(), 201);
+    await api(members, 409, invitation);
+    assert.deepEqual(await invites(), [{ status: 'pending' }]);
+    const accept = '/projects/invitations/' + invite.inviteToken + '/accept';
+    await api(accept, 403, {});
+    const joined = await api(accept, 200, {}, viewer);
+    assert.deepEqual(await invites(), [{ status: 'accepted' }]);
+    const active = () =>
+      rows(
+        "select role from project_members where project_id=$1 and status='active' and id=$2",
+        projectId,
+        joined.member.id,
+      );
+    assert.deepEqual(await active(), [{ role: 'viewer' }]);
+    assert.equal((await api(path, 200, undefined, viewer)).isOwner, false);
+    assert.equal((await api(scoped, 200, undefined, viewer)).viewsTotal, 2);
+    await api(members, 403, invitation, viewer);
+    const { io: openSocket } = await import('socket.io-client');
+    const joinAsViewer = async () => {
+      const client = openSocket(API_URL, {
+        auth: { token: viewer },
+        transports: ['websocket'],
+        forceNew: true,
+        reconnection: false,
+      });
+      try {
+        return await client.timeout(5000).emitWithAck('join_project', projectId);
+      } finally {
+        client.disconnect();
+      }
+    };
+    assert.deepEqual(await joinAsViewer(), { success: true });
+    await api(members + '/' + joined.member.id, 200, undefined, userToken, 'DELETE');
+    assert.deepEqual(await active(), []);
+    await api(path, 404, undefined, viewer);
+    await api(scoped, 404, undefined, viewer);
+    assert.deepEqual(await joinAsViewer(), { error: 'UNAUTHORIZED' });
+    record(
+      'team',
+      true,
+      'Viewer accepted, then removed. API returned 404 and room join returned UNAUTHORIZED.',
+    );
+    await go(V1_URL + '/dashboard/settings/security');
+    await api('/user/password', 400, { currentPassword: 'incorrect', newPassword }, userToken, 'PUT');
+    await button('Edit').click();
+    const fields = page.locator('input[type=password]');
+    for (const [i, value] of [password, newPassword, newPassword].entries()) await fields.nth(i).fill(value);
+    await action('/user/password', () => button('Update Password').click());
+    assert.equal((await api('/auth/session')).authenticated, false);
+    assert.equal(
+      (
+        await rows(
+          'select count(*)::int n from user_sessions where user_id=$1 and revoked_at is null',
+          userRow.id,
+        )
+      )[0].n,
+      0,
+    );
+    await api('/auth/login', 401, { email, password });
+    assert.deepEqual(notifications, [email]);
+    record(
+      'password',
+      true,
+      'Incorrect current password rejected, zero active sessions, old login rejected, one notification',
+    );
+    await go(V1_URL + '/login');
+    await responsive('login', false);
+    if (!process.argv.includes('--diagnostic')) {
+      const surfaces = new Set(summary.surfaces.map((sample) => sample.key));
+      const labels = [
+        'marketing',
+        'pricing',
+        'docs',
+        'register',
+        'otp',
+        'login',
+        'beta',
+        'dashboard',
+        'projects',
+        'browser-one',
+        'analytics',
+        'integration',
+        'api-key',
+        'activity',
+        'settings',
+        'team',
+      ];
+      if (IS_CLOUD) labels.push('billing');
+      for (const label of labels)
+        for (const theme of ['dark', 'light'])
+          for (const vp of VIEWPORTS) assert.ok(surfaces.has(`${label}-${theme}-${vp.name}`), label);
+      record('responsive', summary.overflows.length === 0, surfaces.size + ' samples');
+    }
+    await page.fill('input[type=email]', email);
+    await page.fill('input[type=password]', newPassword);
+    await page.locator('button[type=submit]').click();
+    await page.waitForURL(V1_URL + '/dashboard');
+    await page.getByRole('heading', { name: 'Global Insights' }).waitFor();
+    await total(3);
+    await page.waitForTimeout(2000);
+    await page.waitForLoadState('networkidle');
+    await page.locator('header .group:has-text("Sign out") > button').hover();
+    await settle();
+    await action('/auth/logout', () => button('Sign out').click());
+    await page.waitForURL('**/login**');
+    await page.getByRole('heading', { name: 'Welcome back' }).waitFor();
+    await page.waitForLoadState('networkidle');
+    record('logout', true);
+    if (audit) record('accessibility', audit.finish());
+  } finally {
+    if (browser) await browser.close().catch(() => {});
+    killProc(viteV2);
+    killProc(viteV1);
+    killProc(viteMkt);
+    if (backendServer?.io) backendServer.io.close();
+    if (backendServer?.httpSrv) {
+      backendServer.httpSrv.closeAllConnections?.();
+      await new Promise((r) => backendServer.httpSrv.close(r));
+    }
+    if (trackedSite) await new Promise((r) => trackedSite.close(r));
+    if (restProxy) await new Promise((r) => restProxy.close(r));
+    killProc(restProc);
+    if (dbPool) await dbPool.end().catch(() => {});
+    if (rootPool) await rootPool.end().catch(() => {});
+    if (pgStarted) {
+      try {
+        runPg('pg_ctl', '-D', pgData, '-m', 'fast', '-w', 'stop');
+      } catch {
+        // best effort
+      }
+    }
+    rmSync(tempDir, { recursive: true, force: true });
+  }
+}
+
+const report = {
+  audit: process.argv.includes('--audit'),
+  hosted: IS_CLOUD && Boolean(process.env.WP_TEST_CHECKOUT_FILE),
+  edition: EDITION,
+  startedAt: new Date().toISOString(),
+  surfaces: [],
+  steps: [],
+  consoleErrors: [],
+  checkoutObservations: [],
+  pageErrors: [],
+  networkFailures: [],
+  blockedProductionAttempts: [],
+  overflows: [],
+  screenshots: [],
+  passed: false,
+};
+const persist = () => writeFileSync(join(EVIDENCE_DIR, 'results.json'), JSON.stringify(report, null, 2));
+persist();
+try {
+  await run();
+} catch (error) {
+  report.failure = {
+    name: error.name,
+    code: error.code,
+    location: error.stack?.split('\n').find((l) => l.includes('test-browser-acceptance.mjs:')),
+  };
+  console.error(report.failure);
+} finally {
+  report.finishedAt = new Date().toISOString();
+  finish(report);
+  persist();
+  console.log('Passed', report.passed, 'Missing', report.missing);
+}

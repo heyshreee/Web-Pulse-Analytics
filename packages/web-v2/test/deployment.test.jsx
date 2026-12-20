@@ -1,5 +1,7 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { GoogleOAuthProvider } from '@react-oauth/google';
+import Register from '../src/pages/Register';
 import { MemoryRouter } from 'react-router-dom';
 import {
   deploymentFromMeta,
@@ -8,9 +10,9 @@ import {
   hasLiveLogs,
   visibleNotification,
 } from '../src/context/deployment';
-import { ProjectProvider } from '../src/context/ProjectContext';
-import { ToastProvider } from '../src/context/ToastContext';
-import { ThemeProvider } from '../src/context/ThemeContext';
+import { ProjectProvider } from '../src/context/ProjectProvider';
+import { ToastProvider } from '../src/context/ToastProvider';
+import { ThemeProvider } from '../src/context/ThemeProvider';
 import Header from '../src/components/shell/Header';
 import Sidebar from '../src/components/shell/Sidebar';
 import IntegrationTab from '../src/components/project/tabs/IntegrationTab';
@@ -112,4 +114,14 @@ test('V2 requests keep the surface header and cookie session', async () => {
       'X-Requested-With': 'XMLHttpRequest',
     },
   });
+});
+
+test('registration explains the active deployment without advertising Nano on Community', () => {
+  const render = value => renderToStaticMarkup(
+    <MemoryRouter><Deployment.Provider value={value}><ToastProvider><GoogleOAuthProvider clientId="fixture"><Register /></GoogleOAuthProvider></ToastProvider></Deployment.Provider></MemoryRouter>
+  );
+  const local = render(community);
+  expect(local).toContain('self-hosted Community Edition');
+  expect(local).not.toContain('Nano');
+  expect(render(cloud)).toContain('WebPulse Cloud');
 });

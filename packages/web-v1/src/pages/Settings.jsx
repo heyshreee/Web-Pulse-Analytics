@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useCallback, useState, useEffect, useRef } from 'react';
 import { useOutletContext, useParams, useNavigate } from 'react-router-dom';
 import {
     User, Shield, Bell, BarChart2, Briefcase,
@@ -901,11 +901,7 @@ function BillingSection({ user }) {
     const { showToast } = useToast();
     const currentPlan = getPlanById(user?.plan) || getPlanById('free');
 
-    useEffect(() => {
-        loadPaymentHistory();
-    }, []);
-
-    const loadPaymentHistory = async () => {
+    const loadPaymentHistory = useCallback(async () => {
         try {
             const history = await apiRequest('/payment/history');
             setPaymentHistory(history);
@@ -915,7 +911,11 @@ function BillingSection({ user }) {
         } finally {
             setLoading(false);
         }
-    };
+    }, [showToast]);
+
+    useEffect(() => {
+        loadPaymentHistory();
+    }, [loadPaymentHistory]);
 
     const handleDownloadReceipt = async (paymentId) => {
         try {
@@ -1089,11 +1089,7 @@ function LinkedAccountsSection({ showToast }) {
     const usageStats = context?.usageStats;
     const isPro = canUseTelegram(useDeployment(),usageStats);
 
-    useEffect(() => {
-        loadLinkedAccounts();
-    }, []);
-
-    const loadLinkedAccounts = async () => {
+    const loadLinkedAccounts = useCallback(async () => {
         try {
             const data = await apiRequest('/user/linked-accounts');
             setAccounts(data);
@@ -1107,7 +1103,11 @@ function LinkedAccountsSection({ showToast }) {
         } finally {
             setLoading(false);
         }
-    };
+    }, [showToast]);
+
+    useEffect(() => {
+        loadLinkedAccounts();
+    }, [loadLinkedAccounts]);
 
     const linkTelegram = async (e) => {
         e.preventDefault();

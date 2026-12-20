@@ -88,13 +88,14 @@ export const calculateUsage = async (userId) => {
     const projectIds = projects.map((p) => p.id);
     const { data: usages, error: usageError } = await supabase
       .from('usages')
-      .select('views, count')
+      // Both editions account events in views. Older tables have no count column.
+      .select('views')
       .in('project_id', projectIds)
       .eq('month', currentMonth);
 
     if (usageError) throw new AppError(503, 'Monthly usage unavailable');
     if (usages) {
-      totalViews = usages.reduce((acc, curr) => acc + Number(curr.views ?? curr.count ?? 0), 0);
+      totalViews = usages.reduce((acc, curr) => acc + Number(curr.views ?? 0), 0);
     }
 
     if (!usages?.length) {

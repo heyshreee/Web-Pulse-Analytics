@@ -400,6 +400,60 @@ test('Google login rejects missing, invalid, or forged ID tokens', async (t) => 
   assert.match(dataAccessToken.error, /invalid.*token/i);
 });
 
+test('Google access tokens require a matching subject and verified profile email', async (t) => {
+  const base = await startServer(t);
+  const localFetch = globalThis.fetch;
+  const profile = { sub: 'fixture', email: 'local@example.test', email_verified: 'false' };
+  t.mock.method(globalThis, 'fetch', async (input, options) => {
+    const url = new URL(input.url || input);
+    if (url.hostname === 'oauth2.googleapis.com') {
+      return Response.json({ aud: process.env.GOOGLE_CLIENT_ID, sub: 'fixture', email_verified: true });
+    }
+    if (url.hostname === 'www.googleapis.com') return Response.json(profile);
+    assert.equal(url.origin, base);
+    return localFetch(input, options);
+  });
+  const login = () => fetch(`${base}/api/v1/auth/google-login`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Requested-With': 'XMLHttpRequest',
+      Origin: 'https://app.example.com',
+    },
+    body: JSON.stringify({ token: 'local-access-token' }),
+  });
+  for (const value of ['false', false, null, 1]) {
+    profile.email_verified = value;
+    const response = await login();
+    assert.equal(response.status, 400);
+    assert.match((await response.json()).error, /email must be verified/i);
+  }
+  profile.email_verified = true;
+  profile.sub = 'different';
+  assert.equal((await login()).status, 401);
+});
+
+test('ownership file requires a complete proof and refuses redirects', async () => {
+  const { verifyOriginFile } = await import('../src/utils/origin.js');
+  const token = 'local-proof';
+  const proof = 'webpulse-verification=' + token;
+  const origin = 'https://site.example.test';
+  for (const content of [proof + 'extra', '<html>' + proof + '</html>', 'wrong', proof + '\n', token]) {
+    const result = await verifyOriginFile(origin, token, async (url, options) => {
+      assert.equal(options.redirect, 'manual');
+      assert.ok(url.startsWith(origin + '/.well-known/'));
+      return new Response(content);
+    });
+    assert.equal(result.verified, [proof, token].includes(content.trim()));
+  }
+  const fallback = await verifyOriginFile(origin, token, async url =>
+    url.endsWith('/webpulse-verify.txt') ? new Response(proof) : new Response(null, { status: 404 }));
+  assert.equal(fallback.verified, true);
+  const redirect = await verifyOriginFile(origin, token, async () =>
+    Response.redirect('https://elsewhere.example.test/'));
+  assert.equal(redirect.verified, false);
+});
+
 test('Session cookie configuration enforces HttpOnly and SameSite=Lax', async () => {
   const { default: authController } = await import('../src/controllers/auth.controller.js');
   assert.ok(authController, 'authController must be exported');

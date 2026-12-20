@@ -90,6 +90,10 @@ for (const bearer of [null, payload + '.' + signature]) {
 }
 const auth = owner.token;
 const viewer = member.token;
+// The Compose dashboards share a hostname. Nano must still reach V1 while
+// the Beta origin is gated even when the client sends no surface header.
+await api('/projects', auth, null, 200, 'GET', { Origin: 'http://localhost:5173' });
+await api('/projects', auth, null, cloud ? 403 : 200, 'GET', { Origin: 'http://localhost:5175' });
 assert.equal((await api('/payment/order', auth, { planId: 'pro' }, 503)).code, 'BILLING_DISABLED');
 if (cloud) await api('/payment/history', auth);
 else await api('/plans', auth, null, 403);
@@ -97,6 +101,9 @@ console.log('Passed registration, verification, login, sessions, edition and bil
 const project = await api('/projects', auth, { name: 'LocalAcceptance' }, 201);
 assert.ok(project.id && project.tracking_id);
 const path = '/projects/' + project.id;
+const ownerDetail = await api(path, auth);
+assert.equal(ownerDetail.id, project.id);
+assert.equal(ownerDetail.is_public_shared, false);
 assert.equal((await api('/projects', auth))[0].isOwner, true);
 assert.deepEqual(await api('/projects', viewer), []);
 await api(path, viewer, null, 404);
@@ -148,7 +155,9 @@ for (const payload of [event, event, { ...event, event: 'custom', event_name: 'l
 const overview = await api(path + '/analytics/overview', viewer);
 assert.equal(overview.totalPageViews, 1);
 assert.equal(overview.customEvents, 1);
-assert.equal((await api('/usage', auth)).projectCount, 1);
+const ownerUsage = await api('/usage', auth);
+assert.equal(ownerUsage.projectCount, 1);
+assert.equal(ownerUsage.totalViews, 2);
 assert.equal((await api('/usage', viewer)).projectCount, 0);
 console.log('Passed page view, duplicate suppression, custom event, shared analytics and ownership counts');
 const csv = await fetch('http://proxy:8088/api/v1' + path + '/analytics/export?format=csv', {
@@ -181,6 +190,7 @@ runInNewContext(bundle, {
 assert.equal(sent.length, 1);
 assert.ok((await sent[0]).ok);
 assert.equal((await api(path + '/analytics/overview', auth)).totalPageViews, 2);
+assert.equal((await api('/usage', auth)).totalViews, 3);
 console.log('Passed CSV export and live tracker bundle to analytics');
 const keyPath = path + '/api-keys';
 const created = await api(keyPath, auth, { name: 'Fixture' }, 201);

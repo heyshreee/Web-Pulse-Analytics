@@ -165,13 +165,23 @@ export const downgradePlan = asyncHandler(async (req, res) => {
         throw AppError.badRequest('Invalid plan for downgrade');
     }
 
-    // Update user plan
-    const { error } = await supabase
+    if (String(req.user?.plan || '').trim().toLowerCase() === 'nano') {
+        return res.json({ success: true, message: 'Already on Nano plan', plan: 'nano' });
+    }
+
+    // Atomic conditional update so concurrent downgrade requests trigger side effects once.
+    const { data: updated, error } = await supabase
         .from('users')
         .update({ plan: 'nano' })
-        .eq('id', userId);
+        .eq('id', userId)
+        .neq('plan', 'nano')
+        .select('id')
+        .maybeSingle();
 
     if (error) throw error;
+    if (!updated) {
+        return res.json({ success: true, message: 'Already on Nano plan', plan: 'nano' });
+    }
 
     // Log activity
     await ActivityLogService.log(
@@ -193,7 +203,7 @@ export const downgradePlan = asyncHandler(async (req, res) => {
             'Nano',
             new Date().toLocaleDateString(),
             req.user.name || 'User'
-        ).catch(console.error);
+        ).catch(() => console.error('[Payment] Downgrade notification failed'));
     }
 
     res.json({ success: true, message: 'Plan downgraded successfully', plan: 'nano' });

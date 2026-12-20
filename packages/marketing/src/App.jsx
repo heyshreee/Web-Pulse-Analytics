@@ -3,7 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-route
 import ErrorBoundary from './components/ErrorBoundary';
 import Spinner from './components/Spinner';
 import ScrollToTop from './components/ScrollToTop';
-import { ThemeSync } from './context/ThemeContext';
+import { ThemeSync } from './context/ThemeProvider';
 import { getCanonicalAppUrl } from './utils/urls';
 import './App.css';
 
