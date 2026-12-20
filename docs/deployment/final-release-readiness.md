@@ -24,7 +24,7 @@ On 20 December the workspace, example environment, syntax, migration and tracker
 
 The [hosted checkout](provider-verification.md) passed 25 checks on 20 December, including cancel, failure, success, receipt and downgrade with test credentials. The provider accepted the synthetic address and the paced run stayed within the unchanged API limit. Known provider warnings and intentionally isolated scripts are recorded separately. The in-memory collector proves application dispatch only. Mailbox delivery, real Google consent, public domain verification, provider webhook delivery and live settlement remain unverified.
 
-Release requires review of the working tree, approval to push and merge through development, exact-revision CI, security and CodeQL results, a verified production backup and rehearsal on its restored copy, explicit approval for both forward migrations during a write pause, and approval for deployment and alias promotion. Keep billing disabled pending a separate decision. See the [release checklist](production-release-checklist.md), [browser acceptance](browser-acceptance.md) and [container reproduction](../local-container-acceptance.md).
+The application merged through development in [PR #142](https://github.com/heyshreee/Web-Pulse-Analytics/pull/142). [CI](https://github.com/heyshreee/Web-Pulse-Analytics/actions/runs/50643748826), [Security](https://github.com/heyshreee/Web-Pulse-Analytics/actions/runs/50643748764) and [CodeQL](https://github.com/heyshreee/Web-Pulse-Analytics/actions/runs/50643748801) passed on main at 8c90078. Recheck the exact cutover SHA. Keep billing disabled pending a separate decision. See the [release checklist](production-release-checklist.md), [browser acceptance](browser-acceptance.md) and [container reproduction](../local-container-acceptance.md).
 
 ## Review follow-up
 
@@ -34,7 +34,13 @@ Read-only checks on 20 December confirmed that production still lacked the accou
 
 [PR #141](https://github.com/heyshreee/Web-Pulse-Analytics/pull/141) passed all 15 checks and merged into development as `3992786`. Both local browser audits passed again on the reviewed tree with 37 steps, 462 samples, 137 screenshots and 60 accessibility scans. The first [release PR run](https://github.com/heyshreee/Web-Pulse-Analytics/actions/runs/50641773607) reported an asynchronous connection termination after a PostgreSQL subtest. The harness now waits for client end events before stopping PostgreSQL. All 45 tests passed three times on Windows and once on Linux after that correction.
 
-Production contains duplicate monthly usage buckets. The rehearsal must compare every project and month and verify the restricted archive. The Free plan had no scheduled backup and local CLI authentication was unavailable. The owner chose to continue Git verification with backup blocked. The synthetic restore tests do not verify production recoverability.
+### Production snapshot rehearsal
+
+On 20 December 2026 the owner completed CLI login. A full logical PostgreSQL dump from production completed without warnings and was encrypted outside the repository. The encrypted file SHA-256 is `0b0eafb8093e26604bdb5c9a50eb9d6de13c0ef557e3e6d2c661b11bea14dfc6`. Repeated restores ran in network-isolated PostgreSQL 18.3 from the PostgreSQL 17 snapshot. Seven schemas were restored with grants and local roles. Scheduled jobs and their history were loaded as inert records. The Vault data stream was empty. This verifies the application database rehearsal. Managed services, storage object files, original role ownership and actual hosted PostgREST cache refresh remain outside this test.
+
+Both migrations passed in separate transactions on the copy. Every project/month total and counter matched. The restricted archive preserved every original duplicate including survivors. Existing sessions and payments were unchanged. A synthetic password change revoked both session and reset credentials only for the changed account. An unchanged hash preserved credentials and an injected revocation failure rolled back the password update. Catalog permission checks passed and a local listener received the schema reload notification.
+
+Production remained on the legacy schema. Obtain explicit approval for the write pause and each migration. Take a fresh recovery snapshot and reconcile again at cutover. Deployment and billing holds remain active.
 
 ## Historical executive summary
 

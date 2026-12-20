@@ -1,6 +1,6 @@
 # Backup, Restore & Resilience Status
 
-**20 December 2026** — [Container restart and persistence](../local-container-acceptance.md) passed across Community, Cloud and upgraded Cloud in one uninterrupted run. All three local fixtures passed the failed-revocation rollback check. Production backup, restore and migration rehearsal remain pending.
+**20 December 2026** — [Container restart and persistence](../local-container-acceptance.md) passed across Community, Cloud and upgraded Cloud in one uninterrupted run. All three local fixtures passed the failed-revocation rollback check. The [production snapshot rehearsal](final-release-readiness.md#production-snapshot-rehearsal) also passed. The encrypted backup depends on the original Windows profile and local recovery tools. There is no independent off-machine copy. Confirm access and refresh the snapshot at [cutover](production-release-checklist.md).
 
 **Disposable restore — PASS.** PostgreSQL 18.3 under WSL passed three tests at 08:05:35–08:05:41 UTC. Both fresh editions were dumped and restored to new databases. The suite compared schema, counts, constraints, indexes, policies and grants, then checked session lookup, project discovery, event ingestion and permission isolation. The restored session was active before a password change and revoked afterward. See `wp-rc20/restore.log`.
 
