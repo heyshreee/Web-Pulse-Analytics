@@ -6,6 +6,26 @@ import { env } from '../config/env.js';
 import { resolveEntitlementPolicy } from '../services/entitlementPolicy.js';
 import supabase from '../config/supabase.js';
 
+// Legacy Cloud installations lack users.role. Cache only that schema fact,
+// never a user's role or session. Retry after a minute to detect upgrades.
+const cloudColumns = profileColumns + ',custom_limits';
+let retryRoleAt = 0;
+
+async function readSessionProfile(id) {
+    const read = columns => supabase.from('users').select(columns).eq('id', id).single();
+    if (!env.cloudMode) return read(profileColumns);
+
+    if (Date.now() >= retryRoleAt) {
+        const result = await read(cloudColumns + ',role');
+        if (result.error?.code !== '42703' || result.error.message !== 'column users.role does not exist') {
+            return { ...result, platformAdmin: result.data?.role === 'admin' };
+        }
+        retryRoleAt = Date.now() + 60_000;
+    }
+
+    return { ...await read(cloudColumns), platformAdmin: false };
+}
+
 export async function resolveSession(req) {
     try {
         // An explicit Authorization header must never fall back to an ambient cookie.
@@ -36,13 +56,7 @@ export async function resolveSession(req) {
             return { authenticated: false, status: 401, error: 'Session has been revoked' };
         }
 
-        const selectCols = env.cloudMode ? profileColumns + ',custom_limits,role' : profileColumns;
-
-        const { data: user, error } = await supabase
-            .from('users')
-            .select(selectCols)
-            .eq('id', decoded.id)
-            .single();
+        const { data: user, error, platformAdmin } = await readSessionProfile(decoded.id);
 
         // PGRST116 = zero rows for `.single()`. Any other error means the
         // lookup itself failed (network blip, rate limit, upstream 5xx) —
@@ -63,7 +77,7 @@ export async function resolveSession(req) {
         const policy = resolveEntitlementPolicy(user, env.deployment);
         const enrichedUser = {
             ...publicProfile(user),
-            ...(env.cloudMode ? { platformAdmin: user.role === 'admin' } : {}),
+            ...(env.cloudMode ? { platformAdmin } : {}),
             normalized_plan: policy.plan_id,
             entitlements: policy,
         };
