@@ -30,3 +30,15 @@ test('self-host instructions match the operator guide and send tracking only to 
   expect(snippets[1].code).toContain('data-api="http://localhost:3000/api/v1"');
   expect(JSON.stringify(community)).not.toContain('webpulseanalytics.tech');
 });
+
+test('manual checks distinguish isolated, hosted and private targets', () => {
+  const section = guide.sections.find(item => item.id === 'manual-testing');
+  const rows = section.blocks.find(block => block.type === 'table').rows;
+  expect(rows).toHaveLength(4);
+  expect(rows[0][1]).toContain('cloudMode=true');
+  expect(rows[1][1]).toContain('billingEnabled=false');
+  expect(rows[2][1]).toContain('unchanged');
+  expect(rows[3][1]).toContain('your own HTTPS');
+  expect(JSON.stringify(section)).toContain('Razorpay Test Mode');
+  expect(read('../../../docs/manual-testing.md')).toContain('/api/v1/meta');
+});

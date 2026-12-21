@@ -148,6 +148,8 @@ Web-Pulse-Analytics/
 
 Choose [self-hosted Community](docs/self-host-mode.md) for a private database and local login or [Cloud](docs/cloud-mode.md) for managed plan enforcement. Both use the [same analytics API](docs/architecture.md). For a refused connection on port 3000, start with [API troubleshooting](docs/troubleshooting.md).
 
+[Check Cloud and Community locally and on deployed hosts](docs/manual-testing.md).
+
 1. **Install prerequisites:** Node.js `>=20.0.0` (Node `22 LTS` recommended) and npm `>=10.0.0`.
 2. **Clone and install all workspaces from root:**
    ```bash
