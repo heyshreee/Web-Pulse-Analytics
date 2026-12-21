@@ -1,29 +1,30 @@
-import useCommerce from '../utils/useCommerce';
-import { getCanonicalAppUrl } from '../utils/urls';
 import MarketingShell from '../components/marketing/MarketingShell';
 import Hero from '../components/landing/Hero';
-import Deployments from '../components/landing/Deployments';
+import ProductPreview from '../components/landing/ProductPreview';
 import PlatformFeatures from '../components/landing/PlatformFeatures';
+import Capabilities from '../components/landing/Capabilities';
 import Architecture from '../components/landing/Architecture';
+import DeveloperIntegration from '../components/landing/DeveloperIntegration';
+import UseCases from '../components/landing/UseCases';
+import Deployments from '../components/landing/Deployments';
 import PricingTeaser from '../components/landing/PricingTeaser';
-import SelfHosting from '../components/landing/SelfHosting';
 import LandingFaq from '../components/landing/LandingFaq';
 import FinalCta from '../components/landing/FinalCta';
 
 export default function Landing() {
-  const { cloud, billing } = useCommerce();
-  const cloudStart = cloud ? getCanonicalAppUrl('v1') + '/register' : '/docs/deployment#cloud';
-
   return (
     <MarketingShell tone="hero" grid>
-      <Hero cloudStart={cloudStart} />
-      <Deployments cloudStart={cloudStart} />
+      <Hero />
+      <ProductPreview />
       <PlatformFeatures />
+      <Capabilities />
       <Architecture />
-      <PricingTeaser billing={billing} />
-      <SelfHosting />
+      <DeveloperIntegration />
+      <UseCases />
+      <Deployments />
+      <PricingTeaser />
       <LandingFaq />
-      <FinalCta cloudStart={cloudStart} />
+      <FinalCta />
     </MarketingShell>
   );
 }

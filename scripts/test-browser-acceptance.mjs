@@ -585,14 +585,16 @@ async function run() {
     checkRoute(
       page.url(),
       MKT_URL + '/',
-      await page.getByRole('heading', { name: /Your analytics\.\s*Your infrastructure\.\s*Your choice\./i }).isVisible(),
-      await page.getByRole('link', { name: 'Explore Self-Hosting' }).first().isVisible(),
+      await page.getByRole('heading', { name: /Understand your traffic/i }).isVisible(),
+      await page.getByRole('link', { name: 'Live demo', exact: true }).isVisible(),
     );
-    const diagram = page.getByRole('figure');
-    await diagram.getByRole('button', { name: 'Self-Hosted' }).click();
-    await diagram.getByText('Your PostgreSQL database', { exact: true }).waitFor();
-    await diagram.getByRole('button', { name: 'Cloud' }).click();
-    await diagram.getByText('WebPulse Cloud API', { exact: true }).waitFor();
+    await page.getByRole('tab', { name: 'POST /track/events' }).click();
+    await page.getByRole('tabpanel').filter({ hasText: 'Headers:' }).waitFor();
+    await page.getByRole('tab', { name: 'Live event feed' }).click();
+    await page.locator('.mkt-feed-item').first().waitFor();
+    for (const guide of ['cloud', 'community']) {
+      await page.locator('#deployments a[href="/docs/deployment#' + guide + '"]').waitFor();
+    }
     record('Marketing homepage', true, await page.title());
 
     await page.goto(`${MKT_URL}/pricing`, { waitUntil: 'networkidle' });

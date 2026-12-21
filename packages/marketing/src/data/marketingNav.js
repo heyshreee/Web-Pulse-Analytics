@@ -5,8 +5,7 @@
 export const MARKETING_LINKS = [
   { to: '/features', label: 'Features' },
   { to: '/integrations', label: 'Integrations' },
-  { to: '/docs/deployment', label: 'Deployments' },
-  { to: '/docs', label: 'Documentation' },
+  { to: '/docs', label: 'Docs' },
   { to: '/pricing', label: 'Pricing' },
   { to: '/blog', label: 'Blog' },
 ];
