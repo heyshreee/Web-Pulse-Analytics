@@ -1,8 +1,10 @@
 import { useState, useEffect, useEffectEvent, useRef } from 'react';
+import { documentationUrl } from '@webpulse/utilities';
 import { useDeployment, canManageBilling } from '../context/deployment';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import {
     LayoutDashboard,
+    BookOpen,
     Folder,
     CreditCard,
     User,
@@ -32,6 +34,7 @@ import Notifications from './Notifications';
 import ThemeToggle from './ThemeToggle';
 import Logo from './Logo';
 import PageTransition from './PageTransition';
+import StudioFooter from './StudioFooter';
 
 export default function Layout() {
     const [user, setUser] = useState(null);
@@ -261,6 +264,7 @@ export default function Layout() {
         { path: '/dashboard/api-key', label: 'API Keys', icon: Key },
         ...(cloud ? [{ path: '/dashboard/billing', label: 'Billing', icon: CreditCard }] : []),
         ...(canManageBilling(deployment,user) ? [{ path: '/dashboard/admin', label: 'Administration', icon: Key }] : []),
+        { path: documentationUrl(), label: 'Help & Docs', icon: BookOpen },
     ];
 
     const formatUsagePercent = (used, limit) => {
@@ -627,20 +631,7 @@ export default function Layout() {
                     </PageTransition>
                 </main>
 
-                {/* Minimal Studio Footer (28px) */}
-                <footer className="h-[28px] border-t border-[var(--wp-border-subtle)] px-4 flex items-center justify-between text-[11px] font-mono text-[var(--wp-text-muted)] bg-[var(--wp-bg-canvas)] select-none shrink-0">
-                    <div className="flex items-center gap-2">
-                        <span>WebPulse Studio</span>
-                        <span>•</span>
-                        <a href="/features" className="hover:text-[var(--wp-text-secondary)] transition-colors">How it works</a>
-                    </div>
-                    {socket && (
-                        <div role="status" className="flex items-center gap-1.5">
-                            {connected && <span className="wp-live-dot" />}
-                            <span>{connected ? 'Connected' : 'Disconnected'}</span>
-                        </div>
-                    )}
-                </footer>
+                <StudioFooter showStatus={Boolean(socket)} connected={connected} />
             </div>
         </div>
     );

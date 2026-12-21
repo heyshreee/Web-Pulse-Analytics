@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { GoogleOAuthProvider } from '@react-oauth/google';
 import Register from '../src/pages/Register';
+import StudioFooter from '../src/components/StudioFooter';
 import { MemoryRouter } from 'react-router-dom';
 import { Deployment, capabilities, canManageBilling, canUseTelegram } from '../src/context/deployment';
 import { ToastProvider } from '../src/context/ToastProvider';
@@ -23,6 +24,17 @@ const render = (value, children) =>
       </Deployment.Provider>
     </MemoryRouter>,
   );
+
+test('signed-in studio links directly to docs independently of the live socket', () => {
+  const docs = /<a href="https:\/\/www\.docs\.webpulseanalytics\.tech\/"[^>]*>Docs<\/a>/;
+  const offline = render(community, <StudioFooter showStatus={false} />);
+  const online = render(held, <StudioFooter showStatus connected />);
+  expect(offline).toMatch(docs);
+  expect(online).toMatch(docs);
+  expect(offline).not.toContain('role="status"');
+  expect(online).toContain('Connected');
+  expect(online).toContain('href="/features"');
+});
 
 test('Community settings omit commercial tabs and integration has no fallback domain limit', () => {
   expect(render(community, <Settings />)).not.toMatch(/Billing &amp; Invoices|Usage &amp; Quota/);
