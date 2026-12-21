@@ -5,7 +5,7 @@ import { PREVIEW_RANGES, TOP_PAGES, TOP_REFERRERS, SAMPLE_REGIONS, SAMPLE_STREAM
 
 import './ProductPreview.css';
 
-function ChartSvg({ series, point, onPoint }) {
+function ChartSvg({ series, point, onPoint, primary = 'views', secondary = 'visitors', compare = true }) {
   const width = 760;
   const height = 220;
   const padX = 12;
@@ -14,7 +14,7 @@ function ChartSvg({ series, point, onPoint }) {
   const plotW = width - padX * 2;
   const plotH = height - padTop - padBottom;
 
-  const maxViews = Math.max(...series.map((d) => d.views), 1);
+  const maxViews = Math.max(...series.map((d) => Math.max(d.views, compare ? d.visitors : 0)), 1);
 
   const points = series.map((d, idx) => {
     const x = series.length === 1 ? padX : padX + (idx / (series.length - 1)) * plotW;
@@ -39,7 +39,7 @@ function ChartSvg({ series, point, onPoint }) {
         viewBox={`0 0 ${width} ${height}`}
         className="w-full" preserveAspectRatio="none"
         role="img"
-        aria-label="Sample page views and unique visitor trend over time"
+        aria-label={`Sample ${primary} over time${compare ? ' and ' + secondary : ''}`}
       >
         <defs>
           <linearGradient id="noirWhiteFill" x1="0" y1="0" x2="0" y2="1">
@@ -65,7 +65,7 @@ function ChartSvg({ series, point, onPoint }) {
 
         <path d={areaPath} fill="url(#noirWhiteFill)" />
         <path
-          d={visitorsPath}
+          d={visitorsPath} visibility={compare ? 'visible' : 'hidden'}
           fill="none"
           stroke="rgba(245,245,244,0.45)"
           strokeWidth="1.5"
@@ -81,11 +81,12 @@ function ChartSvg({ series, point, onPoint }) {
         <button key={p.label} type="button" data-step={'point-' + i}
           className="tour-point" style={{ left: (100 * p.x / width) + '%', top: (100 * p.yViews / height) + '%' }}
           onClick={() => onPoint(i)} onPointerMove={e => { if (e.pointerType === 'mouse' && point !== i) onPoint(i); }}
-          aria-label={p.label + ', ' + p.views + ' views, ' + p.visitors + ' visitors'}
+          aria-label={p.label + ', ' + p.views + ' ' + primary + (compare ? ', ' + p.visitors + ' ' + secondary : '')}
           aria-pressed={point === i}>
           {point === i && (
             <span className="tour-tip" style={{ left: i < 2 ? 0 : 'auto', right: i >= points.length - 2 ? 0 : 'auto' }}>
-              {p.label} · {p.views.toLocaleString('en-US')} views<br />{p.visitors.toLocaleString('en-US')} visitors
+              {p.label} · {p.views.toLocaleString('en-US')} {primary}
+              {compare && <><br />{p.visitors.toLocaleString('en-US')} {secondary}</>}
             </span>
           )}
         </button>
@@ -95,7 +96,7 @@ function ChartSvg({ series, point, onPoint }) {
   );
 }
 
-const steps = [
+const stableSteps = [
   ['7d', 'range', '7d'],
   ['point-3', 'point', 3],
   ['Pages', 'tab', 'Pages'],
@@ -107,13 +108,26 @@ const steps = [
   ['event-1', 'event', 1],
 ];
 
-const initial = { range: '24h', tab: 'Activity', point: null, event: 0 };
+const betaSteps = [
+  ['7d', 'range', '7d'],
+  ['compare', 'compare', true],
+  ['point-3', 'point', 3],
+  ['views', 'metric', 'views'],
+  ['30d', 'range', '30d'],
+  ['sessions', 'metric', 'sessions'],
+  ['point-2', 'point', 2],
+  ['compare', 'compare', false],
+  ['visitors', 'metric', 'visitors'],
+  ['24h', 'range', '24h'],
+];
+
+const initial = { metric: 'visitors', compare: false, range: '24h', tab: 'Activity', point: null, event: 0 };
 
 function select(state, key, value) {
   return { ...state, point: null, [key]: value };
 }
 
-function useTour(frame) {
+function useTour(frame, steps) {
   const [view, setView] = useState(initial);
   const [playing, setPlaying] = useState(false);
   const [visible, setVisible] = useState(false);
@@ -165,7 +179,7 @@ function useTour(frame) {
       clearTimeout(next);
       window.removeEventListener('resize', move);
     };
-  }, [frame, playing, visible, step]);
+  }, [frame, playing, visible, step, steps]);
 
   function manual(key, value) {
     setPlaying(false);
@@ -202,49 +216,98 @@ function Rankings({ tab, current }) {
   ));
 }
 
-export default function ProductPreview() {
+const metrics = { visitors: 'Visitors', views: 'Page views', sessions: 'Sessions' };
+
+// Illustrative counts aligned with the existing sample chart buckets.
+const betaSamples = {
+  '24h': {
+    sessions: [62, 55, 86, 141, 208, 240, 252, 193, 218],
+    previous: [0.78, 1.08, 0.92, 0.72, 0.91, 0.76, 0.81, 1.06, 0.85],
+  },
+  '7d': {
+    sessions: [1850, 2100, 2300, 2430, 2310, 1990, 2150],
+    previous: [1.12, 0.84, 0.91, 0.75, 0.95, 1.04, 0.82],
+  },
+  '30d': {
+    sessions: [12600, 14600, 16200, 18200],
+    previous: [0.92, 0.78, 0.92, 0.72],
+  },
+};
+
+function BetaReport({ view, manual, current }) {
+  const { range, metric, compare, point } = view;
+  const sample = betaSamples[range];
+  const series = current.series.map((bucket, index) => {
+    const count = metric === 'sessions' ? sample.sessions[index] : bucket[metric];
+    return { label: bucket.label, views: count, visitors: Math.round(count * sample.previous[index]) };
+  });
+
+  return (
+    <div className="tour-beta">
+      <div className="tour-toolbar">
+        <h3><ChartNoAxesCombined size={16} /> {metrics[metric]} over time</h3>
+        <div role="group" aria-label="Preview time range">
+          {Object.keys(PREVIEW_RANGES).map(r => (
+            <button key={r} type="button" data-step={r} aria-pressed={range === r}
+              onClick={() => manual('range', r)}>{r}</button>
+          ))}
+        </div>
+      </div>
+      <div className="tour-toolbar">
+        <div role="group" aria-label="Chart metric">
+          {Object.entries(metrics).map(([id, label]) => (
+            <button type="button" key={id} data-step={id} aria-pressed={metric === id}
+              onClick={() => manual('metric', id)}>{label}</button>
+          ))}
+        </div>
+        <label className="flex items-center gap-2 cursor-pointer">
+          <input type="checkbox" data-step="compare" checked={compare}
+            onChange={e => manual('compare', e.target.checked)} />
+          Compare to previous period
+        </label>
+      </div>
+      <ChartSvg key={range + metric} series={series} point={point} onPoint={i => manual('point', i)}
+        primary={metrics[metric].toLowerCase()} secondary="previously" compare={compare} />
+      <div className="tour-legend">
+        <span>{current.label}</span>
+        {compare && <span>Previous period</span>}
+      </div>
+    </div>
+  );
+}
+
+function DashboardTour({ beta }) {
   const frame = useRef(null);
-  const { view, manual, playing, toggle, pointer } = useTour(frame);
+  const { view, manual, playing, toggle, pointer } = useTour(frame, beta ? betaSteps : stableSteps);
   const { range, tab, point, event } = view;
   const current = PREVIEW_RANGES[range];
   const selected = SAMPLE_STREAMS[event];
 
   return (
-    <section id="preview" className="py-20 sm:py-24 bg-[#0A0A0A]">
-      <div className="mkt-container">
-        <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-          <div className="max-w-xl">
-            <h2 className="mkt-h2">One screen. Live numbers.</h2>
-            <p className="mkt-lead mt-4 max-w-[54ch] text-[#B3B3AF]">
-              Watch the V1 dashboard tour or take over. Pick a date range, inspect a traffic peak or open a visit to see where it came from.
-            </p>
+    <div ref={frame} className="tour mt-4" data-ui="">
+      <div className="tour-header">
+        <span><Globe size={16} /> example.dev <span className="hidden sm:inline">/ {beta ? 'Dashboard' : 'Overview'}</span></span>
+        <span>Sample data
+          <button type="button" onClick={toggle}>
+            {playing ? <Pause size={13} /> : <Play size={13} />}
+            {playing ? 'Pause tour' : 'Play tour'}
+          </button>
+        </span>
+      </div>
+      <div className="tour-metrics">
+        {current.kpis.map(kpi => (
+          <div key={kpi.label}>
+            <span>{kpi.label}</span>
+            <strong key={kpi.value}>{kpi.value}</strong>
+            <small>{kpi.delta}</small>
           </div>
-          <Link to="/features" className="mkt-link shrink-0">
-            Inspect platform features
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </Link>
-        </div>
-
-        <div ref={frame} className="tour mt-10" data-ui="">
-          <div className="tour-header">
-            <span><Globe size={16} /> example.dev <span className="hidden sm:inline">/ Overview</span></span>
-            <span>Sample data
-              <button type="button" onClick={toggle}>
-                {playing ? <Pause size={13} /> : <Play size={13} />}
-                {playing ? 'Pause tour' : 'Play tour'}
-              </button>
-            </span>
-          </div>
-          <div className="tour-metrics">
-            {current.kpis.map(kpi => (
-              <div key={kpi.label}>
-                <span>{kpi.label}</span>
-                <strong key={kpi.value}>{kpi.value}</strong>
-                <small>{kpi.delta}</small>
-              </div>
-            ))}
-          </div>
-          <div className="tour-panels" onFocus={() => playing && manual('point', point)}>
+        ))}
+      </div>
+      <div className="tour-panels" onFocus={() => playing && manual('point', point)}>
+        {beta ? (
+          <BetaReport view={view} manual={manual} current={current} />
+        ) : (
+          <>
             <div>
               <div className="tour-toolbar">
                 <h3><ChartNoAxesCombined size={16} /> Traffic momentum</h3>
@@ -285,13 +348,41 @@ export default function ProductPreview() {
                 </div>
               )}
             </div>
+          </>
+        )}
+      </div>
+      <div aria-hidden="true" className="tour-pointer" hidden={!playing}
+        style={{ left: pointer?.left ?? '40%', top: pointer?.top ?? '50%', opacity: pointer ? 1 : 0 }}>
+        <MousePointer2 size={26} fill="white" stroke="black" />
+        {pointer?.pressed && <i />}
+      </div>
+    </div>
+  );
+}
+
+export default function ProductPreview() {
+  const [beta, setBeta] = useState(false);
+  return (
+    <section id="preview" className="py-20 sm:py-24 bg-[#0A0A0A]">
+      <div className="mkt-container">
+        <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+          <div className="max-w-xl">
+            <h2 className="mkt-h2">One screen. Live numbers.</h2>
+            <p className="mkt-lead mt-4 max-w-[54ch] text-[#B3B3AF]">
+              Explore a visit in V1 or compare traffic across periods in V2 Beta. Watch either tour or take over at any time.
+            </p>
           </div>
-          <div aria-hidden="true" className="tour-pointer" hidden={!playing}
-            style={{ left: pointer?.left ?? '40%', top: pointer?.top ?? '50%', opacity: pointer ? 1 : 0 }}>
-            <MousePointer2 size={26} fill="white" stroke="black" />
-            {pointer?.pressed && <i />}
-          </div>
+          <Link to="/features" className="mkt-link shrink-0">
+            Inspect platform features
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
         </div>
+
+        <div role="group" aria-label="Dashboard version" className="tour-version mt-8">
+          <button type="button" aria-pressed={!beta} onClick={() => setBeta(false)}>V1 Stable</button>
+          <button type="button" aria-pressed={beta} onClick={() => setBeta(true)}>V2 Beta</button>
+        </div>
+        <DashboardTour key={beta ? 'beta' : 'stable'} beta={beta} />
       </div>
     </section>
   );
