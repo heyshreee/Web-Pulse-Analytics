@@ -424,6 +424,27 @@ test('Real PostgreSQL + PostgREST Razorpay test-mode payment lifecycle', async (
     1
   );
 
+  // A refund notification is not evidence of a new capture. The capture-only
+  // endpoint must authenticate it without changing the purchase or its plan.
+  const refundPayload = JSON.stringify({
+    event: 'refund.processed',
+    payload: { refund: { entity: { payment_id: payId, amount: order.amount, status: 'processed' } } },
+  });
+  const refundSignature = createHmac('sha256', rzpWebhookSecret).update(refundPayload).digest('hex');
+  for (const [signature, expected] of [[goodHookSig, 401], [refundSignature, 204], [refundSignature, 204]]) {
+    const response = await api('/api/v1/payment/webhook', {
+      method: 'POST',
+      rawBody: refundPayload,
+      headers: { 'Content-Type': 'application/json', 'x-razorpay-signature': signature },
+    });
+    assert.equal(response.status, expected);
+  }
+  assert.deepEqual(
+    (await dbPool.query('SELECT status FROM payments WHERE provider_payment_id = $1', [payId])).rows,
+    [{ status: 'paid' }],
+  );
+  assert.equal((await dbPool.query('SELECT plan FROM users WHERE id = $1', [buyer.user.id])).rows[0].plan, 'pro');
+
   // 7. Receipt download (owner gets PDF, other user gets 403)
   const receiptRes = await api(`/api/v1/payment/receipt/${payId}`, { token: buyer.token });
   assert.equal(receiptRes.status, 200);

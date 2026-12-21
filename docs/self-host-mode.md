@@ -1,5 +1,7 @@
 # Self-host a Community instance
 
+[Check Cloud and Community locally and on deployed hosts](manual-testing.md).
+
 Use Docker Compose v2 on a private host with free loopback ports 3000, 5173–5175 and 8080. This setup uses your own PostgreSQL 17 volume, PostgREST and private gateway. No managed Supabase project or payment account is needed. Images and build dependencies require registry access or a local cache.
 
 ## First start
