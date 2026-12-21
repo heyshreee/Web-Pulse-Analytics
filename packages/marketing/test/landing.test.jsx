@@ -12,7 +12,7 @@ const render = (page, path = '/') => renderToStaticMarkup(
   <MemoryRouter initialEntries={[path]}>{page}</MemoryRouter>,
 );
 
-test('landing page offers both deployment guides before pricing', () => {
+test('landing page offers both deployment guides directly after the dashboard demo', () => {
   const html = render(<Landing />);
   for (const id of ['community', 'cloud']) {
     expect(docsContent.deployment.sections.some(section => section.id === id)).toBe(true);
@@ -22,9 +22,16 @@ test('landing page offers both deployment guides before pricing', () => {
   expect(html).toContain('not your users.');
   expect(html).toContain('href="#preview"');
   expect(html).toContain('Ingestion probe');
+  const section = html.split('<section id="deployments"')[1].split('</section>')[0];
+  expect(section.match(/<article /g)).toHaveLength(2);
+  expect(section).toContain('Explore Cloud');
+  expect(section).toContain('Explore self-hosting');
+  expect(section).toContain('your server and database capacity');
+  expect(section).not.toContain('/register?plan=');
+  expect(section.match(/<th scope="row"/g)).toHaveLength(7);
   expect([...html.matchAll(/<section id="([^"]+)"/g)].map(match => match[1])).toEqual([
-    'preview', 'features', 'capabilities', 'architecture', 'integration',
-    'use-cases', 'deployments', 'pricing', 'faq',
+    'preview', 'deployments', 'features', 'capabilities', 'architecture', 'integration',
+    'use-cases', 'pricing', 'faq',
   ]);
 });
 
