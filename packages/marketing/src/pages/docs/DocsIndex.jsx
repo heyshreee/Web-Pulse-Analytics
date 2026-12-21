@@ -1,3 +1,4 @@
+import { documentationUrl } from '@webpulse/utilities';
 import { Link } from 'react-router-dom';
 import {
     ArrowRight, ArrowDown, Activity, Server, Shield,
@@ -17,28 +18,28 @@ const FlowArrowDown = () => <ArrowDown className="h-4 w-4 text-[#8E8E88] md:hidd
 
 const primaryCards = [
     {
-        to: '/docs/getting-started',
+        to: documentationUrl('/docs/getting-started'),
         eyebrow: 'Getting Started',
         title: 'Start tracking your website with WebPulse.',
         cta: 'Read guide',
         icon: Zap
     },
     {
-        to: '/docs/tracking',
+        to: documentationUrl('/docs/tracking'),
         eyebrow: 'Tracking',
         title: 'Learn how events and sessions are collected.',
         cta: 'Read docs',
         icon: Activity
     },
     {
-        to: '/docs/api',
+        to: documentationUrl('/docs/api'),
         eyebrow: 'API',
         title: 'Send events and retrieve analytics programmatically.',
         cta: 'API reference',
         icon: Server
     },
     {
-        to: '/docs/security',
+        to: documentationUrl('/docs/security'),
         eyebrow: 'Security',
         title: 'Protect your keys and tracking configuration.',
         cta: 'Security guide',
@@ -55,10 +56,10 @@ const flowSteps = [
 ];
 
 const guideLinks = [
-    { to: '/docs/guides/react', label: 'Add WebPulse to a React application', desc: 'Track route changes and custom interactions in a Single Page App.' },
-    { to: '/docs/guides#javascript-website', label: 'Add WebPulse to a JavaScript website', desc: 'Plain-JS setup for page views and interaction events.' },
-    { to: '/docs/guides#custom-events', label: 'Track custom events end to end', desc: 'From tracker call to your project activity feed.' },
-    { to: '/docs/guides#analytics-api', label: 'Query analytics through the API', desc: 'Retrieve counts and account-level analytics.' }
+    { to: documentationUrl('/docs/guides/react'), label: 'Add WebPulse to a React application', desc: 'Track route changes and custom interactions in a Single Page App.' },
+    { to: documentationUrl('/docs/guides#javascript-website'), label: 'Add WebPulse to a JavaScript website', desc: 'Plain-JS setup for page views and interaction events.' },
+    { to: documentationUrl('/docs/guides#custom-events'), label: 'Track custom events end to end', desc: 'From tracker call to your project activity feed.' },
+    { to: documentationUrl('/docs/guides#analytics-api'), label: 'Query analytics through the API', desc: 'Retrieve counts and account-level analytics.' }
 ];
 
 export default function DocsIndex() {
@@ -74,13 +75,13 @@ export default function DocsIndex() {
                     Set up tracking, send events, query analytics, and integrate WebPulse into your application.
                 </p>
                 <div className="mt-8 flex flex-wrap justify-center gap-3">
-                    <Link to="/docs/deployment" className="mkt-btn mkt-btn-secondary mkt-btn-md">
+                    <Link to={documentationUrl('/docs/deployment')} className="mkt-btn mkt-btn-secondary mkt-btn-md">
                         Cloud or self-hosted?
                     </Link>
-                    <Link to="/docs/getting-started" className="mkt-btn mkt-btn-primary mkt-btn-md">
+                    <Link to={documentationUrl('/docs/getting-started')} className="mkt-btn mkt-btn-primary mkt-btn-md">
                         Read the guides <ArrowRight className="h-4 w-4" aria-hidden="true" />
                     </Link>
-                    <Link to="/docs/api" className="mkt-btn mkt-btn-secondary mkt-btn-md">
+                    <Link to={documentationUrl('/docs/api')} className="mkt-btn mkt-btn-secondary mkt-btn-md">
                         API reference
                     </Link>
                 </div>
@@ -106,7 +107,7 @@ export default function DocsIndex() {
                     </div>
                     <p className="mt-6 text-sm text-[#B3B3AF]">
                         From project creation to live analytics —{' '}
-                        <Link to="/docs/getting-started" className="font-semibold text-[#FFFFFF] transition-colors hover:text-[#F5F5F4]">
+                        <Link to={documentationUrl('/docs/getting-started')} className="font-semibold text-[#FFFFFF] transition-colors hover:text-[#F5F5F4]">
                             follow the quick start →
                         </Link>
                     </p>
@@ -144,7 +145,7 @@ export default function DocsIndex() {
                             <p className="mb-6 text-[#B3B3AF]">
                                 Integrate WebPulse into your website using the lightweight JavaScript tracking module.
                             </p>
-                            <Link to="/docs/javascript" className="mkt-link inline-flex items-center gap-1.5">
+                            <Link to={documentationUrl('/docs/javascript')} className="mkt-link inline-flex items-center gap-1.5">
                                 View tracker documentation <ArrowRight className="h-4 w-4" aria-hidden="true" />
                             </Link>
                         </div>
@@ -160,7 +161,7 @@ export default function DocsIndex() {
             <Reveal className="mb-20">
                 <div className="mb-4 flex items-center justify-between">
                     <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#969690]">Developer Guides</p>
-                    <Link to="/docs/guides" className="mkt-link inline-flex items-center gap-1">
+                    <Link to={documentationUrl('/docs/guides')} className="mkt-link inline-flex items-center gap-1">
                         Browse guides <ArrowRight className="h-4 w-4" aria-hidden="true" />
                     </Link>
                 </div>
@@ -193,7 +194,7 @@ export default function DocsIndex() {
                             <Link to="/register" className="mkt-btn mkt-btn-primary mkt-btn-lg">
                                 Get Started <ArrowRight className="h-4 w-4" aria-hidden="true" />
                             </Link>
-                            <Link to="/docs/api" className="mkt-btn mkt-btn-secondary mkt-btn-lg">
+                            <Link to={documentationUrl('/docs/api')} className="mkt-btn mkt-btn-secondary mkt-btn-lg">
                                 View the API
                             </Link>
                         </div>

@@ -1,3 +1,4 @@
+import { documentationUrl } from '@webpulse/utilities';
 import { Link } from 'react-router-dom';
 
 const USE_CASES = [
@@ -19,7 +20,7 @@ const USE_CASES = [
     audience: 'Open-Source Maintainers',
     headline: 'See which docs pages developers read.',
     body: 'Inspect top documentation routes, embed hit counters via GET /api/v1/analytics/count, and publish read-only share links on paid plans.',
-    link: '/docs',
+    link: documentationUrl(),
     linkLabel: 'Read integration docs',
   },
   {

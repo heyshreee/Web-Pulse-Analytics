@@ -1,3 +1,4 @@
+import { documentationUrl } from '@webpulse/utilities';
 import { cloudPlanRows } from '../data/plans';
 import { API_DOMAIN, TRACKER_URL } from '../utils/urls';
 import { useEffect, useRef, useState } from 'react';
@@ -65,7 +66,7 @@ const categories = [
                     text: 'Project names must use only letters, numbers, hyphens, and underscores. Managed Cloud accounts start on Nano.',
                 },
                 links: [
-                    { to: '/docs/getting-started#quick-start', label: 'Quick start guide' },
+                    { to: documentationUrl('/docs/getting-started#quick-start'), label: 'Quick start guide' },
                     { to: '/dashboard/projects', label: 'Open projects' },
                 ],
                 seeAlso: ['getting-started--install-tracker'],
@@ -85,8 +86,8 @@ const categories = [
                     text: `If you self-host the API, replace \`${API_DOMAIN}\` with your own API origin. The script must load before \`tracker(...)\` is called.`,
                 },
                 links: [
-                    { to: '/docs/tracking#installation', label: 'Installation guide' },
-                    { to: '/docs/javascript#tracker', label: 'JavaScript tracker reference' },
+                    { to: documentationUrl('/docs/tracking#installation'), label: 'Installation guide' },
+                    { to: documentationUrl('/docs/javascript#tracker'), label: 'JavaScript tracker reference' },
                 ],
                 seeAlso: ['getting-started--verify-tracking', 'troubleshooting--script-not-loading'],
                 keywords: ['install', 'snippet', 'script tag', 'setup', 'integration', 'tracker'],
@@ -102,7 +103,7 @@ const categories = [
                 ],
                 links: [
                     { to: '/dashboard/api-key', label: 'Open API Keys' },
-                    { to: '/docs/tracking#tracking-id', label: 'Tracking ID documentation' },
+                    { to: documentationUrl('/docs/tracking#tracking-id'), label: 'Tracking ID documentation' },
                 ],
                 seeAlso: ['api--api-key'],
                 keywords: ['tracking id', 'find', 'copy', 'project settings', 'api key', 'identifier'],
@@ -121,8 +122,8 @@ const categories = [
                     text: 'A bot-filtered request can also return `{"success":true}` with `bot:true`. It was accepted but intentionally not stored.',
                 },
                 links: [
-                    { to: '/docs/api/events', label: 'Track Events reference' },
-                    { to: '/docs/api#errors', label: 'API errors reference' },
+                    { to: documentationUrl('/docs/api/events'), label: 'Track Events reference' },
+                    { to: documentationUrl('/docs/api#errors'), label: 'API errors reference' },
                 ],
                 seeAlso: ['troubleshooting--dashboard-stale', 'tracking-events--events-not-showing'],
                 keywords: ['test', 'verify', 'working', 'network', 'debug', 'check', 'devtools'],
@@ -136,7 +137,7 @@ const categories = [
                     text: 'There is no plan-based refresh SLA in V1. Cloud plans all use the same 10-second polling fallback; real-time delivery depends on the Socket.IO connection.',
                 },
                 links: [
-                    { to: '/docs/api/analytics', label: 'Analytics API reference' },
+                    { to: documentationUrl('/docs/api/analytics'), label: 'Analytics API reference' },
                     { to: '/dashboard/projects', label: 'Open your dashboard' },
                 ],
                 seeAlso: ['analytics--realtime'],
@@ -166,8 +167,8 @@ const categories = [
                     text: 'The current tracker uses `/api/v1/track/events`. Allowed-origin rules apply to the legacy path-based endpoints, not this standard endpoint.',
                 },
                 links: [
-                    { to: '/docs/tracking#installation', label: 'Installation guide' },
-                    { to: '/docs/api#errors', label: 'API errors reference' },
+                    { to: documentationUrl('/docs/tracking#installation'), label: 'Installation guide' },
+                    { to: documentationUrl('/docs/api#errors'), label: 'API errors reference' },
                 ],
                 seeAlso: ['troubleshooting--script-not-loading', 'tracking-events--invalid-id', 'troubleshooting--rate-limited'],
                 keywords: ['missing events', 'no data', 'not tracking', 'debug', 'zero', 'events not showing'],
@@ -183,7 +184,7 @@ tracker('track', 'page_view');`,
                     text: "For single-page apps, call it again when the route changes. If you load the ID-specific script at `/:trackingId/script.js`, it initializes itself and sends one page view on load.",
                 },
                 links: [
-                    { to: '/docs/tracking#page-views', label: 'Page views documentation' },
+                    { to: documentationUrl('/docs/tracking#page-views'), label: 'Page views documentation' },
                 ],
                 seeAlso: ['tracking-events--custom-events', 'api--react'],
                 keywords: ['page view', 'pageview', 'track page', 'spa', 'route change'],
@@ -201,7 +202,7 @@ tracker('track', 'page_view');`,
                     text: 'Every accepted request is stored as a page view row. The event name and extra properties are accepted on the wire but are not persisted or shown as separate events in analytics.',
                 },
                 links: [
-                    { to: '/docs/tracking/events', label: 'Custom events documentation' },
+                    { to: documentationUrl('/docs/tracking/events'), label: 'Custom events documentation' },
                 ],
                 seeAlso: ['billing--usage-reset'],
                 keywords: ['custom event', 'properties', 'metadata', 'event name', 'click', 'signup'],
@@ -215,7 +216,7 @@ tracker('track', 'page_view');`,
                     text: 'Deduplication is keyed by a hash of IP address, user agent, and project. Two people behind the same IP and browser can collide, just as one person changing networks can appear as a new visitor.',
                 },
                 links: [
-                    { to: '/docs/tracking#page-views', label: 'How page views are counted' },
+                    { to: documentationUrl('/docs/tracking#page-views'), label: 'How page views are counted' },
                 ],
                 seeAlso: ['tracking-events--count-mismatch'],
                 keywords: ['duplicate', 'dedupe', 'ignored', 'repeated', 'two seconds'],
@@ -239,7 +240,7 @@ tracker('track', 'page_view');`,
                     text: "Copy the ID from the project's Settings tab. IDs are public but must match exactly; leading or trailing whitespace produces an unknown key.",
                 },
                 links: [
-                    { to: '/docs/api#errors', label: 'API errors reference' },
+                    { to: documentationUrl('/docs/api#errors'), label: 'API errors reference' },
                 ],
                 seeAlso: ['billing--limit-reached', 'troubleshooting--blocked-request'],
                 keywords: ['invalid', '401', '404', 'unauthorized', 'tracking id not working', 'api key rejected'],
@@ -260,7 +261,7 @@ tracker('track', 'page_view');`,
                     text: "Compare the same date range and timezone, and use WebPulse's own event count as the source of truth for usage.",
                 },
                 links: [
-                    { to: '/docs/tracking#page-views', label: 'How page views are counted' },
+                    { to: documentationUrl('/docs/tracking#page-views'), label: 'How page views are counted' },
                 ],
                 seeAlso: ['analytics--visitor-count'],
                 keywords: ['discrepancy', 'google analytics', 'higher', 'lower', 'difference', 'counts don\'t match'],
@@ -284,7 +285,7 @@ tracker('track', 'page_view');`,
                     'Disable ad blockers or privacy extensions for the test, and confirm the request is HTTPS if your site is HTTPS.',
                 ],
                 links: [
-                    { to: '/docs/tracking#installation', label: 'Installation guide' },
+                    { to: documentationUrl('/docs/tracking#installation'), label: 'Installation guide' },
                 ],
                 seeAlso: ['getting-started--install-tracker', 'troubleshooting--works-locally'],
                 keywords: ['script', '404', 'csp', 'content security policy', 'blocked', 'load'],
@@ -304,7 +305,7 @@ tracker('track', 'page_view');`,
                     text: 'Allowed origins are not authentication. The Tracking ID is public and can be copied from your page source.',
                 },
                 links: [
-                    { to: '/docs/security#allowed-origins', label: 'Allowed origins documentation' },
+                    { to: documentationUrl('/docs/security#allowed-origins'), label: 'Allowed origins documentation' },
                 ],
                 seeAlso: ['projects--allowed-origins', 'tracking-events--events-not-showing'],
                 keywords: ['production', 'localhost', 'deploy', 'live', 'not working', 'origin'],
@@ -320,7 +321,7 @@ tracker('track', 'page_view');`,
                     'Look for `visitor_update` traffic in the browser network panel or console.',
                 ],
                 links: [
-                    { to: '/docs/api/analytics', label: 'Analytics API reference' },
+                    { to: documentationUrl('/docs/api/analytics'), label: 'Analytics API reference' },
                 ],
                 seeAlso: ['analytics--realtime', 'getting-started--data-delay'],
                 keywords: ['dashboard', 'refresh', 'live', 'stale', 'not updating', 'socket'],
@@ -339,7 +340,7 @@ tracker('track', 'page_view');`,
                     text: 'The limiter applies to public tracking routes. Repeated 429s can also appear in project activity as `rate_limit.hit`.',
                 },
                 links: [
-                    { to: '/docs/api#errors', label: 'API errors reference' },
+                    { to: documentationUrl('/docs/api#errors'), label: 'API errors reference' },
                 ],
                 seeAlso: ['tracking-events--events-not-showing'],
                 keywords: ['429', 'too many requests', 'rate limit', 'throttled', 'limit'],
@@ -366,7 +367,7 @@ tracker('track', 'page_view');`,
                     text: 'Requests with no `Origin` header bypass this browser check. The standard `/api/v1/track/events` endpoint does not currently enforce project allowed origins.',
                 },
                 links: [
-                    { to: '/docs/security#allowed-origins', label: 'Allowed origins documentation' },
+                    { to: documentationUrl('/docs/security#allowed-origins'), label: 'Allowed origins documentation' },
                 ],
                 seeAlso: ['projects--allowed-origins', 'troubleshooting--works-locally'],
                 keywords: ['cors', 'origin', 'blocked', '403', 'allowed origins', 'domain'],
@@ -388,7 +389,7 @@ tracker('track', 'page_view');`,
                     text: 'There is no inactivity timeout that retires a visitor key. The same person on a new network or browser becomes a new visitor; multiple people behind one IP and browser can be merged.',
                 },
                 links: [
-                    { to: '/docs/tracking#sessions', label: 'Sessions documentation' },
+                    { to: documentationUrl('/docs/tracking#sessions'), label: 'Sessions documentation' },
                 ],
                 seeAlso: ['analytics--sessions', 'security--cookies'],
                 keywords: ['unique visitors', 'visitor count', 'cookie', 'hash', 'fingerprint'],
@@ -402,7 +403,7 @@ tracker('track', 'page_view');`,
                     text: 'V1 does not use a cookie or a 30-minute inactivity window to start a new session. A session key persists as long as the hash stays the same.',
                 },
                 links: [
-                    { to: '/docs/tracking#sessions', label: 'Sessions documentation' },
+                    { to: documentationUrl('/docs/tracking#sessions'), label: 'Sessions documentation' },
                 ],
                 seeAlso: ['analytics--visitor-count'],
                 keywords: ['session', 'visit', 'timeout', 'inactivity', 'cookie'],
@@ -421,7 +422,7 @@ tracker('track', 'page_view');`,
                     text: 'If the dashboard is closed, events are still stored; only the live display stops updating.',
                 },
                 links: [
-                    { to: '/docs/api/analytics', label: 'Analytics API reference' },
+                    { to: documentationUrl('/docs/api/analytics'), label: 'Analytics API reference' },
                 ],
                 seeAlso: ['getting-started--data-delay'],
                 keywords: ['real time', 'live', 'dashboard refresh', 'socket', '10 seconds', 'sla'],
@@ -441,7 +442,7 @@ tracker('track', 'page_view');`,
                     text: "Referrer data depends on browser privacy settings and the source site's referrer policy. `Referrer-Policy: no-referrer` on the linking page produces Direct traffic.",
                 },
                 links: [
-                    { to: '/docs/tracking#page-views', label: 'Page views documentation' },
+                    { to: documentationUrl('/docs/tracking#page-views'), label: 'Page views documentation' },
                 ],
                 seeAlso: ['analytics--date-ranges'],
                 keywords: ['referrer', 'traffic source', 'direct', 'utm', 'campaign', 'hostname'],
@@ -460,7 +461,7 @@ tracker('track', 'page_view');`,
                     text: 'Analytics records are kept until the project is deleted; there is no configurable retention window in V1.',
                 },
                 links: [
-                    { to: '/docs/getting-started#quick-start', label: 'Getting started guide' },
+                    { to: documentationUrl('/docs/getting-started#quick-start'), label: 'Getting started guide' },
                 ],
                 seeAlso: ['security--retention'],
                 keywords: ['date range', '24h', '7d', '30d', 'historical', 'timezone', 'history'],
@@ -489,7 +490,7 @@ tracker('track', 'page_view');`,
                     text: 'There is no separate secret project API key in V1. Personal access tokens are marked Coming Soon on the API Keys page.',
                 },
                 links: [
-                    { to: '/docs/api/authentication', label: 'Authentication documentation' },
+                    { to: documentationUrl('/docs/api/authentication'), label: 'Authentication documentation' },
                 ],
                 seeAlso: ['api--api-key', 'security--tracking-id-public'],
                 keywords: ['auth', 'authentication', 'api key', 'session', 'token', 'bearer'],
@@ -509,7 +510,7 @@ tracker('track', 'page_view');`,
                 },
                 links: [
                     { to: '/dashboard/api-key', label: 'Open API Keys' },
-                    { to: '/docs/security#api-keys', label: 'API keys documentation' },
+                    { to: documentationUrl('/docs/security#api-keys'), label: 'API keys documentation' },
                 ],
                 seeAlso: ['security--tracking-id-public', 'getting-started--find-tracking-id'],
                 keywords: ['api key', 'secret', 'tracking id', 'find key', 'public key'],
@@ -532,7 +533,7 @@ tracker('track', 'page_view');`,
                     text: 'The endpoint returns `{"success":true}` on success. Custom event names and extra fields are accepted but not stored as separate events.',
                 },
                 links: [
-                    { to: '/docs/api/events', label: 'Track Events reference' },
+                    { to: documentationUrl('/docs/api/events'), label: 'Track Events reference' },
                 ],
                 seeAlso: ['tracking-events--custom-events', 'api--errors'],
                 keywords: ['post event', 'curl', 'rest', 'send event', 'json'],
@@ -548,7 +549,7 @@ tracker('track', 'page_view');`,
                     text: 'The `url` filter uses a case-insensitive substring match, so `/pricing` also matches `/pricing/enterprise`.',
                 },
                 links: [
-                    { to: '/docs/api/analytics', label: 'Analytics API reference' },
+                    { to: documentationUrl('/docs/api/analytics'), label: 'Analytics API reference' },
                 ],
                 seeAlso: ['api--errors'],
                 keywords: ['analytics api', 'count', 'page count', 'view count', 'rest'],
@@ -573,7 +574,7 @@ tracker('track', 'page_view');`,
                     text: 'The rate limit is 100 requests per IP per 15 minutes across public tracking routes.',
                 },
                 links: [
-                    { to: '/docs/api#errors', label: 'API errors reference' },
+                    { to: documentationUrl('/docs/api#errors'), label: 'API errors reference' },
                 ],
                 seeAlso: ['tracking-events--invalid-id', 'troubleshooting--rate-limited'],
                 keywords: ['errors', 'status code', 'response', '400', '401', '403', '404', '429'],
@@ -597,8 +598,8 @@ export default function usePageViews() {
                     text: "If the script with `tracker('init', ...)` runs before React mounts, the hook can call `track` immediately. If you initialize inside React, guard against a duplicate initial page view.",
                 },
                 links: [
-                    { to: '/docs/guides/react', label: 'React guide' },
-                    { to: '/docs/javascript#tracker', label: 'JavaScript tracker reference' },
+                    { to: documentationUrl('/docs/guides/react'), label: 'React guide' },
+                    { to: documentationUrl('/docs/javascript#tracker'), label: 'JavaScript tracker reference' },
                 ],
                 seeAlso: ['getting-started--install-tracker'],
                 keywords: ['react', 'spa', 'route changes', 'useeffect', 'react router'],
@@ -622,7 +623,7 @@ export default function usePageViews() {
                 ],
                 links: [
                     { to: '/dashboard/projects', label: 'Open projects' },
-                    { to: '/docs/getting-started', label: 'Getting started guide' },
+                    { to: documentationUrl('/docs/getting-started'), label: 'Getting started guide' },
                 ],
                 seeAlso: ['projects--allowed-origins'],
                 keywords: ['rename', 'project settings', 'timezone', 'configure', 'notifications'],
@@ -641,7 +642,7 @@ export default function usePageViews() {
                     text: 'The standard `/api/v1/track/events` endpoint used by the current tracker does not enforce project allowed origins yet. These entries restrict the legacy `/track/:trackingId` routes.',
                 },
                 links: [
-                    { to: '/docs/security#allowed-origins', label: 'Allowed origins documentation' },
+                    { to: documentationUrl('/docs/security#allowed-origins'), label: 'Allowed origins documentation' },
                 ],
                 seeAlso: ['troubleshooting--blocked-request'],
                 keywords: ['allowed origins', 'domains', 'cors', 'whitelist', 'configure'],
@@ -841,7 +842,7 @@ export default function usePageViews() {
                     text: 'Keep your account password, session cookie, and bearer token private. Those are different from the public Tracking ID.',
                 },
                 links: [
-                    { to: '/docs/security#api-keys', label: 'API keys documentation' },
+                    { to: documentationUrl('/docs/security#api-keys'), label: 'API keys documentation' },
                 ],
                 seeAlso: ['api--api-key'],
                 keywords: ['secret', 'public', 'safe', 'exposed', 'api key security', 'credentials'],
@@ -862,7 +863,7 @@ export default function usePageViews() {
                 },
                 links: [
                     { to: '/privacy', label: 'Privacy Policy' },
-                    { to: '/docs/security', label: 'Security guide' },
+                    { to: documentationUrl('/docs/security'), label: 'Security guide' },
                 ],
                 seeAlso: ['security--cookies', 'security--retention'],
                 keywords: ['data collected', 'privacy', 'ip', 'location', 'user agent', 'personal data'],
@@ -878,7 +879,7 @@ export default function usePageViews() {
                 ],
                 links: [
                     { to: '/privacy', label: 'Privacy Policy' },
-                    { to: '/docs/tracking#sessions', label: 'Sessions documentation' },
+                    { to: documentationUrl('/docs/tracking#sessions'), label: 'Sessions documentation' },
                 ],
                 seeAlso: ['analytics--visitor-count'],
                 keywords: ['cookies', 'local storage', 'consent', 'cookie banner', 'tracking'],
@@ -898,7 +899,7 @@ export default function usePageViews() {
                 },
                 links: [
                     { to: '/privacy#retention', label: 'Data retention policy' },
-                    { to: '/docs/security', label: 'Security guide' },
+                    { to: documentationUrl('/docs/security'), label: 'Security guide' },
                 ],
                 seeAlso: ['projects--delete-project'],
                 keywords: ['retention', 'how long', 'delete automatically', 'storage', 'gdpr', 'data retention'],
@@ -915,7 +916,7 @@ export default function usePageViews() {
                     'Review monthly usage and upgrade before hitting an event or storage limit.',
                 ],
                 links: [
-                    { to: '/docs/security#best-practices', label: 'Security best practices' },
+                    { to: documentationUrl('/docs/security#best-practices'), label: 'Security best practices' },
                     { to: '/privacy', label: 'Privacy Policy' },
                 ],
                 seeAlso: ['security--tracking-id-public', 'projects--allowed-origins'],
@@ -993,7 +994,7 @@ export default function usePageViews() {
                     'Project, allowed-domain, and storage limits also apply to your plan.',
                 ],
                 links: [
-                    { to: '/docs/tracking#page-views', label: 'How page views are counted' },
+                    { to: documentationUrl('/docs/tracking#page-views'), label: 'How page views are counted' },
                 ],
                 seeAlso: ['billing--limit-reached'],
                 keywords: ['usage', 'monthly', 'reset', 'quota', 'events', 'billing cycle', 'utc'],
@@ -1085,7 +1086,7 @@ const QUICK_ACTIONS = [
         title: 'Install tracking',
         description: 'Add the script and send your first page view.',
         icon: Rocket,
-        to: '/docs/tracking#installation',
+        to: documentationUrl('/docs/tracking#installation'),
     },
     {
         title: 'Find your Tracking ID',
@@ -1103,7 +1104,7 @@ const QUICK_ACTIONS = [
         title: 'Explore the API',
         description: 'Send events and read counts from your backend.',
         icon: Code2,
-        to: '/docs/api',
+        to: documentationUrl('/docs/api'),
     },
 ];
 
@@ -1112,19 +1113,19 @@ const DOC_LINKS = [
         title: 'Documentation',
         description: 'Setup, tracking concepts, and integration guides.',
         icon: BookOpen,
-        to: '/docs',
+        to: documentationUrl(),
     },
     {
         title: 'API reference',
         description: 'Authentication, endpoints, and error codes.',
         icon: Terminal,
-        to: '/docs/api',
+        to: documentationUrl('/docs/api'),
     },
     {
         title: 'Security guide',
         description: 'Credentials, origins, and integration best practices.',
         icon: ShieldCheck,
-        to: '/docs/security',
+        to: documentationUrl('/docs/security'),
     },
 ];
 
@@ -1727,7 +1728,7 @@ function EmptySearch({ query, onClear, onSuggestion }) {
                 <button type="button" onClick={onClear} className="mkt-btn mkt-btn-primary mkt-btn-md">
                     Browse all answers
                 </button>
-                <Link to="/docs" className="mkt-btn mkt-btn-secondary mkt-btn-md">
+                <Link to={documentationUrl()} className="mkt-btn mkt-btn-secondary mkt-btn-md">
                     Open documentation <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Link>
             </div>
@@ -2076,7 +2077,7 @@ export default function HelpCenter() {
                                             >
                                                 Browse all topics
                                             </button>
-                                            <Link to="/docs" className="mkt-link !text-sm">
+                                            <Link to={documentationUrl()} className="mkt-link !text-sm">
                                                 Read the docs{' '}
                                                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
                                             </Link>
@@ -2193,7 +2194,7 @@ export default function HelpCenter() {
                                             Related documentation
                                         </h2>
                                     </div>
-                                    <Link to="/docs" className="mkt-link !text-sm">
+                                    <Link to={documentationUrl()} className="mkt-link !text-sm">
                                         Browse all docs{' '}
                                         <ArrowRight className="h-4 w-4" aria-hidden="true" />
                                     </Link>
@@ -2235,7 +2236,7 @@ export default function HelpCenter() {
                                         </div>
                                         <div className="flex shrink-0 flex-col gap-2.5 sm:flex-row md:flex-col lg:flex-row">
                                             <Link
-                                                to="/docs"
+                                                to={documentationUrl()}
                                                 className="mkt-btn mkt-btn-primary mkt-btn-md w-full sm:w-auto"
                                             >
                                                 <BookOpen

@@ -1,3 +1,4 @@
+import { documentationUrl } from '@webpulse/utilities';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
@@ -71,7 +72,7 @@ const integrations = [
     description:
       'Use the WebPulse API from your Node.js application to integrate analytics into your existing backend workflows.',
     flow: ['Node.js', 'WebPulse API', 'Analytics data'],
-    link: { to: '/docs', label: 'API documentation' },
+    link: { to: documentationUrl(), label: 'API documentation' },
   },
 ];
 

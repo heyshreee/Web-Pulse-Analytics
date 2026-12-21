@@ -14,6 +14,7 @@ import { ProjectProvider } from '../src/context/ProjectProvider';
 import { ToastProvider } from '../src/context/ToastProvider';
 import { ThemeProvider } from '../src/context/ThemeProvider';
 import Header from '../src/components/shell/Header';
+import MobileNav from '../src/components/shell/MobileNav';
 import Sidebar from '../src/components/shell/Sidebar';
 import IntegrationTab from '../src/components/project/tabs/IntegrationTab';
 import { getSnippets, installationSnippet } from '../src/utils/snippetGenerator';
@@ -60,6 +61,7 @@ test('Community navigation and project selector contain no commercial or fiction
               <ProjectProvider>
                 <Sidebar user={account} plan="max" />
                 <Header user={account} plan="max" />
+                <MobileNav />
               </ProjectProvider>
             </ToastProvider>
           </ThemeProvider>
@@ -70,6 +72,7 @@ test('Community navigation and project selector contain no commercial or fiction
   expect(shell(community)).toContain('No projects');
   expect(shell(cloud)).toContain('/dashboard/billing');
   expect(shell(cloud)).toContain('>MAX<');
+  expect(shell(cloud).split('href="https://www.docs.webpulseanalytics.tech/"')).toHaveLength(4);
 });
 
 test('custom API, socket, CSP and snippets stay on the configured installation', () => {
@@ -121,6 +124,7 @@ test('registration explains the active deployment without advertising Nano on Co
     <MemoryRouter><Deployment.Provider value={value}><ToastProvider><GoogleOAuthProvider clientId="fixture"><Register /></GoogleOAuthProvider></ToastProvider></Deployment.Provider></MemoryRouter>
   );
   const local = render(community);
+  expect(local).toContain('href="https://www.docs.webpulseanalytics.tech/"');
   expect(local).toContain('self-hosted Community Edition');
   expect(local).not.toContain('Nano');
   expect(render(cloud)).toContain('WebPulse Cloud');

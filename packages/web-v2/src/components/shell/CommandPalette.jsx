@@ -1,3 +1,4 @@
+import { documentationUrl } from '@webpulse/utilities';
 import { useDeployment } from '../../context/deployment';
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
@@ -34,7 +35,7 @@ export default function CommandPalette({ open, onClose, onToggleNav, onMarkAllRe
       { label: 'API Keys', group: 'Go to', icon: 'key', run: () => navigate('/dashboard/api-key') },
       ...(cloud ? [{ label: 'Billing', group: 'Go to', icon: 'card', run: () => navigate('/dashboard/billing') }] : []),
       { label: 'Settings', group: 'Go to', icon: 'sliders', run: () => navigate('/dashboard/settings') },
-      { label: 'Help & Docs', group: 'Go to', icon: 'book', run: () => navigate('/docs') },
+      { label: 'Help & Docs', group: 'Go to', icon: 'book', run: () => window.location.assign(documentationUrl()) },
 
       {
         label: 'Add a new project',

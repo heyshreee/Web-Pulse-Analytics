@@ -12,7 +12,8 @@ test('deployment guide is discoverable and each setup link resolves to a section
   expect(read('../public/sitemap.xml')).toContain(route + '</loc>');
   expect(resolveActiveTo(route, '', null, sections)).toBe(route);
   const links = guide.sections.find(section => section.id === 'compare').blocks.find(block => block.type === 'links');
-  expect(links.items.map(item => item.to)).toEqual([route + '#cloud', route + '#community']);
+  const direct = 'https://www.docs.webpulseanalytics.tech' + route;
+  expect(links.items.map(item => item.to)).toEqual([direct + '#cloud', direct + '#community']);
   for (const { to } of links.items) {
     const hash = to.split('#')[1];
     expect(sections).toContain(hash);

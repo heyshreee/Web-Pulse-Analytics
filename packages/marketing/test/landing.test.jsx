@@ -19,6 +19,9 @@ test('landing page offers both deployment guides directly after the dashboard de
   expect(html).toContain('Understand your traffic,');
   expect(html).toContain('not your users.');
   expect(html).toContain('href="#preview"');
+  expect(html).toContain('href="https://www.docs.webpulseanalytics.tech/"');
+  expect(html).toContain('href="https://www.docs.webpulseanalytics.tech/docs/getting-started#quick-start"');
+  expect(html).not.toContain('href="/docs');
   expect(html).toContain('Ingestion probe');
   const section = html.split('<section id="deployments"')[1].split('</section>')[0];
   expect(section.match(/<article /g)).toHaveLength(2);
@@ -63,7 +66,7 @@ test('deployment pages keep setup links and Cloud prices separate', () => {
   const community = render(<Deployment selfHosted />, '/self-hosted');
   for (const [id, html] of [['cloud', cloud], ['community', community]]) {
     expect(docsContent.deployment.sections.some(section => section.id === id)).toBe(true);
-    expect(html).toContain('href="/docs/deployment#' + id + '"');
+    expect(html).toContain('href="https://www.docs.webpulseanalytics.tech/docs/deployment#' + id + '"');
     expect(html).toContain('aria-controls="deploy-links"');
     expect(html).not.toContain('/register?plan=');
   }

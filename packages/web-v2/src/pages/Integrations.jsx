@@ -1,12 +1,11 @@
+import { documentationUrl } from '@webpulse/utilities';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import Icon from '../components/ui/Icon';
 import { PageHead } from '../components/ui/Page';
 import { Badge } from '../components/ui/Display';
 import { useToast } from '../context/ToastContext';
-import { getCanonicalAppUrl } from '../utils/auth';
 
-const getDocsUrl = () => `${getCanonicalAppUrl('marketing')}/docs`;
 
 const INITIAL_INTEGRATIONS = [
   {
@@ -50,7 +49,7 @@ const INITIAL_INTEGRATIONS = [
     initials: '?',
     desc: 'Read the tracking guide, API reference, and SDK options.',
     connected: false,
-    externalUrl: getDocsUrl()
+    externalUrl: documentationUrl()
   }
 ];
 
