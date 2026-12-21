@@ -31,8 +31,9 @@ try {
     const config = JSON.parse(await readFile('packages/marketing/vercel.json', 'utf8'));
     const root = config.redirects.find(rule => rule.source === '/');
     assert.deepEqual(root.has, [{ type: 'host', value: 'docs.webpulseanalytics.tech' }]);
-    assert.equal(root.destination, '/docs');
-    routes.push(root.destination, '/docs/deployment#community', '/docs/getting-started#quick-start');
+    assert.equal(root.destination, 'https://www.docs.webpulseanalytics.tech/');
+    assert.equal(config.redirects.find(rule => rule.source === '/docs').destination, root.destination);
+    routes.push('/docs', '/docs/deployment#community', '/docs/getting-started#quick-start');
   }
   for (const route of routes) {
     for (const width of [390, 1280]) {
@@ -48,7 +49,8 @@ try {
         assert.ok(/<h[12][ >]/i.test(stdout), 'No page heading');
         if (route.startsWith('/docs')) {
           const [path, fragment] = route.split('#');
-          assert.ok(stdout.includes('href="https://docs.webpulseanalytics.tech' + path + '"'), 'Missing docs canonical');
+          const canonical = 'https://www.docs.webpulseanalytics.tech' + (path === '/docs' ? '/' : path);
+          assert.ok(stdout.includes('href="' + canonical + '"'), 'Missing docs canonical');
           assert.ok(stdout.includes(fragment ? 'id="' + fragment + '"' : 'build with WebPulse'), 'Missing content at ' + route);
         } else if (app === 'marketing') assert.ok(/Enterprise/i.test(stdout), 'Missing pricing tiers');
         else assert.ok(/<input[^>]*type="email"/i.test(stdout), 'Missing sign-in field');

@@ -165,9 +165,11 @@ jobs:
           cp -r dist/. .vercel/output/static/
           node << 'EOF'
           const config = require('./vercel.json');
-          const docs = config.redirects.find(rule => rule.source === '/');
           const routes = [
-            { src: '^/$', has: docs.has, status: 307, headers: { Location: docs.destination } },
+            ...config.redirects.map(rule => ({
+              src: rule.source === '/' ? '^/$' : '^/docs/?$',
+              has: rule.has, status: 307, headers: { Location: rule.destination }
+            })),
             ...config.headers.map(rule => ({
               src: rule.source === '/tracker.js' ? '^/tracker\\.js$' : rule.source,
               headers: Object.fromEntries(rule.headers.map(({ key, value }) => [key, value])),

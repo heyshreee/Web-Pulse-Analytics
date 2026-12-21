@@ -9,5 +9,5 @@
 - [x] 2.2 Document Vercel, DNS and rollback steps.
 
 ## 3. Release
-- [ ] 3.1 Run workspace gates, merge verified revisions and deploy the marketing build.
-- [ ] 3.2 Bind the docs domain and verify DNS, HTTPS, both docs entry points and CDN integrity.
+- [x] 3.1 Run workspace gates, merge verified revisions and deploy the marketing build.
+- [x] 3.2 Bind the docs domain and verify DNS, HTTPS, both docs entry points and CDN integrity.
