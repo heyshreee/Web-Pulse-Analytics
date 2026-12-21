@@ -100,6 +100,9 @@ jobs:
           VITE_API_URL: ${{ inputs.environment == 'production' && 'https://api.webpulseanalytics.tech/api' || 'http://localhost:3000/api' }}
         run: npm --workspace=webpulse-marketing run build
 
+      - name: Verify pricing, docs and tracker before packaging
+        run: node scripts/browser-smoke.mjs marketing --docs
+
       - name: Compute artifact checksum
         id: checksum
         working-directory: packages/marketing/dist
@@ -160,26 +163,20 @@ jobs:
           rm -rf .vercel/output
           mkdir -p .vercel/output/static
           cp -r dist/. .vercel/output/static/
-          cat << 'EOF' > .vercel/output/config.json
-          {
-            "version": 3,
-            "routes": [
-              {
-                "src": "/(.*)",
-                "headers": {
-                  "Cross-Origin-Opener-Policy": "same-origin-allow-popups"
-                },
-                "continue": true
-              },
-              {
-                "handle": "filesystem"
-              },
-              {
-                "src": "/(.*)",
-                "dest": "/index.html"
-              }
-            ]
-          }
+          node << 'EOF'
+          const config = require('./vercel.json');
+          const docs = config.redirects.find(rule => rule.source === '/');
+          const routes = [
+            { src: '^/$', has: docs.has, status: 307, headers: { Location: docs.destination } },
+            ...config.headers.map(rule => ({
+              src: rule.source === '/tracker.js' ? '^/tracker\\.js$' : rule.source,
+              headers: Object.fromEntries(rule.headers.map(({ key, value }) => [key, value])),
+              continue: true
+            })),
+            { handle: 'filesystem' },
+            ...config.rewrites.map(rule => ({ src: rule.source, dest: rule.destination }))
+          ];
+          require('node:fs').writeFileSync('.vercel/output/config.json', JSON.stringify({ version: 3, routes }));
           EOF
 
           node -e "

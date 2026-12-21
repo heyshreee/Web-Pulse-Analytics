@@ -289,7 +289,7 @@ jobs:
         run: node scripts/check-bundle-size.mjs marketing
 
       - name: Render desktop and mobile pages in Chrome
-        run: node scripts/browser-smoke.mjs marketing
+        run: node scripts/browser-smoke.mjs marketing --docs
 
       - name: Upload build artifact
         uses: actions/upload-artifact@4cec3d8aa04e39d1a68397de0c4cd6fb9dce8ec1 # v4.6.1

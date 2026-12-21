@@ -39,6 +39,14 @@
             ]
         }
     ],
+    "redirects": [
+        {
+            "source": "/",
+            "has": [{ "type": "host", "value": "docs.webpulseanalytics.tech" }],
+            "destination": "/docs",
+            "permanent": false
+        }
+    ],
     "rewrites": [
         {
             "source": "/((?!tracker\\.js$|assets/).*)",

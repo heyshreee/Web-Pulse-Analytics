@@ -29,7 +29,7 @@ test('landing page offers both deployment guides directly after the dashboard de
   expect(section).not.toContain('/register?plan=');
   expect(section.match(/<th scope="row"/g)).toHaveLength(7);
   expect([...html.matchAll(/<section id="([^"]+)"/g)].map(match => match[1])).toEqual([
-    'preview', 'deployments', 'features', 'capabilities', 'architecture', 'integration',
+    'preview', 'deployments', 'features', 'capabilities', 'architecture', 'installation', 'integration',
     'use-cases', 'pricing', 'faq',
   ]);
 });
