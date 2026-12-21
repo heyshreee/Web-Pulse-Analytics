@@ -1,3 +1,4 @@
+import { documentationUrl } from '@webpulse/utilities';
 import { Link } from 'react-router-dom';
 import { ArrowUpRight } from 'lucide-react';
 import Logo from '../Logo';
@@ -23,10 +24,10 @@ export default function MarketingFooter() {
     {
       heading: 'Developers',
       links: [
-        { to: '/docs', label: 'Documentation' },
-        { to: '/docs/deployment', label: 'Cloud and self-hosting' },
-        { to: '/docs/getting-started', label: 'Getting started' },
-        { to: '/docs/api', label: 'API reference' },
+        { to: documentationUrl(), label: 'Documentation' },
+        { to: documentationUrl('/docs/deployment'), label: 'Cloud and self-hosting' },
+        { to: documentationUrl('/docs/getting-started'), label: 'Getting started' },
+        { to: documentationUrl('/docs/api'), label: 'API reference' },
         { to: REPO_URL, label: 'GitHub repository', external: true },
       ],
     },

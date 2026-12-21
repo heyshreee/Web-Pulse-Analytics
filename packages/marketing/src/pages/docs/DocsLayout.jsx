@@ -1,3 +1,4 @@
+import { documentationUrl } from '@webpulse/utilities';
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, Outlet, useLocation } from 'react-router-dom';
@@ -25,7 +26,7 @@ export default function DocsLayout() {
         const canonical = document.querySelector('link[rel="canonical"]');
         if (!canonical) return undefined;
         const original = canonical.href;
-        canonical.href = 'https://www.docs.webpulseanalytics.tech' + (/^\/docs\/?$/.test(pathname) ? '/' : pathname);
+        canonical.href = documentationUrl(pathname);
         return () => { canonical.href = original; };
     }, [pathname]);
 
@@ -202,7 +203,7 @@ export default function DocsLayout() {
                                         {ctaLinks.map((link, i) => (
                                             <Link
                                                 key={link.to}
-                                                to={link.to}
+                                                to={documentationUrl(link.to)}
                                                 className={`mkt-btn ${i === 0 ? 'mkt-btn-primary' : 'mkt-btn-secondary'} mkt-btn-md`}
                                             >
                                                 {link.label}

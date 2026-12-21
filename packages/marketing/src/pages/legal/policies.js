@@ -1,3 +1,4 @@
+import { documentationUrl } from '@webpulse/utilities';
 /**
  * Legal policy content.
  *
@@ -218,7 +219,7 @@ export const LEGAL_POLICIES = {
                     { type: 'p', text: 'No method of transmission or storage is fully secure. We encourage following the security practices in our documentation, such as keeping tracking IDs scoped to the projects and origins you intend to track.' },
                     { type: 'links', items: [
                         { label: 'Security page', href: '/security' },
-                        { label: 'Security documentation', href: '/docs/security' }
+                        { label: 'Security documentation', href: documentationUrl('/docs/security') }
                     ] }
                 ]
             },
@@ -549,7 +550,7 @@ export const LEGAL_POLICIES = {
                 id: 'security',
                 title: '12. Security',
                 blocks: [
-                    { type: 'p', text: 'We take reasonable technical and organizational measures to protect the Service and information processed through it. The controls implemented today are described on our [Security page](/security) and in [/docs/security](/docs/security).' },
+                    { type: 'p', text: 'We take reasonable technical and organizational measures to protect the Service and information processed through it. The controls implemented today are described on our [Security page](/security) and in [security documentation](' + documentationUrl('/docs/security') + ').' },
                     { type: 'p', text: 'No internet-connected service can be guaranteed to be completely secure. We do not claim certifications we do not hold \u2014 WebPulse is not currently independently audited against SOC 2 or ISO 27001 \u2014 and we will update this page if that changes.' },
                     { type: 'p', text: 'You are responsible for protecting your own credentials and systems. Keep tracking IDs scoped to the projects and origins you intend to track, and revoke access you no longer need.' }
                 ]

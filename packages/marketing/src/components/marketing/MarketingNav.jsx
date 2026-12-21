@@ -1,3 +1,4 @@
+import { documentationUrl } from '@webpulse/utilities';
 import DeployMenu from './DeployMenu';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
@@ -30,7 +31,10 @@ export default function MarketingNav() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [open]);
 
-  const isActive = (to) => pathname === to || pathname.startsWith(`${to}/`);
+  const isActive = (to) => to === documentationUrl()
+    ? pathname === '/docs' || pathname.startsWith('/docs/') ||
+      (pathname === '/' && globalThis.location?.hostname === 'www.docs.webpulseanalytics.tech')
+    : pathname === to || pathname.startsWith(`${to}/`);
 
   return (
     <header
@@ -43,7 +47,7 @@ export default function MarketingNav() {
         <nav aria-label="Main" className="hidden items-center gap-6 lg:flex">
           {MARKETING_LINKS.map((l) => (
             <Fragment key={l.to}>
-              {l.to === '/docs' && <DeployMenu />}
+              {l.to === documentationUrl() && <DeployMenu />}
               <Link
                 to={l.to}
                 aria-current={isActive(l.to) ? 'page' : undefined}
@@ -98,7 +102,7 @@ export default function MarketingNav() {
           <nav aria-label="Mobile" className="mkt-container flex flex-col py-4">
             {MARKETING_LINKS.map((l) => (
               <Fragment key={l.to}>
-                {l.to === '/docs' && <DeployMenu mobile onNavigate={() => setOpenPath(null)} />}
+                {l.to === documentationUrl() && <DeployMenu mobile onNavigate={() => setOpenPath(null)} />}
                 <Link
                   to={l.to}
                   aria-current={isActive(l.to) ? 'page' : undefined}

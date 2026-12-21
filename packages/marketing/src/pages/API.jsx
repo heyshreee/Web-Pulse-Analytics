@@ -1,3 +1,4 @@
+import { documentationUrl } from '@webpulse/utilities';
 import { API_DOMAIN, TRACKER_URL } from '../utils/urls';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -236,7 +237,7 @@ export default function API() {
 
                                 <div className="mt-6 space-y-1 border-t border-white/[0.07] pt-6">
                                     <Link
-                                        to="/docs/api"
+                                        to={documentationUrl('/docs/api')}
                                         className="group flex items-center gap-2.5 rounded-[2px] px-3 py-2 text-sm font-medium text-[#B3B3AF] transition-colors hover:bg-white/[0.04] hover:text-[#F5F5F4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFFFFF]/60"
                                     >
                                         <BookOpen className="h-4 w-4 text-[#969690] transition-colors group-hover:text-[#FFFFFF]" aria-hidden="true" />
@@ -244,7 +245,7 @@ export default function API() {
                                         <ChevronRight className="ml-auto h-3.5 w-3.5 text-[#8E8E88]" aria-hidden="true" />
                                     </Link>
                                     <Link
-                                        to="/docs/getting-started"
+                                        to={documentationUrl('/docs/getting-started')}
                                         className="group flex items-center gap-2.5 rounded-[2px] px-3 py-2 text-sm font-medium text-[#B3B3AF] transition-colors hover:bg-white/[0.04] hover:text-[#F5F5F4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFFFFF]/60"
                                     >
                                         <Zap className="h-4 w-4 text-[#969690] transition-colors group-hover:text-[#FFFFFF]" aria-hidden="true" />

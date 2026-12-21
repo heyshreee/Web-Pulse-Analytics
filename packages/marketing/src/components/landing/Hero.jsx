@@ -1,3 +1,4 @@
+import { documentationUrl } from '@webpulse/utilities';
 import { useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -39,7 +40,7 @@ export default function Hero() {
                 Live demo
               </a>
               <Link
-                to="/docs"
+                to={documentationUrl()}
                 className="mkt-btn mkt-btn-ghost mkt-btn-md text-[#C8C8C4]"
               >
                 Read the docs

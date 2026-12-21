@@ -1,3 +1,4 @@
+import { documentationUrl } from '@webpulse/utilities';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Copy } from 'lucide-react';
@@ -73,7 +74,7 @@ function Guide({ self }) {
           ))}
         </ol>
         <div className="mt-6 flex flex-wrap gap-5">
-          <Link className="mkt-link" to={self ? '/docs/deployment#community' : '/docs/getting-started#quick-start'}>
+          <Link className="mkt-link" to={documentationUrl(self ? '/docs/deployment#community' : '/docs/getting-started#quick-start')}>
             {self ? 'Set up Community' : 'Cloud quick start'}
           </Link>
           <Link className="mkt-link" to="/integrations">Integration guides</Link>

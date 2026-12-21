@@ -1,3 +1,4 @@
+import { documentationUrl } from '@webpulse/utilities';
 import { API_DOMAIN, TRACKER_URL } from '../../utils/urls';
 import { useState } from 'react';
 import { ArrowRight } from 'lucide-react';
@@ -116,7 +117,7 @@ export default function DeveloperIntegration() {
             </div>
 
             <div className="mt-8 flex flex-wrap gap-6">
-              <Link to="/docs/getting-started" className="mkt-link">
+              <Link to={documentationUrl('/docs/getting-started')} className="mkt-link">
                 Read integration guide
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>

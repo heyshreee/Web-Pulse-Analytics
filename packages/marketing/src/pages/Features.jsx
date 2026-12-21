@@ -1,3 +1,4 @@
+import { documentationUrl } from '@webpulse/utilities';
 import { getCanonicalAppUrl } from '../utils/urls';
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
@@ -481,7 +482,7 @@ const MINI_FEATURES = [
       'Bot filtering and duplicate protection',
       'Event-level breakdowns: roadmap',
     ],
-    to: '/docs/tracking/events',
+    to: documentationUrl('/docs/tracking/events'),
     linkLabel: 'Event tracking docs',
   },
   {
@@ -490,7 +491,7 @@ const MINI_FEATURES = [
     title: 'Add analytics without changing your stack.',
     body: 'Load the tracker with a script tag, or send supported analytics data through the REST API. The public endpoints and integration workflow are documented.',
     points: ['JavaScript tracker', 'REST API under /api/v1', 'Setup and API reference'],
-    to: '/docs/api',
+    to: documentationUrl('/docs/api'),
     linkLabel: 'API reference',
   },
   {
@@ -499,7 +500,7 @@ const MINI_FEATURES = [
     title: "Keep each website's analytics organized.",
     body: 'Separate analytics by project with a dedicated tracking ID, project time zone, and allowed-origin rules for browser tracking.',
     points: ['Project tracking IDs', 'Allowed origins', 'Per-project time zones'],
-    to: '/docs/security#allowed-origins',
+    to: documentationUrl('/docs/security#allowed-origins'),
     linkLabel: 'Security and origins',
   },
   {
@@ -699,7 +700,7 @@ export default function Features() {
                   Start tracking free
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Link>
-                <Link to="/docs/getting-started" className="mkt-btn mkt-btn-secondary mkt-btn-lg">
+                <Link to={documentationUrl('/docs/getting-started')} className="mkt-btn mkt-btn-secondary mkt-btn-lg">
                   Read the documentation
                 </Link>
               </div>
@@ -794,7 +795,7 @@ export default function Features() {
                     View the repository
                     <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
                   </a>
-                  <Link to="/docs" className="mkt-btn mkt-btn-secondary mkt-btn-md">
+                  <Link to={documentationUrl()} className="mkt-btn mkt-btn-secondary mkt-btn-md">
                     Read the docs
                     <ArrowRight className="h-4 w-4" aria-hidden="true" />
                   </Link>
@@ -853,7 +854,7 @@ export default function Features() {
                     <ArrowRight className="h-4 w-4" aria-hidden="true" />
                   </Link>
                   <Link
-                    to="/docs/getting-started"
+                    to={documentationUrl('/docs/getting-started')}
                     className="mkt-btn mkt-btn-secondary mkt-btn-lg"
                   >
                     Read the documentation

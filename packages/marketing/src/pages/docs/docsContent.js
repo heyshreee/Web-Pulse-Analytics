@@ -1,3 +1,4 @@
+import { documentationUrl } from '@webpulse/utilities';
 import { API_DOMAIN, TRACKER_URL } from '../../utils/urls';
 export { API_DOMAIN };
 
@@ -23,8 +24,8 @@ export const docsContent = {
                     {
                         type: 'links',
                         items: [
-                            { to: '/docs/deployment#cloud', label: 'Use Cloud', desc: 'Start with a hosted project.' },
-                            { to: '/docs/deployment#community', label: 'Run Community', desc: 'Install on a private machine.' }
+                            { to: documentationUrl('/docs/deployment#cloud'), label: 'Use Cloud', desc: 'Start with a hosted project.' },
+                            { to: documentationUrl('/docs/deployment#community'), label: 'Run Community', desc: 'Install on a private machine.' }
                         ]
                     }
                 ]
@@ -40,7 +41,7 @@ export const docsContent = {
                     {
                         type: 'links',
                         items: [
-                            { to: '/docs/getting-started#quick-start', label: 'Install the tracker', desc: 'Set up your first project.' },
+                            { to: documentationUrl('/docs/getting-started#quick-start'), label: 'Install the tracker', desc: 'Set up your first project.' },
                             { to: '/pricing', label: 'Compare plans', desc: 'Review Cloud limits and features.' }
                         ]
                     }
@@ -722,10 +723,10 @@ curl -fsS http://localhost:3000/api/v1/meta`
                     {
                         type: 'links',
                         items: [
-                            { to: '/docs/guides/react', label: 'Add WebPulse to a React application', desc: 'Track route changes and custom interactions in a Single Page App.' },
-                            { to: '/docs/guides#javascript-website', label: 'Add WebPulse to a JavaScript website', desc: 'Plain-JS setup for page views and interaction events.' },
-                            { to: '/docs/guides#custom-events', label: 'Track custom events end to end', desc: 'From tracker call to your project activity feed.' },
-                            { to: '/docs/guides#analytics-api', label: 'Query analytics through the API', desc: 'Retrieve counts and account-level analytics.' }
+                            { to: documentationUrl('/docs/guides/react'), label: 'Add WebPulse to a React application', desc: 'Track route changes and custom interactions in a Single Page App.' },
+                            { to: documentationUrl('/docs/guides#javascript-website'), label: 'Add WebPulse to a JavaScript website', desc: 'Plain-JS setup for page views and interaction events.' },
+                            { to: documentationUrl('/docs/guides#custom-events'), label: 'Track custom events end to end', desc: 'From tracker call to your project activity feed.' },
+                            { to: documentationUrl('/docs/guides#analytics-api'), label: 'Query analytics through the API', desc: 'Retrieve counts and account-level analytics.' }
                         ]
                     }
                 ]
