@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 export default function Logo({ to = '/', label = 'WebPulse', className = '' }) {
     return (
         <Link
-            to={to === '/' && globalThis.location?.hostname === 'docs.webpulseanalytics.tech'
+            to={to === '/' && ['docs.webpulseanalytics.tech', 'www.docs.webpulseanalytics.tech'].includes(globalThis.location?.hostname)
                 ? 'https://www.webpulseanalytics.tech/' : to}
             className={`inline-flex items-center gap-2.5 group focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFFFFF] rounded-[2px] ${className}`.trim()}
         >

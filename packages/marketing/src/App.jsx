@@ -70,7 +70,11 @@ function App() {
                     <Suspense fallback={<Spinner />}>
                         <Routes>
                             {/* Canonical Marketing Routes */}
-                            <Route path="/" element={<Landing />} />
+                            {window.location.hostname === 'www.docs.webpulseanalytics.tech' ? (
+                                <Route path="/" element={<DocsLayout />}>
+                                    <Route index element={<DocsIndex />} />
+                                </Route>
+                            ) : <Route path="/" element={<Landing />} />}
                             <Route path="/cloud" element={<Deployment />} />
                             <Route path="/self-hosted" element={<Deployment selfHosted />} />
                             <Route path="/pricing" element={<Pricing />} />

@@ -25,9 +25,20 @@ export default function DocsLayout() {
         const canonical = document.querySelector('link[rel="canonical"]');
         if (!canonical) return undefined;
         const original = canonical.href;
-        canonical.href = 'https://docs.webpulseanalytics.tech' + pathname;
+        canonical.href = 'https://www.docs.webpulseanalytics.tech' + (/^\/docs\/?$/.test(pathname) ? '/' : pathname);
         return () => { canonical.href = original; };
     }, [pathname]);
+
+    // Client-side navigation does not pass through Vercel's index redirects.
+    useEffect(() => {
+        const { hostname, search } = window.location;
+        const primary = 'www.docs.webpulseanalytics.tech';
+        if (/^\/docs\/?$/.test(pathname) && hostname === primary) {
+            window.location.replace('/' + search + hash);
+        } else if (/^\/docs\/?$/.test(pathname) && ['webpulseanalytics.tech', 'www.webpulseanalytics.tech', 'docs.webpulseanalytics.tech'].includes(hostname)) {
+            window.location.replace('https://' + primary + '/' + search + hash);
+        }
+    }, [pathname, hash]);
 
     const activeTo = useMemo(
         () => resolveActiveTo(pathname, hash ? hash.slice(1) : null, sectionId, sectionIds),

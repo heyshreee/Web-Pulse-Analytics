@@ -97,7 +97,7 @@ Follow [DESIGN.md](DESIGN.md) (**v0 Playground Studio**) for dashboard surfaces 
 | Vercel project | Root directory | Production hosts under `webpulseanalytics.tech` |
 | --- | --- | --- |
 | `webpulse-api` | `packages/server` | `api` |
-| `webpulse-site` | `packages/marketing` | Apex, `www`, `cdn`, `docs` |
+| `webpulse-site` | `packages/marketing` | Apex, `www`, `cdn`, `docs`, `www.docs` |
 | `webpulse-v1` | `packages/web-v1` | `app` |
 | `webpulse-beta` | `packages/web-v2` | `beta` |
 
