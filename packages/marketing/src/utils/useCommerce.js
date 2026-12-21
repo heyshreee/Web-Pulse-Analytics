@@ -21,5 +21,5 @@ export default function useCommerce() {
       controller.abort();
     };
   }, []);
-  return commerceFromMeta(meta);
+  return { ...commerceFromMeta(meta), cloud: meta?.cloudMode === true };
 }
