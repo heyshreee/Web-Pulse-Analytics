@@ -77,3 +77,16 @@
   .tour-header { font-size: 11px; }
   .tour-header button { white-space: nowrap; }
 }
+.tour-version { display: inline-flex; border: 1px solid #343434; background: #050505; }
+.tour-version button { padding: 9px 20px; color: #ccc; cursor: pointer; font-size: 14px; font-weight: 550; transition: background 120ms, color 120ms; }
+.tour-version button:hover { background: #191919; color: white; }
+.tour-version button[aria-pressed=true] { background: #eee; color: #050505; }
+.tour-version button:focus-visible { outline: 2px solid white; outline-offset: 4px; }
+.tour-beta { grid-column: 1 / -1; }
+.tour-beta input { accent-color: white; }
+.tour-beta .tour-legend { margin-bottom: 16px; }
+.tour-beta .tour-chart { height: clamp(144px, 20vw, 230px); }
+@media (max-width: 600px) {
+  .tour-beta .tour-toolbar:nth-child(2) { height: auto; flex-wrap: wrap; padding-block: 10px; }
+  .tour-beta .tour-tip { font-size: 11px; }
+}
