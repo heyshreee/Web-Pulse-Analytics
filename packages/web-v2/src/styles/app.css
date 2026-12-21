@@ -2123,6 +2123,7 @@
 
   /* --- command palette --- */
   .command {
+    pointer-events: auto;
     width: 100%;
     max-width: 560px;
     max-height: min(70dvh, 520px);
@@ -3933,7 +3934,8 @@
     .sidebar {
       position: fixed;
       inset: 0 auto 0 0;
-      z-index: 62;
+      /* Keep the drawer under the account menu and other portal overlays. */
+      z-index: 59;
       width: min(300px, 86vw);
       transform: translateX(-102%);
       transition: transform var(--duration-slow) var(--ease-out);
@@ -3948,7 +3950,7 @@
       display: block;
       position: fixed;
       inset: 0;
-      z-index: 61;
+      z-index: 58;
       background: var(--scrim);
       animation: wp-fade var(--duration) var(--ease-out);
     }

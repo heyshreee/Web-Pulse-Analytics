@@ -645,6 +645,20 @@ async function run() {
       await page.getByRole('heading', { name: /Everything you need/i }).isVisible(),
       await page.getByText('Read the guides', { exact: true }).first().isVisible(),
     );
+    assert.equal(await page.locator('[data-marketing-nav]').count(), 0);
+    await page.keyboard.press('/');
+    const docsSearch = page.getByRole('searchbox', { name: 'Search docs' });
+    await docsSearch.fill('Tracking ID');
+    const topResult = page.getByRole('dialog').getByRole('link').first();
+    assert.equal(await topResult.getAttribute('href'), 'https://www.docs.webpulseanalytics.tech/docs/tracking#tracking-id');
+    await docsSearch.press('Escape');
+    await page.getByRole('dialog').waitFor({ state: 'hidden' });
+    await page.getByRole('combobox', { name: 'Language' }).selectOption('es');
+    await page.locator('html[lang="es"] h1').waitFor();
+    await page.getByRole('button', { name: 'Buscar en la documentación' }).click();
+    await page.getByRole('searchbox').fill('ID de seguimiento');
+    assert.equal(await topResult.getAttribute('href'), 'https://www.docs.webpulseanalytics.tech/docs/tracking?lang=es#tracking-id');
+    await page.keyboard.press('Escape');
     record('Marketing docs', true);
 
     // --- Registration & Email Verification ---

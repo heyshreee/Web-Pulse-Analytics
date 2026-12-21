@@ -1,4 +1,4 @@
-import { documentationUrl } from '@webpulse/utilities';
+import { useDocs } from './locales/useDocs';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { X } from 'lucide-react';
@@ -7,10 +7,11 @@ import { docsNav } from './docsNav';
 
 /**
  * The documentation rail. Rendered twice: inline as the sticky desktop rail
- * and inside a portal as the mobile drawer. Both share this component so the
+ * and inside a dialog as the mobile drawer. Both share this component so the
  * two can never drift apart.
  */
 export default function DocsSidebar({ activeTo, onNavigate, variant = 'rail', open = false }) {
+    const { t, link } = useDocs();
     const ref = useRef(null);
     const [more, setMore] = useState(false);
     const isDrawer = variant === 'drawer';
@@ -60,19 +61,19 @@ export default function DocsSidebar({ activeTo, onNavigate, variant = 'rail', op
                 more ? 'has-more' : '',
                 isDrawer
                     ? `docs-drawer${open ? ' is-open' : ''}`
-                    : 'docs-rail hidden lg:block',
+                    : 'docs-rail hidden w-64 shrink-0 lg:block',
             ].join(' ')}
         >
             {isDrawer ? (
-                /* The drawer covers the marketing nav, so its own header (and
+                /* The drawer header (and
                    the close button in it) must stay put while the list
                    scrolls underneath. */
                 <div className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-white/[0.07] bg-[#0A0A0A] px-5 py-4">
-                    <Logo to={documentationUrl()} label="Documentation" />
+                    <Logo to={link()} label={t('Documentation')} />
                     <button
                         type="button"
                         onClick={onNavigate}
-                        aria-label="Close documentation menu"
+                        aria-label={t('Close documentation menu')}
                         className="rounded-[2px] p-2 text-[#B3B3AF] transition-colors hover:bg-white/[0.06] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFFFFF]/60"
                     >
                         <X className="h-5 w-5" aria-hidden="true" />
@@ -80,22 +81,22 @@ export default function DocsSidebar({ activeTo, onNavigate, variant = 'rail', op
                 </div>
             ) : (
                 <div className="flex items-center justify-between gap-4 px-6 pb-5 pt-6">
-                    <Logo to={documentationUrl()} label="Documentation" />
+                    <Logo to={link()} label={t('Documentation')} />
                 </div>
             )}
 
             <div className="px-5 pb-6 pt-5 lg:px-6">
-                <nav aria-label="Documentation" className="space-y-6">
+                <nav aria-label={t('Documentation')} className="space-y-6">
                     {docsNav.map((group) => (
                         <div key={group.label}>
-                            <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#969690]">{group.label}</p>
+                            <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#969690]">{t(group.label)}</p>
                             <div className="space-y-0.5">
                                 {group.items.map((item) => {
                                     const active = item.to === activeTo;
                                     return (
                                         <Link
                                             key={item.label}
-                                            to={documentationUrl(item.to)}
+                                            to={link(item.to)}
                                             data-nav-to={item.to}
                                             onClick={onNavigate}
                                             aria-current={active ? 'page' : undefined}
@@ -105,7 +106,7 @@ export default function DocsSidebar({ activeTo, onNavigate, variant = 'rail', op
                                                     : 'text-[#B3B3AF] hover:bg-white/[0.05] hover:text-[#F5F5F4]'
                                             }`}
                                         >
-                                            {item.label}
+                                            {t(item.label)}
                                             {active && <span className="ml-auto h-1 w-1 rounded-full bg-[#FFFFFF]" aria-hidden="true" />}
                                         </Link>
                                     );
