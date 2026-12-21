@@ -1,9 +1,11 @@
-import { useState } from 'react';
-import { ArrowRight } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Activity, ArrowRight, ChartNoAxesCombined, Globe, MousePointer2, Pause, Play, Radio, Monitor, Smartphone } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { PREVIEW_RANGES, TOP_PAGES, SAMPLE_STREAMS } from './sampleData';
+import { PREVIEW_RANGES, TOP_PAGES, TOP_REFERRERS, SAMPLE_REGIONS, SAMPLE_STREAMS } from './sampleData';
 
-function ChartSvg({ series }) {
+import './ProductPreview.css';
+
+function ChartSvg({ series, point, onPoint }) {
   const width = 760;
   const height = 220;
   const padX = 12;
@@ -32,10 +34,10 @@ function ChartSvg({ series }) {
   ).toFixed(1)} L ${points[0].x.toFixed(1)} ${(padTop + plotH).toFixed(1)} Z`;
 
   return (
-    <div className="w-full overflow-hidden">
+    <div className="tour-chart">
       <svg
         viewBox={`0 0 ${width} ${height}`}
-        className="h-52 w-full"
+        className="w-full" preserveAspectRatio="none"
         role="img"
         aria-label="Sample page views and unique visitor trend over time"
       >
@@ -72,30 +74,140 @@ function ChartSvg({ series }) {
         <path d={viewsPath} fill="none" stroke="#FFFFFF" strokeWidth="2" />
 
         {points.map((p) => (
-          <g key={p.label}>
-            <circle cx={p.x} cy={p.yViews} r="3.2" fill="#FFFFFF" />
-            <text
-              x={p.x}
-              y={height - 6}
-              textAnchor={
-                p.x === points[0].x ? 'start' : p.x === points[points.length - 1].x ? 'end' : 'middle'
-              }
-              fill="#969690"
-              fontSize="12"
-              fontFamily="Geist, sans-serif"
-            >
-              {p.label}
-            </text>
-          </g>
+          <circle key={p.label} cx={p.x} cy={p.yViews} r="3.2" fill="#FFFFFF" />
         ))}
       </svg>
+      {points.map((p, i) => (
+        <button key={p.label} type="button" data-step={'point-' + i}
+          className="tour-point" style={{ left: (100 * p.x / width) + '%', top: (100 * p.yViews / height) + '%' }}
+          onClick={() => onPoint(i)} onPointerMove={e => { if (e.pointerType === 'mouse' && point !== i) onPoint(i); }}
+          aria-label={p.label + ', ' + p.views + ' views, ' + p.visitors + ' visitors'}
+          aria-pressed={point === i}>
+          {point === i && (
+            <span className="tour-tip" style={{ left: i < 2 ? 0 : 'auto', right: i >= points.length - 2 ? 0 : 'auto' }}>
+              {p.label} · {p.views.toLocaleString('en-US')} views<br />{p.visitors.toLocaleString('en-US')} visitors
+            </span>
+          )}
+        </button>
+      ))}
+      <div className="tour-axis">{points.map(p => <span key={p.label}>{p.label}</span>)}</div>
     </div>
   );
 }
 
+const steps = [
+  ['7d', 'range', '7d'],
+  ['point-3', 'point', 3],
+  ['Pages', 'tab', 'Pages'],
+  ['Sources', 'tab', 'Sources'],
+  ['30d', 'range', '30d'],
+  ['Regions', 'tab', 'Regions'],
+  ['24h', 'range', '24h'],
+  ['Activity', 'tab', 'Activity'],
+  ['event-1', 'event', 1],
+];
+
+const initial = { range: '24h', tab: 'Activity', point: null, event: 0 };
+
+function select(state, key, value) {
+  return { ...state, point: null, [key]: value };
+}
+
+function useTour(frame) {
+  const [view, setView] = useState(initial);
+  const [playing, setPlaying] = useState(false);
+  const [visible, setVisible] = useState(false);
+  const [step, setStep] = useState(0);
+  const [pointer, setPointer] = useState(null);
+
+  useEffect(() => {
+    const media = window.matchMedia('(prefers-reduced-motion: reduce)');
+    setPlaying(!media.matches);
+    const motion = () => setPlaying(false);
+    media.addEventListener('change', motion);
+    let inView = false;
+    const update = () => setVisible(inView && !document.hidden);
+    const observer = new IntersectionObserver(([entry]) => {
+      inView = entry.intersectionRatio >= 0.35;
+      update();
+    }, { threshold: 0.35 });
+    observer.observe(frame.current);
+    document.addEventListener('visibilitychange', update);
+    return () => {
+      media.removeEventListener('change', motion);
+      document.removeEventListener('visibilitychange', update);
+      observer.disconnect();
+    };
+  }, [frame]);
+
+  useEffect(() => {
+    if (!playing || !visible) return;
+    const [target, key, value] = steps[step];
+    const move = () => {
+      const item = frame.current?.querySelector('[data-step="' + target + '"]')?.getBoundingClientRect();
+      if (!item) return;
+      const box = frame.current.getBoundingClientRect();
+      setPointer({ left: item.left - box.left + item.width / 2, top: item.top - box.top + item.height / 2 });
+    };
+    const start = setTimeout(move, 1300);
+    const press = setTimeout(() => {
+      setPointer(pos => ({ ...pos, pressed: true }));
+      setView(state => select(state, key, value));
+    }, 2050);
+    const next = setTimeout(() => {
+      setPointer(pos => ({ ...pos, pressed: false }));
+      setStep(i => (i + 1) % steps.length);
+    }, 2450);
+    window.addEventListener('resize', move);
+    return () => {
+      clearTimeout(start);
+      clearTimeout(press);
+      clearTimeout(next);
+      window.removeEventListener('resize', move);
+    };
+  }, [frame, playing, visible, step]);
+
+  function manual(key, value) {
+    setPlaying(false);
+    setView(state => select(state, key, value));
+  }
+
+  function toggle() {
+    if (!playing) {
+      setStep(0);
+      setView(initial);
+      setPointer(null);
+    }
+    setPlaying(!playing);
+  }
+
+  return { view, manual, playing, toggle, pointer: playing && visible ? pointer : null };
+}
+
+function Rankings({ tab, current }) {
+  const views = Number(current.kpis[1].value.replaceAll(',', ''));
+  const visitors = Number(current.kpis[2].value.replaceAll(',', ''));
+  const rows = tab === 'Pages'
+    ? TOP_PAGES.map(p => [p.path, Number(p.views.replace(',', '')) * views / 4820])
+    : tab === 'Sources'
+      ? TOP_REFERRERS.map(r => [r.source, Number(r.visitors) * visitors / 1940])
+      : SAMPLE_REGIONS.map(r => [r.country, Number(r.visitors) * visitors / 1940]);
+
+  return rows.map(([name, count]) => (
+    <div className="tour-rank" key={name}>
+      <span>{name}</span>
+      <span>{Math.round(count).toLocaleString('en-US')} {tab === 'Pages' ? 'views' : 'visitors'}</span>
+      <div style={{ width: (100 * count / rows[0][1]) + '%' }} />
+    </div>
+  ));
+}
+
 export default function ProductPreview() {
-  const [range, setRange] = useState('24h');
-  const current = PREVIEW_RANGES[range] || PREVIEW_RANGES['24h'];
+  const frame = useRef(null);
+  const { view, manual, playing, toggle, pointer } = useTour(frame);
+  const { range, tab, point, event } = view;
+  const current = PREVIEW_RANGES[range];
+  const selected = SAMPLE_STREAMS[event];
 
   return (
     <section id="preview" className="py-20 sm:py-24 bg-[#0A0A0A]">
@@ -104,8 +216,7 @@ export default function ProductPreview() {
           <div className="max-w-xl">
             <h2 className="mkt-h2">One screen. Live numbers.</h2>
             <p className="mkt-lead mt-4 max-w-[54ch] text-[#B3B3AF]">
-              Active visitors, top pages, referrers, and geography, updated in real time
-              without hitting refresh.
+              Watch the V1 dashboard tour or take over. Pick a date range, inspect a traffic peak or open a visit to see where it came from.
             </p>
           </div>
           <Link to="/features" className="mkt-link shrink-0">
@@ -114,111 +225,71 @@ export default function ProductPreview() {
           </Link>
         </div>
 
-        <div className="mt-10 border border-white/15 bg-[#050505]" data-ui="">
-          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/[0.11] px-4 py-3.5 sm:px-6">
-            <div className="flex items-center gap-3">
-              <span className="mkt-live-dot" aria-hidden="true" />
-              <span className="text-sm font-medium text-[#F5F5F4]">
-                app.webpulseanalytics.tech / workspace
-              </span>
-              <span className="hidden text-[13px] text-[#969690] sm:inline">
-                {current.label} · Sample dataset
-              </span>
-            </div>
-
-            <div
-              role="group"
-              aria-label="Preview time range"
-              className="inline-flex border border-white/15 bg-[#0A0A0A]"
-            >
-              {['24h', '7d', '30d'].map((r) => (
-                <button
-                  key={r}
-                  type="button"
-                  onClick={() => setRange(r)}
-                  aria-pressed={range === r}
-                  className={`px-3.5 py-1.5 text-[13px] transition-colors ${
-                    range === r
-                      ? 'bg-[#FFFFFF] font-semibold text-[#050505]'
-                      : 'text-[#C8C8C4] hover:text-[#F5F5F4]'
-                  }`}
-                >
-                  {r}
-                </button>
-              ))}
-            </div>
+        <div ref={frame} className="tour mt-10" data-ui="">
+          <div className="tour-header">
+            <span><Globe size={16} /> example.dev <span className="hidden sm:inline">/ Overview</span></span>
+            <span>Sample data
+              <button type="button" onClick={toggle}>
+                {playing ? <Pause size={13} /> : <Play size={13} />}
+                {playing ? 'Pause tour' : 'Play tour'}
+              </button>
+            </span>
           </div>
-
-          <div className="grid grid-cols-1 divide-y divide-white/[0.11] border-b border-white/[0.11] sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
-            {current.kpis.map((kpi, idx) => (
-              <div
-                key={kpi.label}
-                className={`p-5 sm:p-6 ${
-                  idx % 2 === 1 ? 'sm:border-l sm:border-white/[0.11] lg:border-l-0' : ''
-                } ${idx >= 2 ? 'sm:border-t sm:border-white/[0.11] lg:border-t-0' : ''}`}
-              >
-                <p className="text-[13px] text-[#969690]">{kpi.label}</p>
-                <p
-                  className={`mt-2 text-2xl font-semibold tracking-tight metric-num ${
-                    kpi.accent ? 'text-[#FFFFFF]' : 'text-[#F5F5F4]'
-                  }`}
-                >
-                  {kpi.value}
-                </p>
-                <p className="mt-1.5 text-[13px] text-[#B3B3AF]">{kpi.delta}</p>
+          <div className="tour-metrics">
+            {current.kpis.map(kpi => (
+              <div key={kpi.label}>
+                <span>{kpi.label}</span>
+                <strong key={kpi.value}>{kpi.value}</strong>
+                <small>{kpi.delta}</small>
               </div>
             ))}
           </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-12">
-            <div className="border-b border-white/[0.11] p-5 sm:p-6 lg:col-span-7 lg:border-b-0 lg:border-r">
-              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                <h3 className="text-sm font-medium text-[#F5F5F4]">Traffic momentum</h3>
-                <div className="flex items-center gap-5 text-[13px] text-[#B3B3AF]">
-                  <span className="inline-flex items-center gap-2">
-                    <span className="h-2 w-4 bg-[#FFFFFF]" aria-hidden="true" />
-                    Page views
-                  </span>
-                  <span className="inline-flex items-center gap-2">
-                    <span className="h-0.5 w-4 border-t border-dashed border-[#F5F5F4]/60" aria-hidden="true" />
-                    Unique visitors
-                  </span>
+          <div className="tour-panels" onFocus={() => playing && manual('point', point)}>
+            <div>
+              <div className="tour-toolbar">
+                <h3><ChartNoAxesCombined size={16} /> Traffic momentum</h3>
+                <div role="group" aria-label="Preview time range">
+                  {Object.keys(PREVIEW_RANGES).map(r => (
+                    <button key={r} type="button" data-step={r} aria-pressed={range === r}
+                      onClick={() => manual('range', r)}>{r}</button>
+                  ))}
                 </div>
               </div>
-              <ChartSvg series={current.series} />
+              <ChartSvg key={range} series={current.series} point={point} onPoint={i => manual('point', i)} />
+              <div className="tour-legend"><span>Page views</span><span>Unique visitors</span></div>
             </div>
-
-            <div className="p-5 sm:p-6 lg:col-span-5">
-              <div className="mb-4 flex items-center justify-between">
-                <h3 className="text-sm font-medium text-[#F5F5F4]">Top tracked routes</h3>
-                <span className="text-[13px] text-[#969690]">Hits</span>
-              </div>
-              <div className="space-y-3">
-                {TOP_PAGES.map((page) => (
-                  <div key={page.path} className="space-y-1.5">
-                    <div className="flex items-baseline justify-between gap-4 text-[13px]">
-                      <code className="truncate font-mono text-[#F5F5F4]">{page.path}</code>
-                      <span className="shrink-0 metric-num text-[#B3B3AF]">{page.views}</span>
-                    </div>
-                    <div className="h-[3px] w-full bg-white/[0.07]">
-                      <div
-                        className="h-full bg-[#FFFFFF]/80"
-                        style={{ width: `${page.share}%` }}
-                      />
-                    </div>
-                  </div>
+            <div>
+              <div className="tour-toolbar" role="group" aria-label="Explore sample reports">
+                {['Activity', 'Pages', 'Sources', 'Regions'].map(name => (
+                  <button key={name} type="button" data-step={name} aria-pressed={tab === name}
+                    onClick={() => manual('tab', name)}>{name}</button>
                 ))}
               </div>
+              {tab === 'Activity' ? (
+                <>
+                  {SAMPLE_STREAMS.slice(0, 5).map((row, i) => (
+                    <button type="button" className="tour-row" key={row.id} data-step={'event-' + i}
+                      aria-pressed={event === i} onClick={() => manual('event', i)}>
+                      {row.device.startsWith('Mobile') ? <Smartphone size={14} /> : <Monitor size={14} />}
+                      <code>{row.path}</code><span>{row.country}</span><time>{row.time}</time>
+                    </button>
+                  ))}
+                  <div className="tour-detail">
+                    <Radio size={14} /> {selected.city} · {selected.device} · {selected.referrer}
+                  </div>
+                </>
+              ) : (
+                <div key={tab + range}>
+                  <Rankings tab={tab} current={current} />
+                  <div className="tour-detail"><Activity size={14} />{current.label} · {tab === 'Pages' ? 'Top pages' : tab === 'Sources' ? 'Ingress sources' : 'Top countries'}</div>
+                </div>
+              )}
             </div>
           </div>
-
-          <div className="border-t border-white/[0.11] bg-[#0A0A0A] px-5 py-3 sm:px-6">
-            <div className="flex flex-wrap items-center justify-between gap-4 text-[13px] text-[#B3B3AF]">
-              <span>
-                Latest ingestion: <code className="font-mono">{SAMPLE_STREAMS[0].path}</code> ({SAMPLE_STREAMS[0].country})
-              </span>
-              <span className="text-[#969690]">Illustrative preview data · Zero client cookies</span>
-            </div>
+          <div aria-hidden="true" className="tour-pointer" hidden={!playing}
+            style={{ left: pointer?.left ?? '40%', top: pointer?.top ?? '50%', opacity: pointer ? 1 : 0 }}>
+            <MousePointer2 size={26} fill="white" stroke="black" />
+            {pointer?.pressed && <i />}
           </div>
         </div>
       </div>

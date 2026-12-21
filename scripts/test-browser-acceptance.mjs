@@ -585,14 +585,27 @@ async function run() {
     checkRoute(
       page.url(),
       MKT_URL + '/',
-      await page.getByRole('heading', { name: /Your analytics\.\s*Your infrastructure\.\s*Your choice\./i }).isVisible(),
-      await page.getByRole('link', { name: 'Explore Self-Hosting' }).first().isVisible(),
+      await page.getByRole('heading', { name: /Understand your traffic/i }).isVisible(),
+      await page.getByRole('link', { name: 'Live demo', exact: true }).isVisible(),
     );
-    const diagram = page.getByRole('figure');
-    await diagram.getByRole('button', { name: 'Self-Hosted' }).click();
-    await diagram.getByText('Your PostgreSQL database', { exact: true }).waitFor();
-    await diagram.getByRole('button', { name: 'Cloud' }).click();
-    await diagram.getByText('WebPulse Cloud API', { exact: true }).waitFor();
+    await page.getByRole('tab', { name: 'POST /track/events' }).click();
+    await page.getByRole('tabpanel').filter({ hasText: 'Headers:' }).waitFor();
+    await page.getByRole('tab', { name: 'Live event feed' }).click();
+    await page.locator('.mkt-feed-item').first().waitFor();
+    for (const guide of ['cloud', 'community']) {
+      await page.locator('#deployments a[href="/docs/deployment#' + guide + '"]').waitFor();
+    }
+    const preview = page.locator('#preview');
+    await preview.getByRole('button', { name: '7d', exact: true }).click();
+    await preview.getByText('31,490', { exact: true }).waitFor();
+    await preview.getByRole('button', { name: 'Play tour' }).waitFor();
+    await preview.getByRole('button', { name: /Thu, 5120 views/ }).click();
+    await preview.getByText(/Thu · 5,120 views/).waitFor();
+    await preview.getByRole('button', { name: 'Sources' }).click();
+    await preview.getByText('github.com', { exact: true }).waitFor();
+    await preview.getByRole('button', { name: 'Activity', exact: true }).click();
+    await preview.getByRole('button', { name: /docs\/getting-started/ }).click();
+    await preview.getByText(/Berlin · Desktop/).waitFor();
     record('Marketing homepage', true, await page.title());
 
     await page.goto(`${MKT_URL}/pricing`, { waitUntil: 'networkidle' });

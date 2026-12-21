@@ -103,7 +103,7 @@ export default function DeveloperIntegration() {
             <div className="mt-8 space-y-3 bg-[#111111] p-5">
               <div className="flex items-center justify-between text-[13px]">
                 <span className="text-[#969690]">Script size</span>
-                <span className="text-[#F5F5F4]">&lt; 1.5 KB (540 B gzip)</span>
+                <span className="text-[#F5F5F4]">~9.4 KB (~3.9 KB gzip)</span>
               </div>
               <div className="flex items-center justify-between text-[13px]">
                 <span className="text-[#969690]">Protocol</span>

@@ -120,7 +120,7 @@ export default function MarketingFooter() {
             &copy; {year} WebPulse Analytics &middot; Built in the open
           </p>
           <p className="text-[13px] text-[#969690]">
-            Zero visitor tracking cookies &middot; Socket.IO + REST telemetry
+            Zero client cookies &middot; Socket.IO + REST telemetry
           </p>
         </div>
       </div>
