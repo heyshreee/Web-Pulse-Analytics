@@ -1,0 +1,34 @@
+.report-choice, .report-control, .report-image {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  transition: background 160ms, color 160ms;
+}
+.report-choice {
+  gap: 14px;
+  padding: 22px 20px;
+  text-align: left;
+  background: #0a0a0a;
+  color: #b3b3af;
+  font-weight: 500;
+}
+.report-control { justify-content: center; width: 40px; height: 44px; }
+.report-choice:hover, .report-control:hover { color: white; background: #181818; }
+.report-choice[aria-pressed=true] { color: white; background: #191919; box-shadow: inset 2px 0 white; }
+.report-image { position: relative; width: 100%; aspect-ratio: 1.64; justify-content: center; cursor: zoom-in; }
+.report-image img { position: absolute; width: 94%; height: 90%; object-fit: contain; }
+.report-dialog { margin: auto; max-width: 94vw; background: #0a0a0a; color: white; border: 1px solid #333; }
+.report-dialog::backdrop { background: rgb(0 0 0 / 85%); }
+.report-choice:focus-visible, .report-control:focus-visible, .report-image:focus-visible { outline: 2px solid white; outline-offset: -2px; }
+@media (max-width: 1023px) {
+  .report-choice { font-size: 14px; padding: 14px 10px; gap: 8px; }
+}
+@media (max-width: 480px) {
+  .report-choice span:first-child { display: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .report-progress { position: absolute; inset: auto 0 0; height: 1px; background: white; transform-origin: left; animation: report-progress linear forwards; }
+  .report-image img { animation: report-in 160ms ease-out; }
+}
+@keyframes report-in { from { opacity: 0.35; transform: translateY(4px); } }
+@keyframes report-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
