@@ -97,6 +97,30 @@ curl -fsS http://localhost:3000/api/v1/meta`
                         text: 'Keep development servers private. Use static frontend builds, your own HTTPS origins and a trusted proxy. Back up PostgreSQL and uploads separately and rehearse recovery. See docs/self-host-mode.md in your checkout for account management and maintenance. Emailed resets require a mail provider.'
                     }
                 ]
+            },
+            {
+                id: 'manual-testing',
+                heading: 'Test Cloud and Community',
+                blocks: [
+                    {
+                        type: 'p',
+                        text: 'Open `/api/v1/meta` on the API you plan to test. Use separate browser profiles and databases for each installation. Changing the dashboard URL alone cannot switch modes.'
+                    },
+                    {
+                        type: 'table',
+                        headers: ['Environment', 'What to check'],
+                        rows: [
+                            ['Cloud on localhost', 'Run the disposable API with EDITION=cloud. Expect cloudMode=true. Sign in with a local account and compare the plan and limits in V1 with Beta access.'],
+                            ['Community on localhost', 'Start the private stack above after freeing the local ports. Expect cloudMode=false and billingEnabled=false. Check instance settings and confirm a project survives a restart with the same volume.'],
+                            ['Hosted Cloud', 'Use an existing account. Open a project and compare usage and access with your plan. Leave checkout and project settings unchanged.'],
+                            ['Your Community host', 'Use your own HTTPS dashboard and API. Verify the tracker sends events only to your API. Check recovery from a backup on an isolated machine.']
+                        ]
+                    },
+                    {
+                        type: 'p',
+                        text: 'For a local tracking check, use a fresh project and open one permitted test page. Check the request destination in the Network panel and look for the page in the dashboard. Keep payment tests in a separate Cloud sandbox using Razorpay Test Mode. See docs/manual-testing.md in the repository for the full checklist.'
+                    }
+                ]
             }
         ]
     },

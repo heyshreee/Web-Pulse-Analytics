@@ -1,5 +1,7 @@
 # Cloud mode
 
+[Check Cloud and Community locally and on deployed hosts](manual-testing.md).
+
 Use an isolated development database to exercise Cloud policy. Start with [the Cloud baseline](database-migrations.md), or use the [disposable development API](troubleshooting.md) with `EDITION=cloud`. For a persistent test API use a private server environment with the following flags and [local service credentials](environment-variables.md).
 
 ```dotenv
