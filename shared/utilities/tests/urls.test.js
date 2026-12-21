@@ -1,12 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  documentationUrl,
   getCanonicalAppUrl,
   getSafeReturnUrl,
   isTrustedOrigin,
   isValidHttpOrigin,
   normalizeOrigin,
 } from '../src/urls.js';
+
+test('documentation links skip the index redirect and retain article context', () => {
+  const root = 'https://www.docs.webpulseanalytics.tech/';
+  assert.equal(documentationUrl(), root);
+  assert.equal(documentationUrl('/docs/?ref=app#intro'), root + '?ref=app#intro');
+  assert.equal(documentationUrl('/docs/api/events?q=1#example'), root + 'docs/api/events?q=1#example');
+});
 
 test('normalizeOrigin trims whitespace, trailing slashes, and lowercases pure origins', () => {
   assert.equal(normalizeOrigin('https://app.webpulseanalytics.tech/'), 'https://app.webpulseanalytics.tech');
