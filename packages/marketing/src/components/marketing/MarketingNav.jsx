@@ -25,8 +25,7 @@ export default function MarketingNav() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [open]);
 
-  const activeLink = MARKETING_LINKS.find(({ to }) => pathname === to || pathname.startsWith(`${to}/`));
-  const isActive = (to) => activeLink?.to === to;
+  const isActive = (to) => pathname === to || pathname.startsWith(`${to}/`);
 
   return (
     <header
@@ -36,7 +35,7 @@ export default function MarketingNav() {
       <div className="mkt-container flex h-16 items-center justify-between gap-6">
         <Logo className="shrink-0" />
 
-        <nav aria-label="Main" className="hidden items-center gap-6 xl:flex">
+        <nav aria-label="Main" className="hidden items-center gap-6 lg:flex">
           {MARKETING_LINKS.map((l) => (
             <Link
               key={l.to}
@@ -53,7 +52,7 @@ export default function MarketingNav() {
           ))}
         </nav>
 
-        <div className="hidden items-center gap-3 xl:flex">
+        <div className="hidden items-center gap-3 lg:flex">
           <a
             href={`${v2Url}/login`}
             className="inline-flex items-center gap-1 px-2.5 py-2 text-sm text-[#B3B3AF] hover:text-[#FFFFFF] transition-colors"
@@ -67,7 +66,7 @@ export default function MarketingNav() {
             Log in
           </a>
           <a href={`${v1Url}/register`} className="mkt-btn mkt-btn-primary mkt-btn-sm">
-            Get started
+            Start tracking
           </a>
         </div>
 
@@ -77,7 +76,7 @@ export default function MarketingNav() {
           aria-expanded={open}
           aria-controls="marketing-mobile-nav"
           aria-label={open ? 'Close navigation menu' : 'Open navigation menu'}
-          className="inline-flex h-10 w-10 items-center justify-center rounded-[2px] border border-white/15 bg-[#0B0B0B] text-[#F5F5F4] transition-colors hover:border-white/30 xl:hidden"
+          className="inline-flex h-10 w-10 items-center justify-center rounded-[2px] border border-white/15 bg-[#0B0B0B] text-[#F5F5F4] transition-colors hover:border-white/30 lg:hidden"
         >
           {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
@@ -86,7 +85,7 @@ export default function MarketingNav() {
       {open && (
         <div
           id="marketing-mobile-nav"
-          className="max-h-[calc(100dvh-4rem)] overflow-y-auto border-t border-white/[0.11] bg-[#050505] xl:hidden"
+          className="border-t border-white/[0.11] bg-[#050505] lg:hidden"
         >
           <nav aria-label="Mobile" className="mkt-container flex flex-col py-4">
             {MARKETING_LINKS.map((l) => (
@@ -108,14 +107,14 @@ export default function MarketingNav() {
                 href={`${v1Url}/register`}
                 className="mkt-btn mkt-btn-primary mkt-btn-lg w-full text-center"
               >
-                Get started
+                Start tracking
               </a>
               <div className="grid grid-cols-2 gap-2.5">
                 <a
                   href={`${v1Url}/login`}
                   className="mkt-btn mkt-btn-secondary mkt-btn-md text-center"
                 >
-                  Log in
+                  Log in (V1)
                 </a>
                 <a
                   href={`${v2Url}/login`}

@@ -4,36 +4,24 @@ import { Link } from 'react-router-dom';
 
 const FAQS = [
   {
-    q: 'What is the difference between Cloud and Self-Hosted?',
-    a: 'WebPulse runs the Cloud service. With Self-Hosted, you operate WebPulse Community on your own infrastructure.',
+    q: 'Does WebPulse set cookies or store data in the visitor browser?',
+    a: 'No. The browser script sets zero cookies and writes nothing to localStorage or sessionStorage on tracked websites. Note that our backend currently retains collected visitor IP strings in database records; review our Privacy Policy and Security disclosures for your jurisdiction.',
   },
   {
-    q: 'Do both versions use the same tracking SDK?',
-    a: 'Yes. Configure the tracker to send events to the API for your chosen deployment.',
+    q: 'Will the script slow down my website?',
+    a: 'The tracker is about 3.9 KB gzipped (9.4 KB raw). Use the async attribute so the browser can download it while parsing your page.',
   },
   {
-    q: 'Where is my analytics data stored?',
-    a: 'Cloud uses WebPulse-managed storage. Community stores records in the PostgreSQL database configured by the operator.',
+    q: 'Does it work with React, Next.js, and other SPAs?',
+    a: 'Yes. Load the tracker script in your application shell and trigger window.tracker("track", "page_view") inside your router effect whenever client routes change.',
   },
   {
-    q: 'Do I need a server for Cloud?',
-    a: 'No. We host the application and database. You add the tracking script to your website.',
+    q: 'What happens if I go over my monthly event limit?',
+    a: 'We notify you at 80% of your monthly allowance. At 100%, new tracked events are rejected until your quota resets on the 1st of the next calendar month or you upgrade; we never issue automatic overage bills.',
   },
   {
-    q: 'Do I need a server for Self-Hosted?',
-    a: 'Yes. You need compatible infrastructure, a supported database and application configuration. Our Docker Compose setup includes PostgreSQL and PostgREST.',
-  },
-  {
-    q: 'Does Self-Hosted require a Cloud subscription?',
-    a: 'No. You can run Community independently without a Cloud subscription. You cover hosting and operating costs.',
-  },
-  {
-    q: 'Who handles updates and backups?',
-    a: 'WebPulse manages Cloud operations. Self-hosted operators schedule upgrades, back up their data and test recovery.',
-  },
-  {
-    q: 'Is WebPulse open source?',
-    a: 'Yes. The public GitHub repository includes the source code and MIT license. Review the license for the release you deploy.',
+    q: 'Can I export data or audit the source code?',
+    a: 'Yes. Paid plans include CSV activity log exports, read-only share links, and full Analytics API access on Pro and Max, and the source repository is public on GitHub.',
   },
 ];
 
@@ -45,9 +33,9 @@ export default function LandingFaq() {
       <div className="mkt-container">
         <div className="grid grid-cols-1 gap-12 lg:grid-cols-12">
           <div className="lg:col-span-4">
-            <h2 className="mkt-h2">Frequently asked questions</h2>
+            <h2 className="mkt-h2">Common questions.</h2>
             <p className="mkt-lead mt-4 max-w-[40ch] text-[#B3B3AF]">
-              Compare hosting, storage and maintenance before you choose.
+              Plain answers on cookies, collector weight, quotas, exports, and consoles.
             </p>
             <div className="mt-6 flex flex-wrap gap-5">
               <Link to="/help" className="mkt-link">
