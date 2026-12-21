@@ -595,6 +595,17 @@ async function run() {
     for (const guide of ['cloud', 'community']) {
       await page.locator('#deployments a[href="/docs/deployment#' + guide + '"]').waitFor();
     }
+    const preview = page.locator('#preview');
+    await preview.getByRole('button', { name: '7d', exact: true }).click();
+    await preview.getByText('31,490', { exact: true }).waitFor();
+    await preview.getByRole('button', { name: 'Play tour' }).waitFor();
+    await preview.getByRole('button', { name: /Thu, 5120 views/ }).click();
+    await preview.getByText(/Thu · 5,120 views/).waitFor();
+    await preview.getByRole('button', { name: 'Sources' }).click();
+    await preview.getByText('github.com', { exact: true }).waitFor();
+    await preview.getByRole('button', { name: 'Activity', exact: true }).click();
+    await preview.getByRole('button', { name: /docs\/getting-started/ }).click();
+    await preview.getByText(/Berlin · Desktop/).waitFor();
     record('Marketing homepage', true, await page.title());
 
     await page.goto(`${MKT_URL}/pricing`, { waitUntil: 'networkidle' });

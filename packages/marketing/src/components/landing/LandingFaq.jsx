@@ -9,7 +9,7 @@ const FAQS = [
   },
   {
     q: 'Will the script slow down my website?',
-    a: 'No. The served tracker is ~540 bytes gzipped (1.1 KB raw) and can load asynchronously with async or defer without blocking initial page render.',
+    a: 'The tracker is about 3.9 KB gzipped (9.4 KB raw). Use the async attribute so the browser can download it while parsing your page.',
   },
   {
     q: 'Does it work with React, Next.js, and other SPAs?',

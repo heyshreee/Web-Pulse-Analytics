@@ -50,9 +50,9 @@ export default function Hero() {
             {/* Grounded micro-specs matching real collector code */}
             <dl className="mt-12 grid grid-cols-1 gap-6 bg-[#0A0A0A] p-5 sm:grid-cols-3">
               <div>
-                <dt className="text-sm font-semibold text-[#F5F5F4]">&lt; 1.5 KB</dt>
+                <dt className="text-sm font-semibold text-[#F5F5F4]">~3.9 KB gzip</dt>
                 <dd className="mt-1 text-sm text-[#B3B3AF]">
-                  540-byte gzipped collector. Loads async, never blocks rendering.
+                  The tracker loads asynchronously while your page renders.
                 </dd>
               </div>
               <div>
