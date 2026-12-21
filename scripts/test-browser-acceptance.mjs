@@ -614,6 +614,17 @@ async function run() {
     await preview.getByText(/1,823 previously/).waitFor();
     await preview.getByRole('button', { name: 'V1 Stable' }).click();
     await preview.getByText('Traffic momentum', { exact: true }).waitFor();
+    const reports = page.getByRole('region', { name: 'Dashboard reports' });
+    for (const [position, id] of ['live', 'sources', 'pages', 'audience', 'events'].entries()) {
+      await reports.locator('.report-choice').nth(position).click();
+      const image = reports.locator('#report-preview img');
+      assert.equal(await image.getAttribute('src'), '/dashboard-reports/' + id + '.png');
+      await image.evaluate(img => img.decode());
+    }
+    await reports.getByRole('button', { name: 'Enlarge Custom events' }).click();
+    await reports.getByRole('dialog').waitFor();
+    await page.keyboard.press('Escape');
+    await reports.getByRole('dialog').waitFor({ state: 'hidden' });
     record('Marketing homepage', true, await page.title());
 
     await page.goto(`${MKT_URL}/pricing`, { waitUntil: 'networkidle' });

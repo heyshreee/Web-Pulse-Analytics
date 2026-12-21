@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import ReportGallery from './ReportGallery';
 
 const MANIFESTO_TOKENS = [
   { text: 'Most', accent: false },
@@ -22,33 +21,6 @@ const MANIFESTO_TOKENS = [
   { text: 'without', accent: false },
   { text: 'invasive', accent: false },
   { text: 'replays.', accent: true },
-];
-
-const PLATFORM_PILLARS = [
-  {
-    title: 'Live visitor feed',
-    summary:
-      'See active sessions on your site now, which route they landed on, and where they came from as requests arrive over Socket.IO.',
-    spec: 'Socket.IO visitor_update',
-  },
-  {
-    title: 'Clean referrer attribution',
-    summary:
-      'Know whether traffic arrived from Hacker News, GitHub, X, or direct visits, alongside parsed UTM source, medium, and campaign tags.',
-    spec: 'Referrers + UTM params',
-  },
-  {
-    title: 'Route & page performance',
-    summary:
-      'Track page views, unique visits, exit pages, and single-page bounce rates per property, plus client navigation via window.tracker().',
-    spec: 'Routes + exit pages',
-  },
-  {
-    title: 'Custom event tracking',
-    summary:
-      'Fire a single window.tracker() call for signups, button clicks, or checkout steps. No external tag manager required.',
-    spec: 'window.tracker("track")',
-  },
 ];
 
 export default function PlatformFeatures() {
@@ -99,37 +71,7 @@ export default function PlatformFeatures() {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 gap-12 lg:grid-cols-12">
-          <div className="lg:col-span-4">
-            <h2 className="mkt-h2">What it actually tracks.</h2>
-            <p className="mkt-lead mt-4 max-w-[42ch] text-[#B3B3AF]">
-              The numbers you check every morning, stripped of everything you ignore.
-            </p>
-            <div className="mt-6">
-              <Link to="/features" className="mkt-link">
-                Review all platform features
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </Link>
-            </div>
-          </div>
-
-          <div className="space-y-4 lg:col-span-8">
-            {PLATFORM_PILLARS.map((item) => (
-              <div
-                key={item.title}
-                className="flex flex-col justify-between gap-4 bg-[#0B0B0B] p-6 sm:flex-row sm:items-start"
-              >
-                <div className="max-w-[54ch]">
-                  <h3 className="mkt-h3">{item.title}</h3>
-                  <p className="mkt-body mt-2 text-[#B3B3AF]">{item.summary}</p>
-                </div>
-                <span className="shrink-0 text-sm font-medium text-[#FFFFFF]">
-                  {item.spec}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
+        <ReportGallery />
       </div>
     </section>
   );
