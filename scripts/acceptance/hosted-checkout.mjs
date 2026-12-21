@@ -9,6 +9,7 @@ export function testCredentials(file) {
 }
 
 export async function hostedCheckout({
+  v1Url,
   page,
   go,
   button,
@@ -21,7 +22,7 @@ export async function hostedCheckout({
   checkBeta,
   email,
 }) {
-  const root = 'http://127.0.0.1:5173/dashboard';
+  const root = v1Url + '/dashboard';
   const orderIds = new Set();
   // Project creation, tracking, the restart and Nano gate share the same
   // account and rolling 30-request budget. Start checkout in a fresh minute.

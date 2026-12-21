@@ -29,7 +29,9 @@ The Community rerun followed an interrupted process that left an incomplete fals
 
 ## Reproduction
 
-Run from the repository root with Node 22 or later, Chrome, playwright-core, pg, PostgreSQL server tools and PostgREST. Use a separate directory outside the checkout for each evidence set. The runner needs loopback ports 3000 and 5173–5175 free. Run one edition at a time.
+Run from the repository root with Node 22 or later, Chrome, playwright-core, pg, PostgreSQL server tools and PostgREST. Use a separate directory outside the checkout for each evidence set. Run one edition at a time.
+
+The default loopback ports are 3000 and 5173–5175. If you already have dashboards running, use `node scripts/test-browser-acceptance.mjs --alternate-ports` in the loop below. This starts a disposable API on 3200 and V1, marketing and V2 on 5373–5375, leaving your existing accounts and projects alone. Add `--audit` with axe-core installed to include accessibility checks.
 
 ```powershell
 node --test scripts/acceptance/verdict.test.mjs scripts/acceptance/provider-network.test.mjs
