@@ -21,6 +21,14 @@ export default function DocsLayout() {
     const location = useLocation();
     const { pathname, hash } = location;
 
+    useEffect(() => {
+        const canonical = document.querySelector('link[rel="canonical"]');
+        if (!canonical) return undefined;
+        const original = canonical.href;
+        canonical.href = 'https://docs.webpulseanalytics.tech' + pathname;
+        return () => { canonical.href = original; };
+    }, [pathname]);
+
     const activeTo = useMemo(
         () => resolveActiveTo(pathname, hash ? hash.slice(1) : null, sectionId, sectionIds),
         [pathname, hash, sectionId, sectionIds]

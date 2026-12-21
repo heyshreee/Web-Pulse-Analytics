@@ -174,6 +174,7 @@ Apply only missing, reviewed SQL in the [dual-deployment runbook](dual-release.m
 | Surface | Canonical Domain | Target |
 | :--- | :--- | :--- |
 | **Marketing** | `webpulseanalytics.tech`, `www.webpulseanalytics.tech` | Vercel `webpulse-site` |
+| **Documentation** | [docs.webpulseanalytics.tech](https://docs.webpulseanalytics.tech/) | Same `webpulse-site` deployment and [docs routing checks](docs-host.md) |
 | **Stable V1** | `app.webpulseanalytics.tech` | Vercel `webpulse-v1` |
 | **Beta V2** | `beta.webpulseanalytics.tech` | Vercel `webpulse-beta` |
 | **Backend API** | `api.webpulseanalytics.tech` | Vercel `webpulse-api` |

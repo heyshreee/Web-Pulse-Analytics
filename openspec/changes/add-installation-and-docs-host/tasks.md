@@ -5,8 +5,8 @@
 - [x] 1.2 Test copy behavior, validation and both deployment modes locally.
 
 ## 2. Documentation
-- [ ] 2.1 Configure the shared docs host and test compatibility in CI.
-- [ ] 2.2 Document Vercel, DNS and rollback steps.
+- [x] 2.1 Configure the shared docs host and test compatibility in CI.
+- [x] 2.2 Document Vercel, DNS and rollback steps.
 
 ## 3. Release
 - [ ] 3.1 Run workspace gates, merge verified revisions and deploy the marketing build.
