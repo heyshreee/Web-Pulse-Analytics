@@ -1,0 +1,13 @@
+# Tasks
+
+## 1. Marketing
+- [ ] 1.1 Build the four-step walkthrough and validated edition-specific snippets.
+- [ ] 1.2 Test copy behavior, validation and both deployment modes locally.
+
+## 2. Documentation
+- [ ] 2.1 Configure the shared docs host and test compatibility in CI.
+- [ ] 2.2 Document Vercel, DNS and rollback steps.
+
+## 3. Release
+- [ ] 3.1 Run workspace gates, merge verified revisions and deploy the marketing build.
+- [ ] 3.2 Bind the docs domain and verify DNS, HTTPS, both docs entry points and CDN integrity.
