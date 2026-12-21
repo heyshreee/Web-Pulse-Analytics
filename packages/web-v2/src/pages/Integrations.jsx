@@ -100,7 +100,7 @@ export default function Integrations() {
 
             <div className="row-2">
               {it.externalUrl ? (
-                <a href={it.externalUrl} target="_blank" rel="noopener noreferrer" className="btn btn--outline btn--sm">
+                <a href={it.externalUrl} aria-label={`Open ${it.name}`} target="_blank" rel="noopener noreferrer" className="btn btn--outline btn--sm">
                   Open
                   <Icon name="chevronRight" size={14} />
                 </a>

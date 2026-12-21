@@ -250,10 +250,10 @@ export default function Header({
           </MenuItem>}
           <MenuItem
             icon="book"
-            onClick={() => {
-              setUserMenuOpen(false);
-              window.open(documentationUrl(), '_blank', 'noopener,noreferrer');
-            }}
+            href={documentationUrl()}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => setUserMenuOpen(false)}
           >
             Help & docs
           </MenuItem>

@@ -301,10 +301,8 @@ export default function Sidebar({ user, plan = 'free', onLogout }) {
           </MenuItem>}
           <MenuItem
             icon="book"
-            onClick={() => {
-              setUserMenuOpen(false);
-              window.location.assign(documentationUrl());
-            }}
+            href={documentationUrl()}
+            onClick={() => setUserMenuOpen(false)}
           >
             Help & docs
           </MenuItem>

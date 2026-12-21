@@ -15,6 +15,8 @@ import { ToastProvider } from '../src/context/ToastProvider';
 import { ThemeProvider } from '../src/context/ThemeProvider';
 import Header from '../src/components/shell/Header';
 import MobileNav from '../src/components/shell/MobileNav';
+import { MenuItem } from '../src/components/ui/Overlay';
+import Integrations from '../src/pages/Integrations';
 import Sidebar from '../src/components/shell/Sidebar';
 import IntegrationTab from '../src/components/project/tabs/IntegrationTab';
 import { getSnippets, installationSnippet } from '../src/utils/snippetGenerator';
@@ -73,6 +75,20 @@ test('Community navigation and project selector contain no commercial or fiction
   expect(shell(cloud)).toContain('/dashboard/billing');
   expect(shell(cloud)).toContain('>MAX<');
   expect(shell(cloud).split('href="https://www.docs.webpulseanalytics.tech/"')).toHaveLength(4);
+});
+
+test('account menu destinations use native links and leave dashboard actions as buttons', () => {
+  const markup = renderToStaticMarkup(<>
+    <MenuItem href="https://www.docs.webpulseanalytics.tech/" target="_blank" rel="noopener noreferrer">Help &amp; docs</MenuItem>
+    <MenuItem onClick={() => {}}>Settings</MenuItem>
+  </>);
+  expect(markup).toMatch(/<a href="https:\/\/www\.docs\.webpulseanalytics\.tech\/" role="menuitem"[^>]*target="_blank" rel="noopener noreferrer"/);
+  expect(markup).toContain('<button type="button" role="menuitem"');
+});
+
+test('the signed-in integrations guide opens the documentation directly', () => {
+  const html = renderToStaticMarkup(<MemoryRouter><ToastProvider><Integrations /></ToastProvider></MemoryRouter>);
+  expect(html).toContain('href="https://www.docs.webpulseanalytics.tech/" aria-label="Open Documentation"');
 });
 
 test('custom API, socket, CSP and snippets stay on the configured installation', () => {
