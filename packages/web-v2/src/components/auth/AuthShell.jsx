@@ -1,3 +1,4 @@
+import { documentationUrl } from '@webpulse/utilities';
 import { Link, useLocation } from 'react-router-dom';
 import { ArrowLeft, ArrowUpRight } from 'lucide-react';
 import Logo from '../Logo';
@@ -119,7 +120,7 @@ export default function AuthShell({ children, legal = true, showGlobe = false })
           )}
 
           <div className="flex flex-wrap items-center justify-center gap-5 font-mono">
-            <a href={`${marketingUrl}/docs`} className="transition-colors hover:text-[#FFFFFF]">
+            <a href={documentationUrl()} className="transition-colors hover:text-[#FFFFFF]">
               Docs
             </a>
             <a href={`${marketingUrl}/pricing`} className="transition-colors hover:text-[#FFFFFF]">

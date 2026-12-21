@@ -1,3 +1,4 @@
+import { documentationUrl } from '@webpulse/utilities';
 import { NavLink, useLocation } from 'react-router-dom';
 import Icon from '../ui/Icon';
 
@@ -6,7 +7,7 @@ const MOBILE_NAV = [
   { route: '/dashboard/live', label: 'Live', icon: 'radio' },
   { route: '/dashboard/pages', label: 'Pages', icon: 'file' },
   { route: '/dashboard/projects', label: 'Projects', icon: 'folder' },
-  { route: '/docs', label: 'Docs', icon: 'book' }
+  { route: documentationUrl(), label: 'Docs', icon: 'book' }
 ];
 
 export default function MobileNav() {

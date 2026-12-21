@@ -1,3 +1,4 @@
+import { documentationUrl } from '@webpulse/utilities';
 import { useDeployment } from '../../context/deployment';
 import { useState, useRef } from 'react';
 import { NavLink, useNavigate, useLocation } from 'react-router-dom';
@@ -45,7 +46,7 @@ const NAV_GROUPS = [
     items: [
       { route: '/dashboard/billing', label: 'Billing', icon: 'card' },
       { route: '/dashboard/settings', label: 'Settings', icon: 'sliders' },
-      { route: '/docs', label: 'Help & Docs', icon: 'book' }
+      { route: documentationUrl(), label: 'Help & Docs', icon: 'book' }
     ]
   }
 ];
@@ -302,7 +303,7 @@ export default function Sidebar({ user, plan = 'free', onLogout }) {
             icon="book"
             onClick={() => {
               setUserMenuOpen(false);
-              navigate('/docs');
+              window.location.assign(documentationUrl());
             }}
           >
             Help & docs
