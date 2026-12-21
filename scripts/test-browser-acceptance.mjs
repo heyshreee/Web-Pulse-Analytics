@@ -606,6 +606,14 @@ async function run() {
     await preview.getByRole('button', { name: 'Activity', exact: true }).click();
     await preview.getByRole('button', { name: /docs\/getting-started/ }).click();
     await preview.getByText(/Berlin · Desktop/).waitFor();
+    await preview.getByRole('button', { name: 'V2 Beta', exact: true }).click();
+    await preview.getByRole('button', { name: 'Sessions', exact: true }).click();
+    await preview.getByRole('checkbox', { name: 'Compare to previous period' }).check();
+    await preview.getByRole('button', { name: '7d', exact: true }).click();
+    await preview.getByRole('button', { name: /Thu, 2430 sessions, 1823 previously/ }).click();
+    await preview.getByText(/1,823 previously/).waitFor();
+    await preview.getByRole('button', { name: 'V1 Stable' }).click();
+    await preview.getByText('Traffic momentum', { exact: true }).waitFor();
     record('Marketing homepage', true, await page.title());
 
     await page.goto(`${MKT_URL}/pricing`, { waitUntil: 'networkidle' });
