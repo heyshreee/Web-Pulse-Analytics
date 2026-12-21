@@ -1,3 +1,4 @@
+import { documentationUrl } from '@webpulse/utilities';
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { getCanonicalAppUrl } from '../utils/auth';
@@ -11,7 +12,9 @@ export default function ExternalRedirect({ to }) {
   const location = useLocation();
   const marketingBase = getCanonicalAppUrl('marketing');
   const targetPath = to || location.pathname;
-  const targetUrl = `${marketingBase}${targetPath.startsWith('/') ? targetPath : `/${targetPath}`}`;
+  const targetUrl = /^\/docs(?:\/|$)/.test(targetPath)
+    ? documentationUrl(targetPath + location.search + location.hash)
+    : `${marketingBase}${targetPath.startsWith('/') ? targetPath : `/${targetPath}`}`;
 
   useEffect(() => {
     window.location.replace(targetUrl);
