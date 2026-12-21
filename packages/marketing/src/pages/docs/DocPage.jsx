@@ -1,11 +1,11 @@
-import { documentationUrl } from '@webpulse/utilities';
+import { useDocs, localizedLink } from './locales/useDocs';
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import {
     ArrowRight, Check, Info, ShieldAlert, BookMarked
 } from 'lucide-react';
 import CodeBlock from './CodeBlock';
-import { docsContent } from './docsContent';
+import { useLocation } from 'react-router-dom';
 
 const Inline = ({ text }) => {
     const parts = String(text).split(/(\*\*[^*]+\*\*|`[^`]+`)/g).filter(Boolean);
@@ -118,19 +118,22 @@ const TableBlock = ({ headers, rows }) => (
     </div>
 );
 
-const LinksBlock = ({ items }) => (
-    <div className="grid gap-4 sm:grid-cols-2">
-        {items.map((item, i) => (
-            <Link key={i} to={item.to} className="mkt-card mkt-card-hover group/li block p-5">
-                <span className="flex items-center gap-2 font-semibold tracking-tight text-[#F5F5F4] transition-colors group-hover/li:text-[#FFFFFF]">
-                    {item.label}
-                    <ArrowRight className="h-4 w-4 shrink-0 text-[#FFFFFF]" aria-hidden="true" />
-                </span>
-                <p className="mt-1.5 text-sm text-[#B3B3AF]">{item.desc}</p>
-            </Link>
-        ))}
-    </div>
-);
+const LinksBlock = ({ items }) => {
+    const { link } = useDocs();
+    return (
+        <div className="grid gap-4 sm:grid-cols-2">
+            {items.map((item, i) => (
+                <Link key={i} to={item.to.startsWith('/') ? item.to : link(item.to)} className="mkt-card mkt-card-hover group/li block p-5">
+                    <span className="flex items-center gap-2 font-semibold tracking-tight text-[#F5F5F4] transition-colors group-hover/li:text-[#FFFFFF]">
+                        {item.label}
+                        <ArrowRight className="h-4 w-4 shrink-0 text-[#FFFFFF]" aria-hidden="true" />
+                    </span>
+                    <p className="mt-1.5 text-sm text-[#B3B3AF]">{item.desc}</p>
+                </Link>
+            ))}
+        </div>
+    );
+};
 
 const renderBlock = (block) => {
     switch (block.type) {
@@ -146,11 +149,13 @@ const renderBlock = (block) => {
 };
 
 export default function DocPage({ slug }) {
-    const page = docsContent[slug];
+    const { content, link, t, language } = useDocs();
+    const { pathname } = useLocation();
+    const page = content[slug];
     useEffect(() => {
-        if (slug !== 'deployment' || !page) return;
+        if (!page) return;
         const title = page.title + ' | WebPulse Docs';
-        const url = documentationUrl('/docs/deployment');
+        const url = localizedLink(pathname, language);
         const previousTitle = document.title;
         document.title = title;
         const restore = [];
@@ -173,13 +178,13 @@ export default function DocPage({ slug }) {
             document.title = previousTitle;
             restore.forEach(reset => reset());
         };
-    }, [slug, page]);
+    }, [language, pathname, page]);
 
     if (!page) {
         return (
             <div className="pt-8">
                 <p className="text-[#B3B3AF]">This documentation page hasn&apos;t been written yet.</p>
-                <Link to={documentationUrl()} className="mkt-link mt-4 inline-flex items-center gap-1">
+                <Link to={link()} className="mkt-link mt-4 inline-flex items-center gap-1">
                     <BookMarked className="h-4 w-4" aria-hidden="true" /> Back to documentation
                 </Link>
             </div>
@@ -193,7 +198,7 @@ export default function DocPage({ slug }) {
                     <div className="flex h-11 w-11 items-center justify-center rounded-[2px] border border-white/15 bg-[#FFFFFF]/10">
                         <BookMarked className="h-5 w-5 text-[#FFFFFF]" aria-hidden="true" />
                     </div>
-                    <p className="mkt-eyebrow !mb-0">WebPulse Documentation</p>
+                    <p className="mkt-eyebrow !mb-0">{t('WebPulse Documentation')}</p>
                 </div>
                 <h1 className="mkt-h2 !text-3xl">{page.title}</h1>
                 <p className="mkt-lead mt-2 !text-base">
@@ -218,8 +223,8 @@ export default function DocPage({ slug }) {
             ))}
 
             <div className="mt-16 border-t border-white/[0.07] pt-8">
-                <Link to={documentationUrl()} className="mkt-link inline-flex items-center gap-1.5">
-                    <BookMarked className="h-4 w-4" aria-hidden="true" /> Back to documentation home
+                <Link to={link()} className="mkt-link inline-flex items-center gap-1.5">
+                    <BookMarked className="h-4 w-4" aria-hidden="true" /> {t('Back to documentation home')}
                 </Link>
             </div>
         </div>
