@@ -43,7 +43,12 @@
         {
             "source": "/",
             "has": [{ "type": "host", "value": "docs.webpulseanalytics.tech" }],
-            "destination": "/docs",
+            "destination": "https://www.docs.webpulseanalytics.tech/",
+            "permanent": false
+        },
+        {
+            "source": "/docs",
+            "destination": "https://www.docs.webpulseanalytics.tech/",
             "permanent": false
         }
     ],

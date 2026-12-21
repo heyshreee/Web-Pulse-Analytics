@@ -23,3 +23,7 @@ CI SHALL check the docs routing contract and release verification SHALL cover DN
 #### Scenario: Regression
 - **WHEN** the production build loses the docs entry point
 - **THEN** the marketing check fails.
+
+#### Scenario: Use the primary documentation index
+- **WHEN** a visitor opens the marketing /docs index or the shorter docs hostname root
+- **THEN** the browser opens https://www.docs.webpulseanalytics.tech/ with the original query and fragment, while existing article URLs remain available.
