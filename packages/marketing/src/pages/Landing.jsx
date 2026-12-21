@@ -5,6 +5,7 @@ import Deployments from '../components/landing/Deployments';
 import PlatformFeatures from '../components/landing/PlatformFeatures';
 import Capabilities from '../components/landing/Capabilities';
 import Architecture from '../components/landing/Architecture';
+import InstallationWalkthrough from '../components/landing/InstallationWalkthrough';
 import DeveloperIntegration from '../components/landing/DeveloperIntegration';
 import UseCases from '../components/landing/UseCases';
 import PricingTeaser from '../components/landing/PricingTeaser';
@@ -20,6 +21,7 @@ export default function Landing() {
       <PlatformFeatures />
       <Capabilities />
       <Architecture />
+      <InstallationWalkthrough />
       <DeveloperIntegration />
       <UseCases />
       <PricingTeaser />
