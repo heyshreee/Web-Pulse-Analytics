@@ -1,8 +1,8 @@
 # Tasks
 
 ## 1. Marketing
-- [ ] 1.1 Build the four-step walkthrough and validated edition-specific snippets.
-- [ ] 1.2 Test copy behavior, validation and both deployment modes locally.
+- [x] 1.1 Build the four-step walkthrough and validated edition-specific snippets.
+- [x] 1.2 Test copy behavior, validation and both deployment modes locally.
 
 ## 2. Documentation
 - [ ] 2.1 Configure the shared docs host and test compatibility in CI.
