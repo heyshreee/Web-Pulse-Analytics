@@ -13,7 +13,7 @@ const options = [
       'WebPulse handles updates and maintenance',
       'Choose a plan as your traffic grows',
     ],
-    guide: 'cloud',
+    guide: '/cloud',
     action: 'Explore Cloud',
   },
   {
@@ -27,7 +27,7 @@ const options = [
       'Manage local accounts and access',
       'No WebPulse subscription or plan-based project cap',
     ],
-    guide: 'community',
+    guide: '/self-hosted',
     action: 'Explore self-hosting',
   },
 ];
@@ -72,7 +72,7 @@ export default function Deployments() {
                     </li>
                   ))}
                 </ul>
-                <Link className="mkt-btn mkt-btn-primary mkt-btn-md mt-auto self-start" to={'/docs/deployment#' + guide}>
+                <Link className="mkt-btn mkt-btn-primary mkt-btn-md mt-auto self-start" to={guide}>
                   {action}
                   <ArrowRight size={16} aria-hidden="true" />
                 </Link>

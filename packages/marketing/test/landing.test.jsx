@@ -1,6 +1,7 @@
 import { expect, test, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
+import Deployment from '../src/pages/Deployment';
 import Landing from '../src/pages/Landing';
 import MarketingNav from '../src/components/marketing/MarketingNav';
 import PricingTeaser from '../src/components/landing/PricingTeaser';
@@ -14,17 +15,15 @@ const render = (page, path = '/') => renderToStaticMarkup(
 
 test('landing page offers both deployment guides directly after the dashboard demo', () => {
   const html = render(<Landing />);
-  for (const id of ['community', 'cloud']) {
-    expect(docsContent.deployment.sections.some(section => section.id === id)).toBe(true);
-    expect(html).toContain('href="/docs/deployment#' + id + '"');
-  }
+
   expect(html).toContain('Understand your traffic,');
   expect(html).toContain('not your users.');
   expect(html).toContain('href="#preview"');
   expect(html).toContain('Ingestion probe');
   const section = html.split('<section id="deployments"')[1].split('</section>')[0];
   expect(section.match(/<article /g)).toHaveLength(2);
-  expect(section).toContain('Explore Cloud');
+  expect(section).toMatch(/href="\/cloud"[^>]*>Explore Cloud/);
+  expect(section).toMatch(/href="\/self-hosted"[^>]*>Explore self-hosting/);
   expect(section).toContain('Explore self-hosting');
   expect(section).toContain('your server and database capacity');
   expect(section).not.toContain('/register?plan=');
@@ -57,4 +56,20 @@ test('Cloud pricing reflects the catalog and holds checkout until enabled', () =
       expect(card).toContain('>' + limit.value + '</dd>');
     }
   }
+});
+
+test('deployment pages keep setup links and Cloud prices separate', () => {
+  const cloud = render(<Deployment />, '/cloud');
+  const community = render(<Deployment selfHosted />, '/self-hosted');
+  for (const [id, html] of [['cloud', cloud], ['community', community]]) {
+    expect(docsContent.deployment.sections.some(section => section.id === id)).toBe(true);
+    expect(html).toContain('href="/docs/deployment#' + id + '"');
+    expect(html).toContain('aria-controls="deploy-links"');
+    expect(html).not.toContain('/register?plan=');
+  }
+  for (const plan of individualPlans) expect(cloud).toContain('>' + plan.name + '</h3>');
+  expect(cloud).toContain('Paid checkout is currently unavailable.');
+  expect(community).not.toContain('Cloud plans');
+  expect(community).toContain('Docker Compose v2');
+  expect(community).toContain('/docs/backup-restore.md');
 });

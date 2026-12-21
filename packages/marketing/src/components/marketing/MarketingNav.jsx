@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import DeployMenu from './DeployMenu';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { ArrowUpRight, Menu, X } from 'lucide-react';
 import Logo from '../Logo';
@@ -14,12 +15,16 @@ export default function MarketingNav() {
   const v1Url = getCanonicalAppUrl('v1');
   const v2Url = getCanonicalAppUrl('v2');
   const [openPath, setOpenPath] = useState(null);
+  const menuButton = useRef(null);
   const open = openPath === pathname;
 
   useEffect(() => {
     if (!open) return undefined;
     const onKeyDown = (e) => {
-      if (e.key === 'Escape') setOpenPath(null);
+      if (e.key === 'Escape') {
+        setOpenPath(null);
+        menuButton.current?.focus();
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -37,18 +42,20 @@ export default function MarketingNav() {
 
         <nav aria-label="Main" className="hidden items-center gap-6 lg:flex">
           {MARKETING_LINKS.map((l) => (
-            <Link
-              key={l.to}
-              to={l.to}
-              aria-current={isActive(l.to) ? 'page' : undefined}
-              className={`mkt-navlink py-2 text-sm font-medium transition-colors ${
-                isActive(l.to)
-                  ? 'text-[#F5F5F4]'
-                  : 'text-[#B3B3AF] hover:text-[#F5F5F4]'
-              }`}
-            >
-              {l.label}
-            </Link>
+            <Fragment key={l.to}>
+              {l.to === '/docs' && <DeployMenu />}
+              <Link
+                to={l.to}
+                aria-current={isActive(l.to) ? 'page' : undefined}
+                className={`mkt-navlink py-2 text-sm font-medium transition-colors ${
+                  isActive(l.to)
+                    ? 'text-[#F5F5F4]'
+                    : 'text-[#B3B3AF] hover:text-[#F5F5F4]'
+                }`}
+              >
+                {l.label}
+              </Link>
+            </Fragment>
           ))}
         </nav>
 
@@ -73,6 +80,7 @@ export default function MarketingNav() {
         <button
           type="button"
           onClick={() => setOpenPath(open ? null : pathname)}
+          ref={menuButton}
           aria-expanded={open}
           aria-controls="marketing-mobile-nav"
           aria-label={open ? 'Close navigation menu' : 'Open navigation menu'}
@@ -85,21 +93,23 @@ export default function MarketingNav() {
       {open && (
         <div
           id="marketing-mobile-nav"
-          className="border-t border-white/[0.11] bg-[#050505] lg:hidden"
+          className="max-h-[calc(100dvh-4rem)] overflow-y-auto border-t border-white/[0.11] bg-[#050505] lg:hidden"
         >
           <nav aria-label="Mobile" className="mkt-container flex flex-col py-4">
             {MARKETING_LINKS.map((l) => (
-              <Link
-                key={l.to}
-                to={l.to}
-                aria-current={isActive(l.to) ? 'page' : undefined}
-                onClick={() => setOpenPath(null)}
-                className={`border-b border-white/[0.08] py-3.5 text-base font-medium transition-colors ${
-                  isActive(l.to) ? 'text-[#FFFFFF]' : 'text-[#C8C8C4] hover:text-[#F5F5F4]'
-                }`}
-              >
-                {l.label}
-              </Link>
+              <Fragment key={l.to}>
+                {l.to === '/docs' && <DeployMenu mobile onNavigate={() => setOpenPath(null)} />}
+                <Link
+                  to={l.to}
+                  aria-current={isActive(l.to) ? 'page' : undefined}
+                  onClick={() => setOpenPath(null)}
+                  className={`border-b border-white/[0.08] py-3.5 text-base font-medium transition-colors ${
+                    isActive(l.to) ? 'text-[#FFFFFF]' : 'text-[#C8C8C4] hover:text-[#F5F5F4]'
+                  }`}
+                >
+                  {l.label}
+                </Link>
+              </Fragment>
             ))}
 
             <div className="mt-4 flex flex-col gap-2.5 pt-2">

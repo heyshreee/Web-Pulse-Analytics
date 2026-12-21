@@ -592,8 +592,8 @@ async function run() {
     await page.getByRole('tabpanel').filter({ hasText: 'Headers:' }).waitFor();
     await page.getByRole('tab', { name: 'Live event feed' }).click();
     await page.locator('.mkt-feed-item').first().waitFor();
-    for (const guide of ['cloud', 'community']) {
-      await page.locator('#deployments a[href="/docs/deployment#' + guide + '"]').waitFor();
+    for (const guide of ['cloud', 'self-hosted']) {
+      await page.locator('#deployments a[href="/' + guide + '"]').waitFor();
     }
     const preview = page.locator('#preview');
     await preview.getByRole('button', { name: '7d', exact: true }).click();
