@@ -6,5 +6,5 @@
 - [x] 1.3 Provide localized navigation, content and section links.
 
 ## 2. Dashboard and verification
-- [ ] 2.1 Cover signed-in desktop and mobile documentation actions.
-- [ ] 2.2 Run workspace, browser, language and link checks locally.
+- [x] 2.1 Cover signed-in desktop and mobile documentation actions.
+- [x] 2.2 Run workspace, browser, language and link checks locally.
