@@ -28,10 +28,12 @@ if (!['community', 'cloud'].includes(EDITION)) {
 }
 
 const HOST = '127.0.0.1';
-const API_PORT = 3000;
-const V1_PORT = 5173;
-const MKT_PORT = 5174;
-const V2_PORT = 5175;
+// Keep the developer's dashboards and disposable accounts running during acceptance.
+const offset = process.argv.includes('--alternate-ports') ? 200 : 0;
+const API_PORT = 3000 + offset;
+const V1_PORT = 5173 + offset;
+const MKT_PORT = 5174 + offset;
+const V2_PORT = 5175 + offset;
 const API_URL = `http://${HOST}:${API_PORT}`;
 const V1_URL = `http://${HOST}:${V1_PORT}`;
 const MKT_URL = `http://${HOST}:${MKT_PORT}`;
@@ -75,7 +77,7 @@ async function startVite(workspace, port, tempDir) {
           ([key]) => !/^(RAZORPAY_|SUPABASE_|RESEND_|JWT_SECRET|WP_TEST_CHECKOUT_FILE)/.test(key),
         ),
       ),
-      NODE_OPTIONS: '--max-old-space-size=768',
+      NODE_OPTIONS: '--max-old-space-size=480',
       GOMAXPROCS: '1',
       GOMEMLIMIT: '96MiB',
       VITE_API_URL: `${API_URL}/api`,
@@ -120,6 +122,7 @@ async function checkOverflow(page, label) {
 }
 
 async function run() {
+  const realFetch = globalThis.fetch;
   const checkoutFile = process.env.WP_TEST_CHECKOUT_FILE;
   const { chromium } = loadPlaywright();
 
@@ -155,7 +158,12 @@ async function run() {
     // 3. Independent local tracked website
     const trackedPort = await freePort();
     const trackedOrigin = `http://${HOST}:${trackedPort}`;
+    let verificationFile;
     trackedSite = createHttpServer((req, res) => {
+      if (verificationFile && req.url === new URL(verificationFile.url).pathname) {
+        res.writeHead(200, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' });
+        return res.end(verificationFile.content);
+      }
       const path = req.url === '/pricing' ? '/pricing' : req.url === '/docs' ? '/docs' : '/';
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
       res.end(`<!doctype html><html><head><title>Tracked Fixture ${path}</title>
@@ -236,11 +244,8 @@ async function run() {
     await waitForHttp(`${API_URL}/health`);
     record('Isolated backend + DB + PostgREST startup', true, `${EDITION} on :${API_PORT}`);
 
-    // 5. Start Vite dev servers sequentially
+    // Start only the frontend needed for each journey to bound peak memory.
     viteMkt = await startVite('packages/marketing', MKT_PORT, tempDir);
-    viteV1 = await startVite('packages/web-v1', V1_PORT, tempDir);
-    viteV2 = await startVite('packages/web-v2', V2_PORT, tempDir);
-    record('Vite frontends startup', true, '5173 (v1), 5174 (marketing), 5175 (v2)');
 
     // 6. Launch Chrome
     browser = await chromium.launch({
@@ -494,13 +499,13 @@ async function run() {
                 line.right <= Math.min(frame.right, innerWidth) + 2 && line.width >= frame.width - 60;
             });
           }
-          const state = await page.evaluate(() => {
+          const state = await page.evaluate((betaOrigin) => {
             const root = document.documentElement,
               style = getComputedStyle(root);
             return {
               dark: root.classList.contains('dark'),
               theme: localStorage.getItem('theme'),
-              bg: style.getPropertyValue(location.port === '5175' ? '--background' : '--wp-bg-canvas').trim(),
+              bg: style.getPropertyValue(location.origin === betaOrigin ? '--background' : '--wp-bg-canvas').trim(),
               focus: document.activeElement.tagName,
               text: document.body.innerText.length,
               clipped: [...document.querySelectorAll('input,button,select,table,canvas,[role=img]')]
@@ -522,7 +527,7 @@ async function run() {
                 })
                 .map((el) => el.tagName),
             };
-          });
+          }, V2_URL);
           assert.ok(state.text > 30);
           assert.equal(page.url(), expectedUrl);
           assert.doesNotMatch(
@@ -580,9 +585,14 @@ async function run() {
     checkRoute(
       page.url(),
       MKT_URL + '/',
-      await page.getByRole('heading', { name: /Understand your traffic/i }).isVisible(),
-      await page.getByText('Live demo', { exact: true }).first().isVisible(),
+      await page.getByRole('heading', { name: /Your analytics\.\s*Your infrastructure\.\s*Your choice\./i }).isVisible(),
+      await page.getByRole('link', { name: 'Explore Self-Hosting' }).first().isVisible(),
     );
+    const diagram = page.getByRole('figure');
+    await diagram.getByRole('button', { name: 'Self-Hosted' }).click();
+    await diagram.getByText('Your PostgreSQL database', { exact: true }).waitFor();
+    await diagram.getByRole('button', { name: 'Cloud' }).click();
+    await diagram.getByText('WebPulse Cloud API', { exact: true }).waitFor();
     record('Marketing homepage', true, await page.title());
 
     await page.goto(`${MKT_URL}/pricing`, { waitUntil: 'networkidle' });
@@ -611,11 +621,11 @@ async function run() {
     const password = 'StrongTestPassword123!';
     const newPassword = 'UpdatedTestPassword456!';
 
-    await page.goto(`${V1_URL}/register`, { waitUntil: 'networkidle' });
-    // No remaining journey uses the marketing server. Release its Vite
-    // process before loading either dashboard on memory-constrained hosts.
+    await page.goto('about:blank');
     killProc(viteMkt);
     viteMkt = null;
+    viteV1 = await startVite('packages/web-v1', V1_PORT, tempDir);
+    await page.goto(`${V1_URL}/register`, { waitUntil: 'networkidle' });
     await responsive('register', false);
     await page.fill('input[name="name"], input[placeholder*="name" i], input[type="text"]', 'Browser Tester');
     await page.fill('input[type="email"]', email);
@@ -721,11 +731,13 @@ async function run() {
     assert.equal((await rows('select id from project_origins where project_id=$1', projectId)).length, 1);
     record('projects', true);
     await page.waitForLoadState('networkidle');
-    // Verify ownership in DB so strict/auto tracking accepts fixture origin
-    await dbPool.query(
-      `UPDATE project_origins SET status='verified', verified_at=now() WHERE project_id=$1`,
-      [projectId],
-    );
+    const [origin] = await api(path + '/origins');
+    assert.equal(origin.origin, trackedOrigin);
+    verificationFile = origin.instructions.file;
+    assert.equal(new URL(verificationFile.url).origin, trackedOrigin);
+    await api(path + '/origins/' + origin.id + '/verify', 200, { method: 'file' });
+    verificationFile = undefined;
+    assert.equal((await api(path + '/origins'))[0].status, 'verified');
 
     // --- Visit Tracked Website in Independent Browser Context ---
     const waitUntil = async (predicate) => {
@@ -811,6 +823,8 @@ async function run() {
     const memberEmail = 'member-' + EDITION + '@example.test';
     const invitation = { email: memberEmail, role: 'viewer' };
     const members = path + '/members';
+    viteV2 = await startVite('packages/web-v2', V2_PORT, tempDir);
+    record('Vite frontends startup', true, `${V1_PORT} (v1), ${MKT_PORT} (marketing), ${V2_PORT} (v2)`);
     const beta = V2_URL + '/dashboard';
     if (IS_CLOUD) {
       assert.equal((await api(members, 403, invitation)).code, 'TEAM_LIMIT_REACHED');
@@ -840,6 +854,7 @@ async function run() {
             else assert.doesNotMatch(await response.text(), /browser-one/i);
           };
           await hostedCheckout({
+            v1Url: V1_URL,
             page,
             go,
             button,
@@ -899,6 +914,11 @@ async function run() {
     ];
     for (const [route, heading, content] of routes) {
       await go(V1_URL + route);
+      // The browser has left Beta. Release its optimizer before the V1 layout matrix.
+      if (viteV2) {
+        killProc(viteV2);
+        viteV2 = null;
+      }
       const validate = async () => {
         if (route === '/dashboard') await total(3);
         checkRoute(
@@ -1077,6 +1097,7 @@ async function run() {
     record('logout', true);
     if (audit) record('accessibility', audit.finish());
   } finally {
+    globalThis.fetch = realFetch;
     if (browser) await browser.close().catch(() => {});
     killProc(viteV2);
     killProc(viteV1);
