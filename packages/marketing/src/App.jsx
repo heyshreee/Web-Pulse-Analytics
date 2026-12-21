@@ -9,6 +9,7 @@ import './App.css';
 
 // Lazy-loaded marketing pages
 const Landing = lazy(() => import('./pages/Landing'));
+const Deployment = lazy(() => import('./pages/Deployment'));
 const Pricing = lazy(() => import('./pages/Pricing'));
 const Blog = lazy(() => import('./pages/Blog'));
 const Legal = lazy(() => import('./pages/Legal'));
@@ -70,6 +71,8 @@ function App() {
                         <Routes>
                             {/* Canonical Marketing Routes */}
                             <Route path="/" element={<Landing />} />
+                            <Route path="/cloud" element={<Deployment />} />
+                            <Route path="/self-hosted" element={<Deployment selfHosted />} />
                             <Route path="/pricing" element={<Pricing />} />
                             <Route path="/features" element={<Features />} />
                             <Route path="/blog" element={<Blog />} />
