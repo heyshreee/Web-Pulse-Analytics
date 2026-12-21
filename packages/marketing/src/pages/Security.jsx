@@ -1,3 +1,4 @@
+import { documentationUrl } from '@webpulse/utilities';
 import { getCanonicalAppUrl } from '../utils/urls';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -1056,7 +1057,7 @@ Missing CSRF header  ->  403 on state-changing API routes`}
                                     analytics projects isolated.
                                 </p>
                                 <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
-                                    <Link to="/docs/security" className="mkt-btn mkt-btn-primary mkt-btn-lg">
+                                    <Link to={documentationUrl('/docs/security')} className="mkt-btn mkt-btn-primary mkt-btn-lg">
                                         Read the docs <ArrowRight className="h-4 w-4" aria-hidden="true" />
                                     </Link>
                                     <Link to="/dashboard" className="mkt-btn mkt-btn-secondary mkt-btn-lg">

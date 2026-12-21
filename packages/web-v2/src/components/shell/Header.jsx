@@ -1,3 +1,4 @@
+import { documentationUrl } from '@webpulse/utilities';
 import { useDeployment } from '../../context/deployment';
 import { useState, useRef } from 'react';
 import { useLocation, Link, useNavigate } from 'react-router-dom';
@@ -56,7 +57,6 @@ export default function Header({
   const avatarRef = useRef(null);
 
   const isMac = typeof navigator !== 'undefined' && /Mac|iPod|iPhone|iPad/.test(navigator.userAgent || '');
-  const marketingUrl = getCanonicalAppUrl('marketing');
   const v1Url = getCanonicalAppUrl('v1');
 
   const initials = user?.name
@@ -141,7 +141,7 @@ export default function Header({
         </button>
 
         <a
-          href={`${marketingUrl}/docs`}
+          href={documentationUrl()}
           target="_blank"
           rel="noopener noreferrer"
           className="icon-btn"
@@ -252,7 +252,7 @@ export default function Header({
             icon="book"
             onClick={() => {
               setUserMenuOpen(false);
-              window.open(`${marketingUrl}/docs`, '_blank', 'noopener,noreferrer');
+              window.open(documentationUrl(), '_blank', 'noopener,noreferrer');
             }}
           >
             Help & docs

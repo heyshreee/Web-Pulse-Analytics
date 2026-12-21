@@ -7,6 +7,12 @@ import {
   TRUSTED_HOSTS,
 } from '@webpulse/constants';
 
+/** Map a WebPulse docs route to its public destination, keeping article anchors. */
+export function documentationUrl(route = '/docs') {
+  const path = route.replace(/^\/docs\/?(?=[?#]|$)/, '/');
+  return 'https://www.docs.webpulseanalytics.tech' + path;
+}
+
 const DOMAIN_HOST_REGEX =
   /^([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i;
 const IPV4_REGEX = /^(\d{1,3}\.){3}\d{1,3}$/;

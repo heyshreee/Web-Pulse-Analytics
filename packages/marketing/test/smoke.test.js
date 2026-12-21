@@ -102,7 +102,7 @@ describe('Marketing Site Smoke & Contract Tests', () => {
     expect(MARKETING_LINKS.map((l) => l.to)).toEqual([
       '/features',
       '/integrations',
-      '/docs',
+      'https://www.docs.webpulseanalytics.tech/',
       '/pricing',
       '/blog',
     ]);

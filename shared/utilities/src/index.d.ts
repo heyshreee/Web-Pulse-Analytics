@@ -103,3 +103,5 @@ export declare function mountLocalTracker(options?: {
 }): boolean;
 
 export declare function addWebPulseSources(input?: string, sources?: { script?: string; connect?: string }): { policy?: string; error?: string };
+
+export declare function documentationUrl(route?: string): string;

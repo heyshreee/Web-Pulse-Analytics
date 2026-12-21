@@ -1,3 +1,4 @@
+import { documentationUrl } from '@webpulse/utilities';
 import { useEffect } from 'react';
 import { CANONICAL_DOMAINS } from '@webpulse/constants';
 import { Link } from 'react-router-dom';
@@ -13,7 +14,7 @@ const cloud = {
   path: '/cloud',
   headline: 'Track your site. We’ll run the servers.',
   summary: 'Start free on Nano. WebPulse hosts the dashboard, API and PostgreSQL database and handles updates for you.',
-  guide: '/docs/deployment#cloud',
+  guide: documentationUrl('/docs/deployment#cloud'),
   action: 'Cloud setup guide',
   steps: [
     ['Create a project', 'Sign in to the V1 dashboard, create a project and verify the website origin where your tracker will run.'],
@@ -27,7 +28,7 @@ const community = {
   path: '/self-hosted',
   headline: 'Run WebPulse on your own server.',
   summary: 'Keep your analytics in your own PostgreSQL database. You control access, backups and upgrades. No WebPulse subscription is required.',
-  guide: '/docs/deployment#community',
+  guide: documentationUrl('/docs/deployment#community'),
   action: 'Installation guide',
   steps: [
     ['Prepare a private host', 'Install Docker Compose v2 and check out the repository. Reserve local ports 3000, 5173–5175 and 8080. The full stack includes PostgreSQL 17, PostgREST and a private gateway.'],
@@ -127,7 +128,7 @@ export default function Deployment({ selfHosted = false }) {
               <div className="flex flex-wrap gap-6">
                 <a className="mkt-link" href={REPO_URL + '/blob/main/docs/deployment/community.md'}>Base Compose setup</a>
                 <a className="mkt-link" href={REPO_URL + '/blob/main/docs/backup-restore.md'}>Backup and restore</a>
-                <Link className="mkt-link" to="/docs/deployment#manual-testing">Test your instance</Link>
+                <Link className="mkt-link" to={documentationUrl('/docs/deployment#manual-testing')}>Test your instance</Link>
               </div>
             </>
           ) : <CloudPlans billing={billing} />}

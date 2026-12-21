@@ -1,3 +1,4 @@
+import { documentationUrl } from '@webpulse/utilities';
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -5,7 +6,6 @@ import {
 } from 'lucide-react';
 import CodeBlock from './CodeBlock';
 import { docsContent } from './docsContent';
-import { getCanonicalAppUrl } from '../../utils/urls';
 
 const Inline = ({ text }) => {
     const parts = String(text).split(/(\*\*[^*]+\*\*|`[^`]+`)/g).filter(Boolean);
@@ -150,12 +150,11 @@ export default function DocPage({ slug }) {
     useEffect(() => {
         if (slug !== 'deployment' || !page) return;
         const title = page.title + ' | WebPulse Docs';
-        const url = getCanonicalAppUrl('marketing') + '/docs/deployment';
+        const url = documentationUrl('/docs/deployment');
         const previousTitle = document.title;
         document.title = title;
         const restore = [];
         for (const [selector, value] of [
-            ['link[rel="canonical"]', url],
             ['meta[name="description"]', page.description],
             ['meta[property="og:title"]', title],
             ['meta[property="og:description"]', page.description],
@@ -180,7 +179,7 @@ export default function DocPage({ slug }) {
         return (
             <div className="pt-8">
                 <p className="text-[#B3B3AF]">This documentation page hasn&apos;t been written yet.</p>
-                <Link to="/docs" className="mkt-link mt-4 inline-flex items-center gap-1">
+                <Link to={documentationUrl()} className="mkt-link mt-4 inline-flex items-center gap-1">
                     <BookMarked className="h-4 w-4" aria-hidden="true" /> Back to documentation
                 </Link>
             </div>
@@ -219,7 +218,7 @@ export default function DocPage({ slug }) {
             ))}
 
             <div className="mt-16 border-t border-white/[0.07] pt-8">
-                <Link to="/docs" className="mkt-link inline-flex items-center gap-1.5">
+                <Link to={documentationUrl()} className="mkt-link inline-flex items-center gap-1.5">
                     <BookMarked className="h-4 w-4" aria-hidden="true" /> Back to documentation home
                 </Link>
             </div>

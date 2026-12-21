@@ -1,3 +1,4 @@
+import { documentationUrl } from '@webpulse/utilities';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -171,25 +172,25 @@ const docLinks = [
     {
         title: 'Getting started',
         description: 'Install the tracker, add your tracking ID, and confirm your first page view.',
-        to: '/docs/getting-started',
+        to: documentationUrl('/docs/getting-started'),
         icon: BookOpen,
     },
     {
         title: 'Custom events',
         description: 'Define the events and properties that answer real product questions.',
-        to: '/docs/tracking/events',
+        to: documentationUrl('/docs/tracking/events'),
         icon: Activity,
     },
     {
         title: 'API reference',
         description: 'Send events and query analytics from your own backend or service.',
-        to: '/docs/api',
+        to: documentationUrl('/docs/api'),
         icon: Code2,
     },
     {
         title: 'Security guide',
         description: 'Keep secrets server-side, restrict origins, and understand tracking IDs.',
-        to: '/docs/security',
+        to: documentationUrl('/docs/security'),
         icon: ShieldCheck,
     },
 ];
