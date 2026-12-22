@@ -96,6 +96,23 @@ test('Cloud status contracts match runtime table names and SQL operations', () =
   }
 });
 
+test('Platform daily monitoring contracts stay isolated from customer status tables', () => {
+  const declarations = readFileSync(resolve(pkgRoot, 'src/database.d.ts'), 'utf8');
+  const index = readFileSync(resolve(pkgRoot, 'src/index.d.ts'), 'utf8');
+  const names = SUPABASE_TABLE_NAMES.filter(table => table.startsWith('platform_'));
+  assert.deepEqual(names, [
+    'platform_alert_outbox',
+    'platform_alert_state',
+    'platform_daily_checks',
+    'platform_daily_runs',
+    'platform_daily_services',
+  ]);
+  for (const name of names) {
+    assert.ok(index.includes("'" + name + "'"), name);
+    assert.match(declarations, new RegExp(`\\b${name}:\\s*\\{`), name);
+  }
+});
+
 test('tsconfig.json and check-types script validate cleanly', async () => {
   const tsconfig = JSON.parse(readFileSync(resolve(pkgRoot, 'tsconfig.json'), 'utf8'));
   assert.equal(tsconfig.compilerOptions.strict, true);

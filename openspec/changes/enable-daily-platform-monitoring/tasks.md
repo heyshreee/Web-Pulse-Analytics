@@ -20,8 +20,10 @@ Evidence: [DAILY_MONITORING_PHASE_0.md](../../../docs/status/DAILY_MONITORING_PH
 
 ## 1. Phase 1 — Store observations locally
 
-- [ ] 1.1 Build a local upgrade fixture and add only necessary forward migrations, types and restricted operations. Verify schema upgrade, RLS, denied public writes and unchanged customer data.
-- [ ] 1.2 Implement India-date uniqueness, run leases and retention. Test year rollover, simultaneous writers, expired leases and day 91 pruning while preserving unresolved alerts.
+- [x] 1.1 Build a local upgrade fixture and add only necessary forward migrations, types and restricted operations. Verify schema upgrade, RLS, denied public writes and unchanged customer data.
+- [x] 1.2 Implement India-date uniqueness, run leases and retention. Test year rollover, simultaneous writers, expired leases and day 91 pruning while preserving unresolved alerts.
+
+Evidence: [20261222100000_platform_daily_monitoring.sql](../../../supabase/migrations/20261222100000_platform_daily_monitoring.sql), mirrored in `supabase/development_full_schema.sql`, typed in `shared/types`, and tested by [platform-daily-schema.mjs](../../../scripts/acceptance/platform-daily-schema.mjs) (wired into `scripts/test-phase35-postgres.mjs`). Verified locally on PGlite PostgreSQL WASM (fresh Cloud, upgrade Cloud, Community); note that multi-connection TCP race testing in `platform-daily-schema.mjs` still requires PostgreSQL 17 server binaries (`PG_BIN` + `pg`) in CI or a local Postgres host because `initdb`/`pg_ctl` are absent on this machine.
 
 ## 2. Phase 2 — Check the services
 

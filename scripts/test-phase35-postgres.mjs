@@ -8,6 +8,7 @@ import { randomBytes } from 'node:crypto';
 import { createServer } from 'node:net';
 import './acceptance/local-environment.mjs';
 import { testStatusSchema } from './acceptance/status-schema.mjs';
+import { testPlatformDailySchema } from './acceptance/platform-daily-schema.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
@@ -132,6 +133,7 @@ test('disposable PostgreSQL', async (t) => {
                 read('migrations/20261222090400_status_postmortem.sql'),
                 read('migrations/20261222090500_status_domains.sql'),
                 read('migrations/20261222090600_status_regions.sql'),
+                read('migrations/20261222100000_platform_daily_monitoring.sql'),
               ];
       for (const [i, sql] of scripts.entries()) {
         if (name === 'upgrade' && i === 1) {
@@ -214,6 +216,7 @@ test('disposable PostgreSQL', async (t) => {
     });
   }
   await testStatusSchema(t, { community, cloud, upgrade });
+  await testPlatformDailySchema(t, { community, cloud, upgrade });
   await t.test('Cloud organization contracts match after upgrade and stay absent in Community', async () => {
     const catalog = async db => (await db.query(`
       select oid::regprocedure::text as signature, pg_get_functiondef(oid) as definition,
