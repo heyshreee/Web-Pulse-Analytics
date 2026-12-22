@@ -34,7 +34,7 @@ test('markup stays inert and uptime is weighted by check counts across UTC days'
   assert.match(html, /&lt;script&gt;not markup/);
   assert.match(html, /A &amp; B/);
   assert.ok(html.includes(encodeURIComponent('>𝐎</text>')));
-  assert.doesNotMatch(html, /<img src=x>|operator detail|url\(private\)/);
+  assert.doesNotMatch(html, /<img src=x>|operator detail|url\(private\)|class="platform"|mark\.png/);
   assert.match(html, /Raw uptime<\/small><strong>90\.00%/);
   assert.match(html, /Adjusted uptime<\/small><strong>100\.00%/);
 });
@@ -163,4 +163,27 @@ test('rate limiting cannot be evaded by changing forwarded headers', async (t) =
   await fetch(url);
   assert.equal((await fetch(url, { headers: { 'X-Forwarded-For': 'other' } })).status, 429);
   assert.equal(requests.length, 1);
+});
+
+test('platform reports prioritize incidents, disclose stale readings and preserve signed history', () => {
+  const stamp = '2026-12-22T08:30:00Z';
+  const data = {
+    summary: { name: 'WebPulse', status: 'partial_outage', last_observation_at: stamp },
+    components: { items: [{ id: 'api', name: 'API & data', status: 'partial_outage', last_observation_at: stamp }] },
+    incidents: { items: [
+      { component_ids: ['api'], title: 'Latest <notice>', started_at: stamp },
+      { component_ids: [], title: 'Earlier report', started_at: stamp, resolved_at: stamp },
+    ] },
+    maintenance: { items: [] },
+    history: [],
+  };
+  const page = () => render(data, 'https://status.example.test/', true);
+  const html = page();
+  assert.match(html, /Partial outage[\s\S]*Latest &lt;notice&gt;[\s\S]*Current status[\s\S]*API &amp; data/);
+  assert.match(html, /History range[\s\S]*Incident history[\s\S]*Earlier report[\s\S]*Maintenance/);
+  assert.doesNotMatch(html, /All systems operational|api\.webpulseanalytics\.tech\/health/);
+  data.summary = { ...data.summary, status: 'operational', stale: true };
+  data.components.items[0].status = 'unknown';
+  assert.match(page(), /Status unknown[\s\S]*08:30 UTC[\s\S]*Stale observations/);
+  assert.doesNotMatch(page(), /All systems operational/);
 });

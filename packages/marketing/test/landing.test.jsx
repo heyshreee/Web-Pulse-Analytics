@@ -22,6 +22,7 @@ test('landing page offers both deployment guides directly after the dashboard de
   expect(html).toContain('href="https://www.docs.webpulseanalytics.tech/"');
   expect(html).toContain('href="https://www.docs.webpulseanalytics.tech/docs/getting-started#quick-start"');
   expect(html).not.toContain('href="/docs');
+  expect(html.split('<footer')[1]).toMatch(/href="https:\/\/status\.webpulseanalytics\.tech\/"[^>]*>Status<\/a>/);
   expect(html).toContain('Ingestion probe');
   const section = html.split('<section id="deployments"')[1].split('</section>')[0];
   expect(section.match(/<article /g)).toHaveLength(2);
