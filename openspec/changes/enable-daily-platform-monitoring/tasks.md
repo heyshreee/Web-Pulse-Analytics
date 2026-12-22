@@ -41,8 +41,10 @@ Evidence: [20261222100100_platform_daily_scheduler.sql](../../../supabase/migrat
 
 ## 4. Phase 4 — Calculate daily history
 
-- [ ] 4.1 Implement a bounded public read with 90 dates per service. Test coverage, eligibility, maintenance, pre-enrollment dates and zero denominators against the spec examples.
-- [ ] 4.2 Verify sanitized output and fallback during database failure. Confirm the existing signed outage, on-demand checks and customer history remain intact.
+- [x] 4.1 Implement a bounded public read with 90 dates per service. Test coverage, eligibility, maintenance, pre-enrollment dates and zero denominators against the spec examples.
+- [x] 4.2 Verify sanitized output and fallback during database failure. Confirm the existing signed outage, on-demand checks and customer history remain intact.
+
+Evidence: [20261222100200_platform_daily_history.sql](../../../supabase/migrations/20261222100200_platform_daily_history.sql), [daily-history.js](../../../packages/status-web/src/daily-history.js), and [daily-history.test.js](../../../packages/status-web/tests/daily-history.test.js). Verified in PGlite (exact 90 IST dates, `9/10` = `90%`, `10/12` coverage, `2` gaps, `78` earlier unobserved, maintenance exclusion, zero denominators, `pending`/`missing` boundary) and `status-web` tests (10/10 passed). Disabled by default (`WP_DAILY_HISTORY_ENABLED` unset).
 
 ## 5. Phase 5 — Notify operators
 

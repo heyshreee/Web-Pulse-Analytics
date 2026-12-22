@@ -51,7 +51,7 @@ export function gateway(options) {
   return createServer({ maxHeaderSize: 8192, requestTimeout: 10000 }, handler(options));
 }
 
-export function handler({ api = undefined, site, platform = undefined, custom = false, limit = 90,
+export function handler({ api = undefined, site, platform = undefined, dailyHistory = undefined, custom = false, limit = 90,
   clientAddress = (req) => req.socket.remoteAddress }) {
   const upstream = api || !platform ? origin(api) : null,
     local = origin(site);
@@ -156,9 +156,10 @@ export function handler({ api = undefined, site, platform = undefined, custom = 
     if (platform && (req.url === '/' || req.url === '/api/v1/platform/status')) {
       try {
         const data = await platform();
+        const daily = dailyHistory ? await dailyHistory().catch(() => ({ available: false, stale: false, services: [] })) : null;
         if (req.url === '/') return document(data, '/');
         res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-        return res.end(JSON.stringify({ success: true, data }));
+        return res.end(JSON.stringify({ success: true, data: daily ? { ...data, daily } : data }));
       } catch {
         return fail(503);
       }
