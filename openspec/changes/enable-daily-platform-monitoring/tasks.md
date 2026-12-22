@@ -69,8 +69,10 @@ Evidence: Full 91-day local simulation passed on PGlite PostgreSQL WASM + loopba
 
 ## 8. Phase 8 — Rehearse and stop
 
-- [ ] 8.1 Rehearse disablement and rollback locally. Verify the current status page works without the new history source and no data is deleted.
-- [ ] 8.2 Deliver a release checklist covering backup, free-plan eligibility, account headroom, scheduler timezone, controlled email verification and independent monitoring limitations. Run strict OpenSpec validation and list unresolved blockers.
+- [x] 8.1 Rehearse disablement and rollback locally. Verify the current status page works without the new history source and no data is deleted.
+- [x] 8.2 Deliver a release checklist covering backup, free-plan eligibility, account headroom, scheduler timezone, controlled email verification and independent monitoring limitations. Run strict OpenSpec validation and list unresolved blockers.
+
+Evidence: [DAILY_MONITORING_REPORT.md](../../../docs/status/DAILY_MONITORING_REPORT.md) contains the full beginner-friendly implementation report, local rollback rehearsal results (`266` rows preserved, existing status page intact), production readiness checklist, and unresolved blockers. Strict OpenSpec validation passed (`valid: true`, `0` issues). No production changes, pushes, merges, deployments, or real emails were performed.
 
 ## Workflow follow-up
 
