@@ -24,6 +24,7 @@ const EXPECTED_WORKSPACES = [
   { dir: 'packages/marketing', name: 'webpulse-marketing' },
   { dir: 'packages/server', name: '@webpulse/server' },
   { dir: 'packages/status-worker', name: '@webpulse/status-worker' },
+  { dir: 'packages/status-web', name: '@webpulse/status-web' },
   { dir: 'packages/tracker', name: '@webpulse/tracker' },
   { dir: 'shared/types', name: '@webpulse/types' },
   { dir: 'shared/constants', name: '@webpulse/constants' },

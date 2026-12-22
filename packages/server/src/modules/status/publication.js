@@ -4,6 +4,15 @@ import { success } from '../../utils/ApiResponse.js';
 import { isUuid } from '../../utils/uuid.js';
 import { call, check, fields, slug } from './api.js';
 
+export const publicSite = asyncHandler(async (req, res) => {
+  if (!slug(req.params.slug)) throw AppError.notFound('Status resource unavailable');
+  check(req.body === undefined && Object.keys(req.query).length <= 1);
+  fields(req.query, { components: isUuid, incidents: isUuid, maintenance: isUuid });
+  const data = await call('status_site', { p_slug: req.params.slug, p_data: req.query });
+  res.set('Cache-Control', 'private, no-cache, must-revalidate');
+  success(res, data);
+});
+
 const pagination = {
   limit: (value) => typeof value === 'string' && /^([1-9][0-9]?|100)$/.test(value),
   cursor: isUuid,

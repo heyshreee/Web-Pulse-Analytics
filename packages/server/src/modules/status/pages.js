@@ -3,15 +3,17 @@ import { isUuid } from '../../utils/uuid.js';
 import { bool, endpoint, integer, slug, text } from './api.js';
 
 const router = Router();
-const handle = endpoint.bind(null, 'status_pages_api');
+const handle = endpoint.bind(null, 'status_branding');
 const organization = { organizationId: isUuid };
 const page = {
   name: text(100),
+  monogram: (value) => typeof value === 'string' && /^[A-Z0-9]{0,3}$/.test(value),
   slug,
   color: (value) => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value),
 };
 const component = { name: text(100), visible: bool, position: integer(0, 10000) };
 
+router.get('/workspaces', endpoint('status_workspaces', 'workspace.list'));
 router.get('/pages', handle('page.list', organization, ['organizationId']));
 router.post('/pages', handle('page.create', { ...organization, ...page }, ['organizationId', 'name', 'slug']));
 router.get('/pages/:id', handle('page.get'));

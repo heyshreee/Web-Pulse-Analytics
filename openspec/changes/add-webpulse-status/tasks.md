@@ -1,6 +1,6 @@
 # Tasks
 
-Phases 0 through 2 are complete locally. See the [Phase 1 verification report](../../../docs/status/PHASE_1.md) and [Phase 2 results and worker runbook](../../../docs/status/PHASE_2.md). Treat each later phase as a separate implementation and review milestone. Record changed files, checks, failures, untested flows and remaining work at each exit. Stop on unresolved security or data-integrity defects. The [architecture](../../../docs/status/ARCHITECTURE.md) contains the proposed contracts and approval gates.
+Phases 0 through 3 are complete locally. See the [Phase 1 verification report](../../../docs/status/PHASE_1.md), [worker runbook](../../../docs/status/PHASE_2.md) and [customer pages verification guide](../../../docs/status/PHASE_3.md). Treat each later phase as a separate implementation and review milestone. Record changed files, checks, failures, untested flows and remaining work at each exit. Stop on unresolved security or data-integrity defects. The [architecture](../../../docs/status/ARCHITECTURE.md) contains the proposed contracts and approval gates.
 
 ## 0. Repository audit and architecture
 
@@ -33,12 +33,12 @@ Phases 0 through 2 are complete locally. See the [Phase 1 verification report](.
 
 ## 3. Customer pages and public website
 
-- [ ] 3.1 Add the standalone public workspace and narrow same-origin gateway. Verify workspace and container builds, cookie stripping, rate limits, untrusted origin rejection and absence of database credentials.
-- [ ] 3.2 Render branding, metadata, component and overall health, history, updates and maintenance. Test stale, empty and withdrawn pages through populated caches and check keyboard access, contrast, both themes and mobile layout.
-- [ ] 3.3 Add the V1 organization selector, overview, pages, appearance, settings, component and monitor controls. Verify private creation, ownership proof, allowed intervals, publication and withdrawal in a local browser.
-- [ ] 3.4 Add manual incident and maintenance management in V1. Verify public and internal text separation and preserve existing login, project, billing and analytics navigation.
-- [ ] 3.5 Implement the equivalent workflows within V2's own shell and client. Verify Beta denial, Community behavior, organization switching and the same publication journey independently.
-- [ ] 3.6 Document customer setup and visibility controls. Follow the guide against a clean fixture and run dashboard, marketing, tracker and public-site regressions.
+- [x] 3.1 Add the standalone public workspace and narrow same-origin gateway. Verify workspace and container builds, cookie stripping, rate limits, untrusted origin rejection and absence of database credentials.
+- [x] 3.2 Render branding, metadata, component and overall health, history, updates and maintenance. Test stale, empty and withdrawn pages through populated caches and check keyboard access, contrast, both themes and mobile layout.
+- [x] 3.3 Add the V1 organization selector, overview, pages, appearance, settings, component and monitor controls. Verify private creation, ownership proof, allowed intervals, publication and withdrawal in a local browser.
+- [x] 3.4 Add manual incident and maintenance management in V1. Verify public and internal text separation and preserve existing login, project, billing and analytics navigation.
+- [x] 3.5 Implement the equivalent workflows within V2's own shell and client. Verify Beta denial, Community behavior, organization switching and the same publication journey independently.
+- [x] 3.6 Document customer setup and visibility controls. Follow the guide against a clean fixture and run dashboard, marketing, tracker and public-site regressions.
 
 ## 4. WebPulse platform status
 

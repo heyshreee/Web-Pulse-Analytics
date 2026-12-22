@@ -84,6 +84,7 @@ export interface Database {
         Row: {
           id: string; organization_id: string; name: string; slug: string; color: string | null;
           published: boolean; revision: number; created_at: string; archived_at: string | null;
+          monogram: string | null;
         };
         Insert: Pick<Database['public']['Tables']['status_pages']['Row'], 'organization_id' | 'name' | 'slug'> & Partial<Database['public']['Tables']['status_pages']['Row']>;
         Update: Partial<Database['public']['Tables']['status_pages']['Row']>;
@@ -2026,12 +2027,15 @@ export interface Database {
         Args: { p_incident: string | null; p_maintenance: string | null };
         Returns: boolean;
       };
+      status_site: { Args: { p_slug: string; p_data: Json }; Returns: Json };
       status_snapshot: Database['public']['Functions']['status_public_api'];
       status_public_api: {
         Args: { p_slug: string; p_section: 'summary' | 'components' | 'history' | 'incidents' | 'maintenance';
           p_limit: number; p_cursor: string | null };
         Returns: Json;
       };
+      status_workspaces: Database['public']['Functions']['status_pages_api'];
+      status_branding: Database['public']['Functions']['status_pages_api'];
       status_pages_api: {
         Args: { p_actor: string; p_action: string; p_id: string | null; p_data: Json };
         Returns: Json;

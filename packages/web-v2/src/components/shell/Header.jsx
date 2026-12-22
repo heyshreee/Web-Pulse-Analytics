@@ -17,6 +17,7 @@ const ROUTE_NAMES = {
   '/dashboard/geography': 'Geography',
   '/dashboard/live': 'Live Activity',
   '/dashboard/alerts': 'Alerts',
+  '/dashboard/status': 'Status pages',
   '/dashboard/projects': 'Projects',
   '/dashboard/api-key': 'API Keys',
   '/dashboard/api-keys': 'API Keys',

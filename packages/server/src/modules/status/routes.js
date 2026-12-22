@@ -9,7 +9,7 @@ import AppError from '../../errors/AppError.js';
 import pages from './pages.js';
 import monitors from './monitors.js';
 import operations from './operations.js';
-import { publicRead } from './publication.js';
+import { publicRead, publicSite } from './publication.js';
 
 export const management = Router();
 export const publication = Router();
@@ -45,6 +45,7 @@ publication.use(
   }),
 );
 publication.get('/:slug', publicRead('summary'));
+publication.get('/:slug/site', publicSite);
 for (const section of ['components', 'incidents', 'maintenance', 'history']) {
   publication.get('/:slug/' + section, publicRead(section));
 }

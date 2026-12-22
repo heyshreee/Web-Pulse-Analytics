@@ -51,6 +51,14 @@ jobs:
       - name: Verify workspace structure & manifests
         run: node scripts/verify-workspace.js
 
+      - name: Verify customer status website
+        run: |
+          npm --workspace=@webpulse/status-web run lint
+          npm --workspace=@webpulse/status-web run typecheck
+          npm --workspace=@webpulse/status-web run build
+          npm --workspace=@webpulse/status-web test
+          docker build -t wp-status-web:local packages/status-web
+
       - name: Verify independent status worker
         run: |
           npm --workspace=@webpulse/status-worker run lint

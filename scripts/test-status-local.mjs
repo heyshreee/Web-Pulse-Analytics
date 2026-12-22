@@ -75,6 +75,11 @@ test('Status API through local PostgREST', async (t) => {
     return payload.data;
   }
   const draft = { organizationId: org, name: 'Services', slug: 'example' };
+  assert.deepEqual(await request('GET', 'workspaces'), [
+    { id: org, name: 'Test', role: 'owner', intervals: [60, 300] },
+  ]);
+  assert.deepEqual(await request('GET', 'workspaces', undefined, 200, outside), []);
+  await request('POST', 'pages', { ...draft, monogram: '<img>' }, 400);
   const page = await request('POST', 'pages', draft, 201);
   const path = 'pages/' + page.id;
   assert.equal(page.published, false);
@@ -242,7 +247,7 @@ test('Status API through local PostgREST', async (t) => {
     fetch(root + 'public/status/' + slug + suffix, {
       headers: etag ? { 'If-None-Match': etag, 'Cache-Control': 'max-age=0' } : {},
     });
-  for (const suffix of ['', '/components', '/maintenance', '/incidents', '/history']) {
+  for (const suffix of ['', '/components', '/maintenance', '/incidents', '/history', '/site']) {
     const draftRead = await visit(suffix);
     assert.equal(draftRead.status, 404);
     assert.deepEqual(await draftRead.json(), await (await visit(suffix, null, 'missing')).json());
@@ -279,6 +284,17 @@ test('Status API through local PostgREST', async (t) => {
   );
   assert.deepEqual(await read('/incidents'), published);
   assert.equal((await read('/components')).length, 1);
+  const site = await visit('/site');
+  assert.equal(site.status, 200);
+  const htmlData = (await site.json()).data;
+  assert.equal(htmlData.components.items.length, 1);
+  assert.equal(htmlData.incidents.items[0].updates[0].message, 'Checking');
+  assert.doesNotMatch(
+    JSON.stringify(htmlData),
+    /private text|private note|Hidden failure|internal_note|organization_id|target_url/,
+  );
+  assert.equal((await visit('/site?incidents=invalid')).status, 400);
+  assert.equal((await visit('/site?components=' + foreign.id)).status, 400);
   assert.equal((await visit('', tag)).status, 304);
   await db.query('update users set custom_limits=null where id=(select owner_id from organizations where id=$1)', [
     org,
@@ -297,6 +313,7 @@ test('Status API through local PostgREST', async (t) => {
   assert.equal((await visit('/incidents?limit=101')).status, 400);
   assert.equal((await visit('/components?cursor=' + foreign.id)).status, 400);
   await request('PATCH', path, { slug: 'renamed' });
+  assert.equal((await visit('/site', site.headers.get('etag'))).status, 404);
   assert.equal((await visit('', tag)).status, 404);
   const current = await visit('', null, 'renamed');
   assert.equal(current.status, 200);

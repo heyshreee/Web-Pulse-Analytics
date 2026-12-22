@@ -12,6 +12,7 @@
     "npm": ">=10.0.0"
   },
   "scripts": {
+    "start:status-web": "npm --workspace=@webpulse/status-web start",
     "start:status-worker": "npm --workspace=@webpulse/status-worker run start",
     "dev:v1": "npm --workspace=webpulse-v1 run dev",
     "dev:v2": "npm --workspace=webpulse-v2 run dev -- --port 5175",
