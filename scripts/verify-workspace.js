@@ -3,9 +3,9 @@
 
 /**
  * Verifies WebPulse Analytics npm workspace integrity:
- * - All 8 workspace packages exist with expected package names and non-empty scripts
+ * - All workspace packages exist with expected package names and non-empty scripts
  * - Root VERSION file matches root package.json version
- * - Root package-lock.json covers all 8 workspaces and no per-package lockfiles exist
+ * - Root package-lock.json covers all workspaces and no per-package lockfiles exist
  * - @webpulse/tracker has zero forbidden deps (React, Supabase, Node built-ins in browser SDK)
  * - Root package.json scripts reference real workspace package names and existing files
  *
@@ -23,6 +23,8 @@ const EXPECTED_WORKSPACES = [
   { dir: 'packages/web-v2', name: 'webpulse-v2' },
   { dir: 'packages/marketing', name: 'webpulse-marketing' },
   { dir: 'packages/server', name: '@webpulse/server' },
+  { dir: 'packages/status-worker', name: '@webpulse/status-worker' },
+  { dir: 'packages/status-web', name: '@webpulse/status-web' },
   { dir: 'packages/tracker', name: '@webpulse/tracker' },
   { dir: 'shared/types', name: '@webpulse/types' },
   { dir: 'shared/constants', name: '@webpulse/constants' },
@@ -123,7 +125,7 @@ function main() {
   const lockPkg = readJson(path.join(ROOT_DIR, 'package-lock.json'), 'package-lock.json', errors);
   const lockPackages = lockPkg && typeof lockPkg.packages === 'object' ? lockPkg.packages : null;
 
-  // 3. Verify all 8 workspace packages
+  // 3. Verify all workspace packages
   const actualWorkspaceNames = new Set();
   for (const ws of EXPECTED_WORKSPACES) {
     const pkgPath = path.join(ROOT_DIR, ws.dir, 'package.json');

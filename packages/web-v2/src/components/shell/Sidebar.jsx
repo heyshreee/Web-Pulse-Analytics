@@ -30,6 +30,7 @@ const NAV_GROUPS = [
     label: 'Monitoring',
     items: [
       { route: '/dashboard/live', label: 'Live Activity', icon: 'radio', live: true },
+      { route: '/dashboard/status', label: 'Status pages', icon: 'activity' },
       { route: '/dashboard/alerts', label: 'Alerts', icon: 'flag' }
     ]
   },
@@ -192,7 +193,9 @@ export default function Sidebar({ user, plan = 'free', onLogout }) {
               </button>
               {!isCollapsed && (
                 <div className="nav-group-items">
-                  {group.items.filter(item => cloud || item.route !== '/dashboard/billing').map((item) => {
+                  {group.items.filter(item => item.route === '/dashboard/status'
+                    ? cloud && user?.entitlements?.access?.v2_beta === true && user.entitlements.features?.status_pages === true
+                    : cloud || item.route !== '/dashboard/billing').map((item) => {
                     const isActive = item.end
                       ? location.pathname === item.route
                       : location.pathname.startsWith(item.route);

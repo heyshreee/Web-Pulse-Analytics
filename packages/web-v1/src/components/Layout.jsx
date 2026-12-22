@@ -260,6 +260,8 @@ export default function Layout() {
     const navItems = [
         { path: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
         { path: '/dashboard/projects', label: 'Projects', icon: Folder },
+        ...(cloud && user?.entitlements?.features?.status_pages === true && user.entitlements.access?.v1 === true
+            ? [{ path: '/dashboard/status', label: 'Status pages', icon: Activity }] : []),
         { path: '/dashboard/activity', label: 'Activity Log', icon: Activity },
         { path: '/dashboard/api-key', label: 'API Keys', icon: Key },
         ...(cloud ? [{ path: '/dashboard/billing', label: 'Billing', icon: CreditCard }] : []),

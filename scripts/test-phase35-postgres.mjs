@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { createServer } from 'node:net';
 import './acceptance/local-environment.mjs';
+import { testStatusSchema } from './acceptance/status-schema.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
@@ -113,6 +114,24 @@ test('disposable PostgreSQL', async (t) => {
                 read('migrations/20261219000001_server_access_permissions.sql'),
                 legacyRepair,
                 read('migrations/20261220070800_revoke_sessions_on_password_change.sql'),
+                read('migrations/20261220180000_cloud_organizations.sql'),
+                read('migrations/20261222060000_status_pages.sql'),
+                read('migrations/20261222060100_status_monitors.sql'),
+                read('migrations/20261222060200_status_operations.sql'),
+                read('migrations/20261222060300_status_publication.sql'),
+                read('migrations/20261222070000_status_worker.sql'),
+                read('migrations/20261222070100_status_scheduler.sql'),
+                read('migrations/20261222070200_status_check_history.sql'),
+                read('migrations/20261222070300_status_detection.sql'),
+                read('migrations/20261222070400_status_aggregates.sql'),
+                read('migrations/20261222080000_status_website.sql'),
+                read('migrations/20261222090000_status_delivery.sql'),
+                read('migrations/20261222090100_status_consent.sql'),
+                read('migrations/20261222090200_status_dispatch.sql'),
+                read('migrations/20261222090300_status_delivery_admin.sql'),
+                read('migrations/20261222090400_status_postmortem.sql'),
+                read('migrations/20261222090500_status_domains.sql'),
+                read('migrations/20261222090600_status_regions.sql'),
               ];
       for (const [i, sql] of scripts.entries()) {
         if (name === 'upgrade' && i === 1) {
@@ -194,6 +213,27 @@ test('disposable PostgreSQL', async (t) => {
       }
     });
   }
+  await testStatusSchema(t, { community, cloud, upgrade });
+  await t.test('Cloud organization contracts match after upgrade and stay absent in Community', async () => {
+    const catalog = async db => (await db.query(`
+      select oid::regprocedure::text as signature, pg_get_functiondef(oid) as definition,
+        has_function_privilege('service_role',oid,'EXECUTE') as service,
+        has_function_privilege('anon',oid,'EXECUTE') as anon,
+        has_function_privilege('authenticated',oid,'EXECUTE') as authenticated
+      from pg_proc where pronamespace='public'::regnamespace
+        and proname in ('list_organizations','manage_organization') order by proname
+    `)).rows;
+    assert.deepEqual(await catalog(community), []);
+    for (const table of ['organizations','organization_members','organization_projects']) {
+      assert.equal((await row(community, 'select to_regclass($1) as relation', 'public.' + table)).relation, null);
+    }
+    const installed = await catalog(cloud);
+    assert.equal(installed.length, 2);
+    assert.deepEqual(await catalog(upgrade), installed);
+    for (const fn of installed) {
+      assert.ok(fn.service && !fn.anon && !fn.authenticated, fn.signature);
+    }
+  });
   for (const [name, db] of Object.entries({ community, cloud, upgrade })) {
     await t.test(name + ' password change rolls back on failed revocation and preserves unrelated sessions', async () => {
       const client = await db.connect();

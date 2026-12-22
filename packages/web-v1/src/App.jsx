@@ -13,6 +13,7 @@ const ShareReport = lazy(() => import('./pages/ShareReport'));
 const Login = lazy(() => import('./pages/Login'));
 const Register = lazy(() => import('./pages/Register'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
+const Status = lazy(() => import('./pages/Status'));
 const Projects = lazy(() => import('./pages/Projects'));
 const ProjectDetail = lazy(() => import('./pages/ProjectDetail'));
 const ProjectActivity = lazy(() => import('./pages/ProjectActivity'));
@@ -151,6 +152,7 @@ function App() {
                                     }
                                 >
                                     <Route path="/dashboard" element={<Dashboard />} />
+                                    <Route path="/dashboard/status" element={deployment.cloud ? <Status /> : <Navigate to="/dashboard" replace />} />
                                     <Route path="/dashboard/projects" element={<Projects />} />
                                     <Route path="/dashboard/projects/:idOrName/:tab?" element={<ProjectDetail />} />
                                     <Route path="/dashboard/api-key" element={<APIKeys />} />

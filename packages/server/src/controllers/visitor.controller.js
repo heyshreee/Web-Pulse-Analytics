@@ -1,5 +1,6 @@
 import { CANONICAL_DOMAINS } from '@webpulse/constants';
 import { renderTrackerScript, isValidTrackingId } from '@webpulse/tracker';
+import { classifyHit } from '../utils/classifyHit.js';
 import { isSafeApiKey } from '@webpulse/utilities';
 import supabase from '../config/supabase.js';
 import { getHighAccuracyGeo } from '../services/geo.service.js';
@@ -1283,14 +1284,7 @@ export const trackEvent = asyncHandler(async (req, res) => {
         if (now - lastHit < 1000) return res.json({ success: true, ignored: 'DUPLICATE_HIT' });
     }
 
-    const normalizedEvent = typeof event === 'string' ? event.trim() : '';
-    const isPageView =
-        type === 'pageview' ||
-        normalizedEvent.toLowerCase() === 'page_view' ||
-        normalizedEvent.toLowerCase() === 'pageview' ||
-        (!type && !normalizedEvent);
-    const resolvedType = isPageView ? 'pageview' : 'event';
-    const resolvedEventName = isPageView ? null : (normalizedEvent || 'custom_event');
+    const { normalizedEvent, isPageView, resolvedType, resolvedEventName } = classifyHit(type, event);
 
     const hit = await recordAnalyticsHit({
         project,

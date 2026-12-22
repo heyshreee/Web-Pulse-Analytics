@@ -13,6 +13,7 @@ import trackRoutes from './routes/v1/track.routes.js';
 import csrf from './middlewares/csrf.js';
 import { notFound, errorHandler } from './middlewares/errorHandler.js';
 import { healthCheck } from './utils/ApiResponse.js';
+import { mountDiagnostics } from './routes/diagnostics.js';
 
 const createApp = () => {
   const app = express();
@@ -110,6 +111,8 @@ const createApp = () => {
       },
     })
   );
+
+  mountDiagnostics(app, paymentController.webhook);
 
   // Public tracking ingestion and the public live-count endpoint are called
   // directly from customer sites, so they use the non-credentialed public CORS
