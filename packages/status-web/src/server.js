@@ -4,11 +4,18 @@ import { readFileSync } from 'node:fs';
 import { render } from './render.js';
 import { platformReader } from './platform.js';
 
+const assets = {
+  '/style.css': 'text/css',
+  '/browser.js': 'text/javascript',
+  '/consent.js': 'text/javascript',
+  '/network.svg': 'image/svg+xml',
+  '/mark.png': 'image/png',
+};
 const files = new Map(
-  ['/style.css', '/browser.js', '/consent.js'].map((path) => [
+  Object.entries(assets).map(([path, type]) => [
     path,
     {
-      type: path.endsWith('css') ? 'text/css' : 'text/javascript',
+      type,
       body: readFileSync(new URL('.' + path, import.meta.url)),
     },
   ]),
@@ -131,11 +138,11 @@ export function handler({ api = undefined, site, platform = undefined, custom = 
     }
     const asset = files.get(req.url);
     if (asset) {
-      res.writeHead(200, { 'Content-Type': asset.type + '; charset=utf-8' });
+      res.writeHead(200, { 'Content-Type': asset.type });
       return res.end(asset.body);
     }
     const document = (data, path) => {
-      const html = render(data, local.origin + path);
+      const html = render(data, local.origin + path, Boolean(platform && path === '/'));
       const tag = '"' + createHash('sha256').update(html).digest('hex') + '"';
       res.setHeader('ETag', tag);
       res.setHeader('Cache-Control', 'private, no-cache, must-revalidate');

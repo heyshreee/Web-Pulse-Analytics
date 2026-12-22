@@ -19,6 +19,7 @@ export default function MarketingFooter() {
         { to: '/integrations', label: 'Integrations' },
         { to: '/pricing', label: 'Pricing' },
         { to: '/api', label: 'REST API' },
+        { to: 'https://status.webpulseanalytics.tech/', label: 'Status', externalSameTab: true },
       ],
     },
     {
