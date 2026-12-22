@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, randomBytes } from 'node:crypto';
 import { once } from 'node:events';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
@@ -38,6 +38,62 @@ async function screenshot(page, key) {
     key + ' horizontal overflow',
   );
   await page.screenshot({ path: join(tmpdir(), 'wp-status-' + key + '.png'), fullPage: true });
+}
+async function emailJourney(page, id, issue) {
+  const { dispatch } = await import('../packages/status-worker/src/delivery/main.js');
+  const { createServer } = await import('node:http');
+  const sink = await origin();
+  const inbox = [];
+  await listen(
+    createServer(async (req, res) => {
+      const chunks = [];
+      for await (const chunk of req) chunks.push(chunk);
+      inbox.push(JSON.parse(Buffer.concat(chunks).toString()));
+      res.writeHead(202);
+      res.end();
+    }),
+    sink,
+  );
+  const send = () => dispatch(db, { site, sink, key: process.env.WP_STATUS_CONTACT_KEY, token: 's'.repeat(40) });
+  const flow = await browser.newPage({ viewport: views[1], isMobile: true, hasTouch: true });
+  flow.setDefaultTimeout(8000);
+  await row('update status_pages set subscriptions=true where id=$1', id);
+  await flow.goto(site + '/p/orbit');
+  await flow.getByText('Subscribe to updates').click();
+  await flow.getByLabel('Email address').fill('test@example.test');
+  await flow.getByRole('button', { name: 'Email me a confirmation link' }).click();
+  await flow.getByText(/Check your inbox/).waitFor();
+  await screenshot(flow, 'consent');
+  assert.equal(await send(), true);
+  const click = async (action, button, feedback) => {
+    const link = inbox
+      .at(-1)
+      .text.split('\n')
+      .find((line) => line.includes('#' + action + '='));
+    assert.ok(link.startsWith(site + '/consent/orbit#'));
+    await flow.goto(link);
+    await flow.getByRole('button', { name: button }).waitFor();
+    assert.equal(flow.url().includes('#'), false);
+    await flow.getByRole('button', { name: button }).click();
+    await flow.getByText(feedback).waitFor();
+  };
+  await click('verify', 'Confirm subscription', /Confirmation received/);
+  await row(
+    "insert into status_incident_updates(incident_id,sequence,visible,message) values ($1,2,true,'Fixed')",
+    issue,
+  );
+  assert.equal(await send(), true);
+  assert.match(inbox.at(-1).text, /Fixed/);
+  await click('unsubscribe', 'Unsubscribe', /Unsubscribe request received/);
+  await row(
+    "insert into status_incident_updates(incident_id,sequence,visible,message) values ($1,3,true,'Follow-up')",
+    issue,
+  );
+  assert.equal(await send(), false);
+  assert.equal(inbox.length, 2);
+  await flow.close();
+  await page.reload();
+  console.log('Public signup, email confirmation, approved update and unsubscribe passed');
 }
 async function publicJourney(org) {
   const { id } = await row(
@@ -121,6 +177,7 @@ async function publicJourney(org) {
   }
   const tag = response.headers().etag;
   assert.equal((await fetch(url, { headers: { 'If-None-Match': tag } })).status, 304);
+  await emailJourney(page, id, issue.id);
   await row('update status_pages set published=false where id=$1', id);
   assert.equal((await fetch(url, { headers: { 'If-None-Match': tag } })).status, 404);
   assert.equal((await page.reload()).status(), 404);
@@ -134,6 +191,8 @@ try {
   Object.assign(process.env, {
     CLOUD_MODE: String(!community),
     WP_STATUS_ENABLED: 'true',
+    WP_STATUS_NOTIFICATIONS: 'true',
+    WP_STATUS_CONTACT_KEY: randomBytes(32).toString('hex'),
     BILLING_ENABLED: 'false',
     BILLING_HOLD: 'true',
     JWT_SECRET: fixture.appJwtSecret,

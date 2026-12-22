@@ -135,7 +135,10 @@ function event(row, components) {
     '</article>'
   );
 }
-export function render({ summary, components, history, incidents, maintenance }, canonical) {
+export function render(
+  { summary, components, history, incidents, maintenance, subscriptions = false },
+  canonical,
+) {
   const name = escape(summary.name);
   const image = logo(summary);
   const current = incidents.items.filter((r) => !r.resolved_at);
@@ -150,6 +153,7 @@ export function render({ summary, components, history, incidents, maintenance },
 ${summary.stale ? '<p role="status">Stale observations · Current health is unconfirmed.</p>' : ''}
 <p>${summary.last_observation_at ? 'Last observed ' : ''}${time(summary.last_observation_at)}</p>
 <nav><a href="#components">Services</a><a href="#history">Uptime</a><a href="#incidents">Incidents</a><a href="#maintenance">Maintenance</a></nav></section>
+${subscriptions ? '<details class="signup"><summary>Subscribe to updates</summary><form id="subscription" data-slug="' + escape(summary.slug) + '"><label>Email address <input required maxlength="254" type="email" name="email" autocomplete="email"></label><p>Receive incident openings and recoveries after confirming by email. Unsubscribe at any time.</p><label><input type="checkbox" name="updates" checked> Progress updates and incident reviews</label><label><input type="checkbox" name="maintenance" checked> Maintenance announcements</label><button>Email me a confirmation link</button><p role="status"></p></form><script defer src="/consent.js"></script></details>' : ''}
 ${current.length ? '<section><h2>Active incidents</h2>' + entries(current) + '</section>' : ''}
 <section id="components"><h2>Services</h2>${components.items.map((c) => '<div class="service"><div><h3>' + escape(c.name) + '</h3><p>' + (c.stale ? 'Stale · ' : '') + time(c.last_observation_at) + '</p></div>' + health(c) + '</div>').join('') || '<p>No public services yet.</p>'}${next('components', components)}
 ${summary.coverage ? '<p>' + escape(summary.coverage) + '</p>' : ''}</section>

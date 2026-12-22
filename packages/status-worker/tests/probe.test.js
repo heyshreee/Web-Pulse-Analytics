@@ -11,6 +11,8 @@ import { join } from 'node:path';
 import { permitted, probe, secure, readHttp } from '../src/probe.js';
 import { execute } from '../src/isolation.js';
 import { databaseConfig } from '../src/main.js';
+import { sendWebhook, signed, verifyWebhook } from '../src/delivery/webhook.js';
+import { DatabaseSync } from 'node:sqlite';
 
 const job = { url: 'http://service.test/check', challenge: crypto.randomUUID(), expected: 204, timeout: 2000 };
 const pin = '1.1.1.1';
@@ -185,7 +187,11 @@ test('connection refusal is sanitized and a lost TXT proof prevents the next dia
 
 test('HTTPS requires a trusted chain and the original DNS name', async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'wp-cert-'));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  let received;
+  t.after(() => {
+    received?.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
   const openssl = process.platform === 'win32' ? 'C:/Program Files/Git/usr/bin/openssl.exe' : 'openssl';
   execFileSync(
     openssl,
@@ -209,6 +215,64 @@ test('HTTPS requires a trusted chain and the original DNS name', async (t) => {
     { cwd: dir, windowsHide: true, stdio: 'ignore' },
   );
   const cert = readFileSync(join(dir, 'cert.pem'));
+  const secret = 'f'.repeat(64);
+  const event = {
+    id: crypto.randomUUID(),
+    generation: job.challenge,
+    kind: 'opened',
+    page: 'Demo',
+    slug: 'demo',
+    body: { title: 'Incident' },
+  };
+  received = new DatabaseSync(join(dir, 'events.db'));
+  received.exec('create table inbox(id text primary key,payload text)');
+  const accept = (id, data) =>
+    received.prepare('insert or ignore into inbox values (?,?)').run(id, JSON.stringify(data)).changes === 1;
+  const packet = signed(event, secret);
+  assert.equal(await verifyWebhook({ ...packet, body: Buffer.from('tampered') }, secret, accept), false);
+  assert.equal(await verifyWebhook(packet, '1'.repeat(64), accept), false);
+  assert.equal(await verifyWebhook(signed(event, secret, Date.now() - 301000), secret, accept), false);
+  let hits = 0;
+  const receiver = await listen(
+    t,
+    https({ cert, key: readFileSync(join(dir, 'key.pem')) }, async (req, res) => {
+      hits++;
+      assert.equal(req.method, 'POST');
+      const chunks = [];
+      for await (const chunk of req) chunks.push(chunk);
+      const accepted = await verifyWebhook({ body: Buffer.concat(chunks), headers: req.headers }, secret, accept);
+      res.writeHead(accepted ? 204 : 409).end();
+    }),
+  );
+  const network = {
+    authorize: allow,
+    resolver: dns,
+    ca: cert,
+    dial: () => {
+      const socket = receiver();
+      Object.defineProperty(socket, 'remoteAddress', { value: pin });
+      return socket;
+    },
+  };
+  const recipient = { address: 'https://service.test/hook', secret };
+  let checks = 0;
+  assert.equal(
+    await sendWebhook(event, recipient, { ...network, authorize: async () => ++checks === 1 }),
+    'uncertain',
+  );
+  assert.equal(checks, 2);
+  assert.equal(hits, 0);
+  assert.equal(await sendWebhook(event, recipient, network), 'accepted');
+  assert.equal(await sendWebhook(event, recipient, network), 'rejected');
+  assert.equal(received.prepare('select count(*) n from inbox').get().n, 1);
+  for (const modified of [{ resolve6: async () => ['::1'] }, { resolveTxt: async () => [] }]) {
+    assert.equal(
+      await sendWebhook(event, recipient, { ...network, resolver: { ...dns, ...modified } }),
+      'rejected',
+    );
+  }
+  assert.equal(await sendWebhook(event, { ...recipient, address: 'http://service.test/' }, network), 'rejected');
+  assert.equal(hits, 2);
   const local = await listen(
     t,
     https({ cert, key: readFileSync(join(dir, 'key.pem')) }, (req, res) => res.writeHead(204).end()),

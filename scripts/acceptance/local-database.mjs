@@ -171,6 +171,7 @@ export async function startLocalDatabase() {
       GRANT ALL ON ALL TABLES IN SCHEMA public TO service_role;
       GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO service_role;
       GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO service_role;
+      ${IS_CLOUD ? 'REVOKE ALL ON status_subscribers,status_notifications FROM service_role;' : ''}
     `);
 
     // 2. PostgREST + /rest/v1 proxy

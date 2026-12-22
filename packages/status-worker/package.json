@@ -6,6 +6,7 @@
   "engines": { "node": ">=24" },
   "scripts": {
     "start": "node src/main.js",
+    "dispatch": "node src/delivery/main.js",
     "platform:observe": "node src/platform/cli.js observe",
     "platform:control": "node src/platform/cli.js control",
     "platform:watch": "node src/platform/cli.js watch",

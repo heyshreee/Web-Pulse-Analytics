@@ -109,6 +109,12 @@ function History({ id }) {
             <p key={c.id}>
               {new Date(c.scheduled_at).toUTCString()} · {c.outcome} · {c.http_code ?? '—'} ·{' '}
               {c.latency_ms === null ? '—' : c.latency_ms + ' ms'} {c.maintenance ? '· Maintenance' : ''}
+              {c.regions && (
+                <span>
+                  {' '}
+                  · Primary {c.regions.primary} · Peer {c.regions.peer}
+                </span>
+              )}
             </p>
           ))}
           {cursor && <button onClick={() => move('')}>Latest checks</button>}
@@ -380,6 +386,23 @@ function Events({ service, maintenance }) {
                         </label>
                         <Visibility title="Update visibility" />
                       </Editor>
+                      {service.reviews && full.resolved_at && (
+                        <Editor send={send} path={path + '/postmortems'} submit="Save postmortem">
+                          <label>
+                            Postmortem
+                            <textarea
+                              required
+                              name="message"
+                              maxLength={1900}
+                              defaultValue={full.updates
+                                .filter((u) => u.postmortem)
+                                .at(-1)
+                                ?.message.slice(13)}
+                            />
+                          </label>
+                          <Visibility title="Postmortem visibility" />
+                        </Editor>
+                      )}
                     </>
                   )}
                 </Read>
@@ -391,8 +414,105 @@ function Events({ service, maintenance }) {
     </>
   );
 }
+function DeliveryPanel({ base, page, section, send, hooks }) {
+  const [start, change] = useState(0);
+  const contacts = section === 'Subscribers';
+  return (
+    <>
+      {contacts ? (
+        <>
+          <p>Confirmation is required for every address. Disabling delivery cancels pending mail.</p>
+          <button
+            className="accent"
+            onClick={() => send(base + '/subscriptions', 'PATCH', { enabled: !page.subscriptions })}
+          >
+            {page.subscriptions ? 'Disable subscriptions' : 'Enable subscriptions'}
+          </button>
+        </>
+      ) : (
+        <p>Reconcile uncertain results using the provider’s delivery ID.</p>
+      )}
+      {contacts && hooks && (
+        <details>
+          <summary>Add a webhook</summary>
+          <Editor send={send} path="webhooks" defaults={{ pageId: page.id }} submit="Add webhook">
+            <label>
+              HTTPS endpoint
+              <input type="url" required name="url" />
+            </label>
+            <label>
+              Signing key (64 hex characters)
+              <input required type="password" autoComplete="new-password" name="secret" pattern="[a-f0-9]{64}" />
+            </label>
+          </Editor>
+        </details>
+      )}
+      <Read path={base + '/' + section.toLowerCase() + '?offset=' + start}>
+        {(list) => (
+          <>
+            {!list.length && <p>No records yet.</p>}
+            {list.slice(0, 50).map((entry) => (
+              <article key={entry.id}>
+                <h3>
+                  {entry.masked} · {entry.channel}
+                </h3>
+                {contacts && hooks && entry.challenge && !entry.verified_at && (
+                  <>
+                    <code>
+                      _webpulse-status.{entry.masked} TXT webpulse-status={entry.challenge}
+                    </code>
+                    <button onClick={() => send('webhooks/' + entry.id + '/verify', 'POST')}>
+                      Verify webhook
+                    </button>
+                  </>
+                )}
+                {contacts ? (
+                  <>
+                    <p>{entry.verified_at ? 'Confirmed' : 'Pending'}</p>
+                    <Remove send={send} path={'subscribers/' + entry.id} label="Remove subscriber" />
+                  </>
+                ) : (
+                  <>
+                    <p>
+                      {entry.kind} · {entry.state} · {entry.attempts} attempts
+                    </p>
+                    <time>{new Date(entry.created_at).toLocaleString()}</time>
+                    {entry.state === 'review' && (
+                      <div className="obs-fields">
+                        <code>{entry.id}</code>
+                        {['delivered', 'failed'].map((result) => (
+                          <button
+                            key={result}
+                            onClick={() =>
+                              confirm('Record ' + result + '?') &&
+                              send('notifications/' + entry.id + '/review', 'POST', {
+                                accepted: result === 'delivered',
+                              })
+                            }
+                          >
+                            Mark {result}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </>
+                )}
+              </article>
+            ))}
+            {start > 0 && <button onClick={() => change(start - 50)}>Previous 50</button>}
+            {list.length > 50 && <button onClick={() => change(start + 50)}>Next 50</button>}
+          </>
+        )}
+      </Read>
+    </>
+  );
+}
 function Panel({ page, org, send, section, refresh, manager }) {
   const base = 'pages/' + page.id;
+  if (manager && org.notifications && ['Subscribers', 'Notifications'].includes(section))
+    return (
+      <DeliveryPanel key={section} hooks={org.webhooks} base={base} page={page} send={send} section={section} />
+    );
   if (section === 'Appearance')
     return (
       <Editor send={send} path={base} record={page} submit="Save appearance">
@@ -428,7 +548,12 @@ function Panel({ page, org, send, section, refresh, manager }) {
       {(components) => {
         if (section === 'Components') return <Components components={components} base={base} send={send} />;
         if (section === 'Incidents' || section === 'Maintenance')
-          return <Events service={{ page, base, components, send }} maintenance={section === 'Maintenance'} />;
+          return (
+            <Events
+              service={{ page, base, components, send, reviews: org.notifications }}
+              maintenance={section === 'Maintenance'}
+            />
+          );
         const overview = (monitors) => (
           <>
             <p>
@@ -573,6 +698,7 @@ function Portfolio({ org }) {
                       'Monitors',
                       'Incidents',
                       'Maintenance',
+                      ...(org.notifications ? ['Subscribers', 'Notifications'] : []),
                       'Appearance',
                       'Settings',
                     ].map((key) => (

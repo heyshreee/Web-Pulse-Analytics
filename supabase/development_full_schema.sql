@@ -5440,3 +5440,531 @@ REVOKE ALL ON FUNCTION public.status_workspaces(uuid,text,uuid,jsonb),public.sta
   FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.status_workspaces(uuid,text,uuid,jsonb),public.status_branding(uuid,text,uuid,jsonb)
   TO service_role;
+
+-- Phase 5 platform delivery migrations
+-- Cloud only. The dispatcher can execute narrowly scoped functions, never scan addresses.
+DO $role$
+BEGIN
+  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='wp_status_dispatch') THEN
+    CREATE ROLE wp_status_dispatch NOLOGIN NOINHERIT;
+  END IF;
+  IF EXISTS (SELECT FROM pg_roles WHERE rolname='wp_status_dispatch' AND
+    (rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolcanlogin OR rolreplication))
+    OR EXISTS (SELECT FROM pg_auth_members WHERE member='wp_status_dispatch'::regrole)
+    THEN RAISE EXCEPTION 'Unsafe delivery role'; END IF;
+END;
+$role$;
+GRANT USAGE ON SCHEMA wp_status TO wp_status_dispatch;
+
+ALTER TABLE public.status_pages ADD COLUMN IF NOT EXISTS subscriptions boolean NOT NULL DEFAULT false;
+
+CREATE TABLE IF NOT EXISTS public.status_subscribers (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  page_id uuid NOT NULL REFERENCES public.status_pages(id) ON DELETE CASCADE,
+  channel text NOT NULL CHECK(channel IN ('email','webhook')),
+  address_key text NOT NULL CHECK(address_key ~ '^[a-f0-9]{64}$'),
+  masked text NOT NULL CHECK(length(masked) BETWEEN 1 AND 255),
+  envelope text NOT NULL CHECK(length(envelope) BETWEEN 50 AND 8192),
+  generation uuid NOT NULL DEFAULT gen_random_uuid(),
+  verify_digest text UNIQUE CHECK(verify_digest ~ '^[a-f0-9]{64}$'),
+  unsubscribe_digest text UNIQUE CHECK(unsubscribe_digest ~ '^[a-f0-9]{64}$'),
+  requested_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  expires_at timestamptz,
+  verified_at timestamptz,
+  revoked_at timestamptz,
+  maintenance boolean NOT NULL DEFAULT true,
+  updates boolean NOT NULL DEFAULT true,
+  UNIQUE(page_id,channel,address_key),
+  UNIQUE(page_id,id,channel)
+);
+CREATE TABLE IF NOT EXISTS public.status_notifications (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  page_id uuid NOT NULL,
+  subscriber_id uuid NOT NULL,
+  generation uuid NOT NULL,
+  channel text NOT NULL,
+  event_key text NOT NULL CHECK(length(event_key) BETWEEN 1 AND 180),
+  kind text NOT NULL CHECK(kind IN ('confirmation','opened','update','recovery','maintenance','postmortem')),
+  source_id uuid NOT NULL,
+  sequence integer,
+  revision text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  state text NOT NULL DEFAULT 'pending' CHECK(state IN ('pending','sending','retry','delivered','failed','review','cancelled')),
+  attempts integer NOT NULL DEFAULT 0 CHECK(attempts BETWEEN 0 AND 4),
+  next_attempt timestamptz NOT NULL DEFAULT now(),
+  lease_token uuid,
+  lease_until timestamptz,
+  outcome text CHECK(outcome IN ('accepted','temporary','rejected','uncertain','withdrawn','expired')),
+  UNIQUE(page_id,event_key,subscriber_id,channel),
+  FOREIGN KEY(page_id,subscriber_id,channel) REFERENCES public.status_subscribers(page_id,id,channel) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS status_delivery_due ON public.status_notifications(next_attempt,created_at)
+  WHERE state IN ('pending','retry');
+CREATE INDEX IF NOT EXISTS status_delivery_inflight ON public.status_notifications(lease_until) WHERE state='sending';
+CREATE INDEX IF NOT EXISTS status_delivery_recipient ON public.status_notifications(subscriber_id,state);
+CREATE INDEX IF NOT EXISTS status_delivery_admin ON public.status_notifications(page_id,created_at DESC);
+
+DO $permissions$
+DECLARE tab text;
+BEGIN
+  FOREACH tab IN ARRAY ARRAY['status_subscribers','status_notifications'] LOOP
+    EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY',tab);
+    EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC, anon, authenticated, service_role, wp_status_worker, wp_status_dispatch',tab);
+    IF NOT EXISTS (SELECT FROM pg_policies WHERE schemaname='public' AND tablename=tab AND policyname='owner_only') THEN
+      EXECUTE format('CREATE POLICY owner_only ON public.%I FOR ALL TO CURRENT_USER USING (true) WITH CHECK (true)',tab);
+    END IF;
+  END LOOP;
+END;
+$permissions$;
+
+-- Consent changes cancel unsent work in the same transaction.
+ALTER TABLE public.status_subscribers ADD COLUMN IF NOT EXISTS consent_slug text;
+CREATE OR REPLACE FUNCTION wp_status.withdraw() RETURNS trigger LANGUAGE plpgsql
+SECURITY DEFINER SET search_path='' AS $$
+BEGIN
+  UPDATE public.status_notifications SET state='cancelled',outcome='withdrawn'
+    WHERE subscriber_id=NEW.id AND state IN ('pending','retry')
+      AND (NEW.revoked_at IS NOT NULL OR generation<>NEW.generation OR kind='confirmation');
+  RETURN NEW;
+END;
+$$;
+REVOKE ALL ON FUNCTION wp_status.withdraw() FROM PUBLIC,anon,authenticated,service_role;
+CREATE OR REPLACE TRIGGER status_withdraw AFTER UPDATE OF generation,revoked_at,verified_at
+  ON public.status_subscribers FOR EACH ROW EXECUTE FUNCTION wp_status.withdraw();
+
+CREATE OR REPLACE FUNCTION public.status_consent(p_slug text,p_action text,p_data jsonb)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE
+  page uuid;
+  recipient public.status_subscribers;
+  stamp timestamptz:=clock_timestamp();
+  fingerprint text;
+BEGIN
+  -- Possession permits revocation even after publication, ownership policy or slug changes.
+  IF p_action='unsubscribe' THEN
+    UPDATE public.status_subscribers SET revoked_at=stamp,verify_digest=NULL,unsubscribe_digest=NULL
+      WHERE unsubscribe_digest=p_data->>'digest' AND consent_slug=p_slug AND revoked_at IS NULL AND channel='email';
+    RETURN true;
+  END IF;
+  SELECT p.id INTO page FROM public.status_pages p JOIN public.organizations o ON o.id=p.organization_id
+    JOIN public.users u ON u.id=o.owner_id WHERE p.slug=p_slug AND p.published AND p.archived_at IS NULL
+    AND p.subscriptions AND u.custom_limits #> '{features,status_pages}'='true'::jsonb FOR UPDATE OF p;
+  IF NOT FOUND THEN RETURN true; END IF;
+  IF p_action='verify' THEN
+    UPDATE public.status_subscribers SET verified_at=stamp,verify_digest=NULL,expires_at=NULL
+      WHERE page_id=page AND channel='email' AND verified_at IS NULL AND revoked_at IS NULL
+        AND verify_digest=p_data->>'digest' AND expires_at>stamp;
+    RETURN true;
+  END IF;
+  IF p_action<>'subscribe' THEN RAISE SQLSTATE 'PT400'; END IF;
+  fingerprint:=encode(sha256(convert_to(page::text||':'||(p_data->>'addressKey'),'UTF8')),'hex');
+  INSERT INTO public.status_subscribers AS s(page_id,consent_slug,channel,address_key,masked,envelope,generation,
+    verify_digest,unsubscribe_digest,requested_at,expires_at,maintenance,updates)
+    VALUES(page,p_slug,'email',fingerprint,p_data->>'masked',p_data->>'envelope',(p_data->>'generation')::uuid,
+      p_data->>'verify',p_data->>'unsubscribe',stamp,stamp+interval '30 minutes',
+      (p_data->>'maintenance')::boolean,(p_data->>'updates')::boolean)
+    ON CONFLICT(page_id,channel,address_key) DO UPDATE SET
+      generation=excluded.generation,consent_slug=p_slug,envelope=excluded.envelope,verify_digest=excluded.verify_digest,
+      unsubscribe_digest=excluded.unsubscribe_digest,requested_at=stamp,expires_at=excluded.expires_at,
+      maintenance=excluded.maintenance,updates=excluded.updates,verified_at=NULL,revoked_at=NULL
+    WHERE (s.revoked_at IS NOT NULL OR s.verified_at IS NULL AND s.expires_at<=stamp)
+      AND s.requested_at<stamp-interval '10 minutes'
+    RETURNING * INTO recipient;
+  IF FOUND THEN
+    INSERT INTO public.status_notifications(page_id,subscriber_id,generation,channel,event_key,kind,source_id,revision)
+      VALUES(page,recipient.id,recipient.generation,'email','confirmation:'||recipient.generation,
+        'confirmation',recipient.id,recipient.generation::text);
+  END IF;
+  RETURN true;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.status_consent(text,text,jsonb) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.status_consent(text,text,jsonb) TO service_role;
+
+-- Project only approved, currently visible text. Never store a copy of private records in jobs.
+ALTER TABLE public.status_incident_updates ADD COLUMN IF NOT EXISTS postmortem boolean NOT NULL DEFAULT false;
+CREATE OR REPLACE FUNCTION wp_status.message(kind text,source uuid,seq integer)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' SET timezone='UTC' AS $$
+BEGIN
+  IF kind='maintenance' THEN
+    RETURN (SELECT jsonb_build_object('title',m.title,'start',m.starts_at,'end',m.ends_at)
+      FROM public.status_maintenance m WHERE id=source AND visible AND ends_at>now() AND starts_at<=now()+interval '90 days'
+        AND public.status_event_visible(NULL,id));
+  END IF;
+  RETURN (SELECT jsonb_strip_nulls(jsonb_build_object('title',i.title,'message',u.message))
+    FROM public.status_incidents i LEFT JOIN public.status_incident_updates u
+      ON u.incident_id=i.id AND u.sequence=seq AND u.visible
+    WHERE i.id=source AND i.visible AND public.status_event_visible(i.id,NULL)
+      AND (kind='opened' OR kind='recovery' AND i.resolved_at IS NOT NULL
+        OR kind IN ('update','postmortem') AND u.message IS NOT NULL));
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION wp_status.enqueue() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE page uuid; source uuid; event_kind text; seq integer; body jsonb; fingerprint text; identity_key text;
+BEGIN
+  IF TG_TABLE_NAME='status_incident_updates' THEN
+    IF NOT NEW.visible THEN RETURN NULL; END IF;
+    source:=NEW.incident_id;
+    SELECT page_id INTO page FROM public.status_incidents WHERE id=source;
+    seq:=NEW.sequence;
+    event_kind:=CASE WHEN NEW.postmortem THEN 'postmortem' ELSE 'update' END;
+  ELSE
+    page:=NEW.page_id;
+    source:=NEW.id;
+    IF TG_TABLE_NAME='status_maintenance' THEN
+      event_kind:='maintenance';
+    ELSIF NEW.resolved_at IS NOT NULL THEN
+      event_kind:='recovery';
+    ELSIF TG_OP='INSERT' OR NOT OLD.visible THEN
+      event_kind:='opened';
+    ELSE
+      RETURN NULL;
+    END IF;
+  END IF;
+  IF NOT EXISTS(SELECT FROM public.status_pages WHERE id=page AND published AND subscriptions AND archived_at IS NULL)
+    THEN RETURN NULL; END IF;
+  body:=wp_status.message(event_kind,source,seq);
+  IF body IS NULL THEN RETURN NULL; END IF;
+  fingerprint:=encode(sha256(convert_to(body::text,'UTF8')),'hex');
+  identity_key:=event_kind||':'||source||':'||coalesce(seq::text,'')||
+    CASE WHEN event_kind='maintenance' THEN fingerprint ELSE '' END;
+  INSERT INTO public.status_notifications(page_id,subscriber_id,generation,channel,event_key,kind,source_id,sequence,revision)
+    SELECT page,s.id,s.generation,s.channel,identity_key,event_kind,source,seq,fingerprint
+    FROM public.status_subscribers s WHERE s.page_id=page AND s.verified_at IS NOT NULL AND s.revoked_at IS NULL
+      AND (s.maintenance OR event_kind<>'maintenance') AND (s.updates OR event_kind NOT IN ('update','postmortem'))
+    ON CONFLICT DO NOTHING;
+  RETURN NULL;
+END;
+$$;
+-- Deferred until all component links and the approval flag are visible, still in the publishing transaction.
+CREATE CONSTRAINT TRIGGER status_open_mail AFTER INSERT OR UPDATE ON public.status_incidents
+  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION wp_status.enqueue();
+CREATE CONSTRAINT TRIGGER status_update_mail AFTER INSERT ON public.status_incident_updates
+  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION wp_status.enqueue();
+CREATE CONSTRAINT TRIGGER status_maintenance_mail AFTER INSERT OR UPDATE ON public.status_maintenance
+  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION wp_status.enqueue();
+
+CREATE OR REPLACE FUNCTION wp_status.take_delivery(hooks boolean)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE job public.status_notifications;
+BEGIN
+  -- A dead dispatcher could already have sent the bytes. Never re-send on lease expiry.
+  UPDATE public.status_notifications SET state='review',outcome='uncertain',lease_token=NULL,lease_until=NULL
+    WHERE state='sending' AND lease_until<=clock_timestamp();
+  SELECT * INTO job FROM public.status_notifications n
+    WHERE n.state IN ('pending','retry') AND n.next_attempt<=now() AND (n.channel='email' OR hooks)
+      AND NOT EXISTS (SELECT FROM public.status_notifications prior WHERE prior.subscriber_id=n.subscriber_id
+        AND prior.state IN ('pending','sending','retry') AND (prior.created_at,prior.id)<(n.created_at,n.id))
+    ORDER BY n.created_at,n.id LIMIT 1 FOR UPDATE SKIP LOCKED;
+  IF NOT FOUND THEN RETURN NULL; END IF;
+  UPDATE public.status_notifications SET state='sending',attempts=attempts+1,
+    lease_token=gen_random_uuid(),lease_until=clock_timestamp()+interval '30 seconds'
+    WHERE id=job.id RETURNING * INTO job;
+  RETURN jsonb_build_object('id',job.id,'lease',job.lease_token);
+END;
+$$;
+
+-- Reauthorize the exact claim after network setup, before releasing any signed bytes.
+CREATE OR REPLACE FUNCTION wp_status.delivery_payload(p_id uuid,p_lease uuid)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE job public.status_notifications; sub public.status_subscribers; page public.status_pages; body jsonb;
+BEGIN
+  SELECT * INTO job FROM public.status_notifications WHERE id=p_id AND state='sending'
+    AND lease_token=p_lease AND lease_until>clock_timestamp() FOR UPDATE;
+  IF NOT FOUND THEN RETURN NULL; END IF;
+  SELECT * INTO sub FROM public.status_subscribers WHERE id=job.subscriber_id AND generation=job.generation
+    AND revoked_at IS NULL;
+  SELECT p.* INTO page FROM public.status_pages p JOIN public.organizations o ON o.id=p.organization_id
+    JOIN public.users u ON u.id=o.owner_id WHERE p.id=job.page_id AND p.subscriptions AND p.published
+    AND p.archived_at IS NULL AND u.custom_limits #> '{features,status_pages}'='true'::jsonb;
+  IF job.kind='confirmation' THEN
+    IF sub.verified_at IS NULL AND sub.verify_digest IS NOT NULL AND sub.expires_at>clock_timestamp()
+      AND sub.consent_slug=page.slug THEN body:='{}'; END IF;
+  ELSIF sub.verified_at IS NOT NULL AND (sub.maintenance OR job.kind<>'maintenance')
+    AND (sub.updates OR job.kind NOT IN ('update','postmortem')) THEN
+    body:=wp_status.message(job.kind,job.source_id,job.sequence);
+    IF encode(sha256(convert_to(body::text,'UTF8')),'hex')<>job.revision THEN body:=NULL; END IF;
+  END IF;
+  IF sub.id IS NULL OR page.id IS NULL OR body IS NULL THEN
+    UPDATE public.status_notifications SET state='cancelled',outcome='withdrawn',lease_token=NULL,lease_until=NULL WHERE id=job.id;
+    RETURN NULL;
+  END IF;
+  RETURN jsonb_build_object('id',job.id,'lease',job.lease_token,'channel',job.channel,'kind',job.kind,
+    'envelope',sub.envelope,'generation',sub.generation,'slug',page.slug,'consentSlug',sub.consent_slug,
+    'page',page.name,'body',body);
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION wp_status.finish_delivery(job uuid,lease uuid,result text)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+BEGIN
+  IF result NOT IN ('accepted','temporary','rejected','uncertain') OR result IS NULL THEN RAISE SQLSTATE 'PT400'; END IF;
+  UPDATE public.status_notifications SET outcome=result,lease_until=NULL,lease_token=NULL,
+    state=CASE WHEN result='accepted' THEN 'delivered' WHEN result='uncertain' THEN 'review'
+      WHEN result='temporary' AND attempts<4 AND EXISTS (SELECT FROM public.status_subscribers s
+        WHERE s.id=subscriber_id AND s.generation=status_notifications.generation AND s.revoked_at IS NULL)
+      THEN 'retry' ELSE 'failed' END,
+    next_attempt=clock_timestamp()+make_interval(secs=>30*(1<<(attempts-1)))
+    WHERE id=job AND lease_token=lease AND state='sending' AND lease_until>clock_timestamp();
+  RETURN FOUND;
+END;
+$$;
+REVOKE ALL ON FUNCTION wp_status.message(text,uuid,integer),wp_status.enqueue(),
+  wp_status.take_delivery(boolean),wp_status.delivery_payload(uuid,uuid),wp_status.finish_delivery(uuid,uuid,text)
+  FROM PUBLIC,anon,authenticated,service_role,wp_status_worker;
+GRANT EXECUTE ON FUNCTION wp_status.take_delivery(boolean),wp_status.delivery_payload(uuid,uuid),
+  wp_status.finish_delivery(uuid,uuid,text) TO wp_status_dispatch;
+
+CREATE OR REPLACE FUNCTION public.status_delivery_admin(p_actor uuid,p_action text,p_id uuid,p_data jsonb)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE page uuid:=p_id; skip_rows integer:=coalesce((p_data->>'offset')::integer,0);
+BEGIN
+  IF p_action IN ('subscriber.remove','hook.challenge','hook.confirm') THEN SELECT page_id INTO page FROM public.status_subscribers WHERE id=p_id;
+  ELSIF p_action='delivery.review' THEN SELECT page_id INTO page FROM public.status_notifications WHERE id=p_id;
+  END IF;
+  PERFORM public.status_access(p_actor,NULL,page,true);
+  CASE p_action
+    WHEN 'subscriber.list' THEN
+      RETURN (SELECT coalesce(jsonb_agg(item),'[]') FROM (
+        SELECT id,masked,channel,requested_at,verified_at,maintenance,updates,
+          CASE WHEN channel='webhook' THEN generation END AS challenge FROM public.status_subscribers
+        WHERE page_id=page AND revoked_at IS NULL ORDER BY requested_at DESC,id LIMIT 51 OFFSET skip_rows
+      ) item);
+    WHEN 'delivery.list' THEN
+      RETURN (SELECT coalesce(jsonb_agg(item),'[]') FROM (
+        SELECT n.id,s.masked,n.kind,n.channel,n.state,n.attempts,n.outcome,n.created_at,n.next_attempt
+        FROM public.status_notifications n JOIN public.status_subscribers s ON n.subscriber_id=s.id
+        WHERE n.page_id=page ORDER BY n.created_at DESC,n.id LIMIT 51 OFFSET skip_rows
+      ) item);
+    WHEN 'hook.create' THEN
+      INSERT INTO public.status_subscribers AS s(page_id,channel,address_key,masked,envelope,generation,expires_at)
+        VALUES(page,'webhook',encode(sha256(convert_to(page::text||':'||(p_data->>'addressKey'),'UTF8')),'hex'),
+          p_data->>'masked',p_data->>'envelope',(p_data->>'generation')::uuid,clock_timestamp()+interval '24 hours')
+        ON CONFLICT(page_id,channel,address_key) DO UPDATE SET
+          generation=excluded.generation,envelope=excluded.envelope,expires_at=excluded.expires_at,
+          revoked_at=NULL,verified_at=NULL,requested_at=clock_timestamp()
+          WHERE s.revoked_at IS NOT NULL OR s.verified_at IS NULL AND s.expires_at<=now()
+        RETURNING id INTO p_id;
+      IF NOT FOUND THEN RAISE SQLSTATE 'PT409'; END IF;
+    WHEN 'hook.challenge' THEN
+      RETURN (SELECT jsonb_build_object('host',masked,'challenge',generation)
+        FROM public.status_subscribers WHERE id=p_id AND channel='webhook' AND revoked_at IS NULL);
+    WHEN 'hook.confirm' THEN
+      UPDATE public.status_subscribers SET verified_at=clock_timestamp(),expires_at=NULL
+        WHERE id=p_id AND page_id=page AND revoked_at IS NULL AND channel='webhook'
+        AND generation=(p_data->>'challenge')::uuid AND expires_at>clock_timestamp();
+      IF NOT FOUND THEN RAISE SQLSTATE 'PT409'; END IF;
+    WHEN 'subscriber.remove' THEN
+      UPDATE public.status_subscribers SET revoked_at=clock_timestamp(),verify_digest=NULL,unsubscribe_digest=NULL
+        WHERE page_id=page AND id=p_id AND revoked_at IS NULL;
+    WHEN 'delivery.settings' THEN
+      UPDATE public.status_pages SET subscriptions=(p_data->>'enabled')::boolean WHERE id=page;
+      IF NOT (p_data->>'enabled')::boolean THEN
+        UPDATE public.status_notifications SET state='cancelled',outcome='withdrawn'
+          WHERE page_id=page AND state IN ('pending','retry');
+      END IF;
+    WHEN 'delivery.review' THEN
+      UPDATE public.status_notifications SET state=CASE WHEN (p_data->>'accepted')::boolean THEN 'delivered' ELSE 'failed' END,
+        outcome=CASE WHEN (p_data->>'accepted')::boolean THEN 'accepted' ELSE 'rejected' END
+        WHERE id=p_id AND page_id=page AND state='review';
+      IF NOT FOUND THEN RAISE SQLSTATE 'PT409'; END IF;
+    ELSE RAISE SQLSTATE 'PT400';
+  END CASE;
+  PERFORM public.status_record(p_actor,page,p_action,p_id);
+  RETURN jsonb_build_object('id',p_id);
+END;
+$$;
+CREATE OR REPLACE FUNCTION public.status_delivery_site(p_slug text,p_data jsonb)
+RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $$
+  SELECT public.status_site(p_slug,p_data) || jsonb_build_object('subscriptions',
+    (SELECT subscriptions FROM public.status_pages WHERE slug=p_slug AND published AND archived_at IS NULL));
+$$;
+REVOKE ALL ON FUNCTION public.status_delivery_admin(uuid,text,uuid,jsonb),public.status_delivery_site(text,jsonb)
+  FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.status_delivery_admin(uuid,text,uuid,jsonb),public.status_delivery_site(text,jsonb)
+  TO service_role;
+
+-- A published review is a new sequence entry, never a visibility flip on an old draft.
+CREATE OR REPLACE FUNCTION public.status_postmortem(p_actor uuid,p_action text,p_id uuid,p_data jsonb)
+RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $$
+DECLARE page uuid; entry public.status_incident_updates;
+BEGIN
+  SELECT page_id INTO page FROM public.status_incidents WHERE id=p_id;
+  PERFORM public.status_access(p_actor,NULL,page,true);
+  IF p_action<>'postmortem.create' OR NOT EXISTS
+    (SELECT FROM public.status_incidents WHERE id=p_id AND page_id=page AND resolved_at IS NOT NULL)
+    THEN RAISE SQLSTATE 'PT409'; END IF;
+  INSERT INTO public.status_incident_updates(incident_id,sequence,message,visible,postmortem)
+    SELECT p_id,coalesce(max(sequence),0)+1,'Postmortem · '||(p_data->>'message'),
+      coalesce((p_data->>'visible')::boolean,false),true
+    FROM public.status_incident_updates WHERE incident_id=p_id RETURNING * INTO entry;
+  PERFORM public.status_record(p_actor,page,'postmortem.create',p_id);
+  RETURN to_jsonb(entry);
+END;
+$$;
+REVOKE ALL ON FUNCTION public.status_postmortem(uuid,text,uuid,jsonb) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.status_postmortem(uuid,text,uuid,jsonb) TO service_role;
+
+CREATE TABLE IF NOT EXISTS public.status_domains(
+  page_id uuid PRIMARY KEY REFERENCES public.status_pages(id) ON DELETE CASCADE,
+  hostname text NOT NULL CHECK(hostname ~ '^[a-z0-9.-]{4,230}$'),
+  challenge uuid NOT NULL DEFAULT gen_random_uuid(),
+  challenge_until timestamptz NOT NULL DEFAULT now()+interval '24 hours',
+  verified_until timestamptz
+);
+CREATE UNIQUE INDEX IF NOT EXISTS status_domain_active ON public.status_domains(hostname) WHERE verified_until IS NOT NULL;
+ALTER TABLE public.status_domains ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.status_domains FROM PUBLIC,anon,authenticated,wp_status_worker,wp_status_dispatch,service_role;
+CREATE POLICY status_domain_service ON public.status_domains TO service_role USING(true) WITH CHECK(true);
+GRANT SELECT,INSERT,UPDATE,DELETE ON public.status_domains TO service_role;
+
+CREATE OR REPLACE FUNCTION public.status_domain_api(p_actor uuid,p_action text,p_id uuid,p_data jsonb)
+RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $$
+DECLARE binding public.status_domains;
+BEGIN
+  PERFORM public.status_access(p_actor,NULL,p_id,true);
+  CASE p_action
+    WHEN 'domain.get' THEN
+      RETURN coalesce((SELECT to_jsonb(d) FROM public.status_domains d WHERE page_id=p_id),'{}');
+    WHEN 'domain.request' THEN
+      INSERT INTO public.status_domains AS d(page_id,hostname) VALUES(p_id,p_data->>'hostname')
+        ON CONFLICT(page_id) DO UPDATE SET hostname=excluded.hostname,challenge=excluded.challenge,
+          challenge_until=excluded.challenge_until,
+          verified_until=CASE WHEN d.hostname=excluded.hostname THEN d.verified_until END;
+    WHEN 'domain.verify' THEN
+      SELECT * INTO binding FROM public.status_domains WHERE page_id=p_id AND challenge=(p_data->>'challenge')::uuid
+        AND hostname=p_data->>'hostname' AND challenge_until>now() FOR UPDATE;
+      IF NOT FOUND THEN RAISE SQLSTATE 'PT409'; END IF;
+      PERFORM pg_advisory_xact_lock(62819,hashtext(binding.hostname));
+      UPDATE public.status_domains SET verified_until=NULL,challenge_until=now()
+        WHERE hostname=binding.hostname AND page_id<>p_id AND verified_until<=now();
+      UPDATE public.status_domains SET verified_until=now()+interval '24 hours',challenge_until=now() WHERE page_id=p_id;
+    WHEN 'domain.detach' THEN
+      DELETE FROM public.status_domains WHERE page_id=p_id;
+    ELSE RAISE SQLSTATE 'PT400';
+  END CASE;
+  PERFORM public.status_record(p_actor,p_id,p_action,p_id);
+  RETURN coalesce((SELECT to_jsonb(d) FROM public.status_domains d WHERE page_id=p_id),'{}');
+END;
+$$;
+CREATE OR REPLACE FUNCTION public.status_domain_site(p_host text,p_data jsonb)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path='' AS $$
+DECLARE slug text;
+BEGIN
+  SELECT p.slug INTO slug FROM public.status_domains d JOIN public.status_pages p ON p.id=d.page_id
+    WHERE d.hostname=p_host AND d.verified_until>now() AND p.published AND p.archived_at IS NULL;
+  IF NOT FOUND THEN RAISE SQLSTATE 'PT404'; END IF;
+  RETURN public.status_site(slug,p_data);
+END;
+$$;
+REVOKE ALL ON FUNCTION public.status_domain_api(uuid,text,uuid,jsonb),public.status_domain_site(text,jsonb)
+  FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.status_domain_api(uuid,text,uuid,jsonb),public.status_domain_site(text,jsonb)
+  TO service_role;
+
+-- A pair shares a single capacity slot. Only one region can dial at a time.
+ALTER TABLE public.status_jobs ADD COLUMN IF NOT EXISTS regional_first text,
+  ADD COLUMN IF NOT EXISTS regional_taken boolean NOT NULL DEFAULT false;
+ALTER TABLE public.status_checks ADD COLUMN IF NOT EXISTS regions jsonb;
+
+CREATE OR REPLACE FUNCTION wp_status.claim_peer()
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE j public.status_jobs;
+BEGIN
+  SELECT a.* INTO j FROM public.status_jobs a JOIN public.status_monitors m ON m.id=a.monitor_id
+    WHERE a.regional_first IS NOT NULL AND NOT a.regional_taken AND a.lease_until>clock_timestamp()
+      AND a.version=m.version AND wp_status.eligible(m.id)
+    ORDER BY a.lease_until LIMIT 1 FOR UPDATE OF m,a SKIP LOCKED;
+  IF NOT FOUND THEN RETURN NULL; END IF;
+  UPDATE public.status_jobs SET regional_taken=true,lease_token=gen_random_uuid(),authorized=false
+    WHERE id=j.id RETURNING * INTO j;
+  RETURN (SELECT jsonb_build_object('id',j.id,'token',j.lease_token,
+    'budget',floor(extract(epoch FROM j.lease_until-clock_timestamp())*1000),
+    'url',m.target_url,'challenge',m.challenge,'timeout',m.timeout_ms,'expected',m.expected_code)
+    FROM public.status_monitors m WHERE m.id=j.monitor_id);
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION wp_status.record_region(jid uuid,token uuid,result text,code integer,latency integer)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE
+  j public.status_jobs;
+  global_result text:='worker';
+  failures text[]:=ARRAY['timeout','connection','unexpected_code','tls','oversize'];
+BEGIN
+  SELECT a.* INTO j FROM public.status_jobs a JOIN public.status_monitors m ON m.id=a.monitor_id
+    WHERE a.id=jid AND a.lease_token=token AND a.version=m.version FOR UPDATE OF m,a;
+  IF NOT FOUND OR j.lease_until<=clock_timestamp() OR NOT wp_status.eligible(j.monitor_id)
+    OR result IS NULL OR (result<>ALL(failures) AND result NOT IN ('ok','worker','dns','unverified','blocked'))
+    OR (NOT j.authorized AND result NOT IN ('worker','dns','unverified','blocked')) THEN RETURN false; END IF;
+  IF result IN ('ok','unexpected_code') AND (code IS NULL OR (result='ok') IS DISTINCT FROM
+    (SELECT expected_code=code FROM public.status_monitors WHERE id=j.monitor_id)) THEN RETURN false; END IF;
+  IF j.regional_first IS NULL AND result IN ('dns','unverified','blocked') THEN
+    -- Lost proof or an unsafe primary address must suspend the target before any peer attempt.
+    UPDATE public.status_monitors SET enabled=false,verified_until=NULL WHERE id=j.monitor_id;
+    INSERT INTO public.status_checks(monitor_id,scheduled_at,outcome,regions)
+      VALUES(j.monitor_id,j.scheduled_at,result,jsonb_build_object('primary',result,'peer','skipped'));
+    DELETE FROM public.status_jobs WHERE id=j.id;
+    RETURN true;
+  ELSIF j.regional_first IS NULL THEN
+    -- Fence the first capability. Existing expiry handling finalizes an abandoned pair as a gap.
+    UPDATE public.status_jobs SET regional_first=result,attempts=3,lease_token=NULL,authorized=false WHERE id=j.id;
+    RETURN true;
+  END IF;
+  IF NOT j.regional_taken THEN RETURN false; END IF;
+  IF result='ok' AND j.regional_first='ok' THEN global_result:='ok';
+  ELSIF result=ANY(failures) AND j.regional_first=ANY(failures) THEN global_result:=result;
+  ELSIF result IN ('dns','unverified','blocked') OR j.regional_first IN ('dns','unverified','blocked') THEN
+    global_result:=CASE WHEN result IN ('dns','unverified','blocked') THEN result ELSE j.regional_first END;
+    UPDATE public.status_monitors SET enabled=false,verified_until=NULL WHERE id=j.monitor_id;
+  END IF;
+  INSERT INTO public.status_checks(monitor_id,scheduled_at,outcome,http_code,latency_ms,regions)
+    VALUES(j.monitor_id,j.scheduled_at,global_result,CASE WHEN global_result=result THEN code END,
+      CASE WHEN global_result=result THEN latency END,jsonb_build_object('primary',j.regional_first,'peer',result));
+  DELETE FROM public.status_jobs WHERE id=j.id;
+  RETURN true;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION wp_status.region_gap() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+BEGIN
+  SELECT jsonb_build_object('primary',regional_first,'peer','missing') INTO NEW.regions FROM public.status_jobs
+    WHERE monitor_id=NEW.monitor_id AND scheduled_at=NEW.scheduled_at AND regional_first IS NOT NULL;
+  RETURN NEW;
+END;
+$$;
+CREATE OR REPLACE TRIGGER status_region_gap BEFORE INSERT ON public.status_checks FOR EACH ROW
+  WHEN (NEW.outcome='worker' AND NEW.regions IS NULL) EXECUTE FUNCTION wp_status.region_gap();
+REVOKE ALL ON FUNCTION wp_status.claim_peer(),wp_status.record_region(uuid,uuid,text,integer,integer),wp_status.region_gap()
+  FROM PUBLIC,anon,authenticated,service_role,wp_status_dispatch;
+GRANT EXECUTE ON FUNCTION wp_status.claim_peer(),wp_status.record_region(uuid,uuid,text,integer,integer) TO wp_status_worker;
+
+CREATE OR REPLACE FUNCTION public.status_checks_api(p_actor uuid,p_action text,p_id uuid,p_data jsonb)
+RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $$
+DECLARE
+  page uuid;
+  size integer := coalesce((p_data->>'limit')::integer,50);
+  cursor_id uuid := (p_data->>'cursor')::uuid;
+  anchor timestamptz;
+  items jsonb;
+BEGIN
+  IF p_action IS DISTINCT FROM 'monitor.checks' OR size NOT BETWEEN 1 AND 100 THEN RAISE SQLSTATE 'PT400'; END IF;
+  SELECT page_id INTO page FROM public.status_monitors WHERE id=p_id;
+  PERFORM public.status_access(p_actor,NULL,page,true);
+  IF cursor_id IS NOT NULL THEN
+    SELECT scheduled_at INTO anchor FROM public.status_checks WHERE id=cursor_id AND monitor_id=p_id;
+    IF NOT FOUND THEN RAISE SQLSTATE 'PT400'; END IF;
+  END IF;
+  SELECT coalesce(jsonb_agg(to_jsonb(c) ORDER BY scheduled_at DESC),'[]') INTO items FROM (
+    SELECT id, monitor_version, interval_seconds, scheduled_at, observed_at, outcome, http_code, latency_ms, maintenance, slots, regions
+    FROM public.status_checks WHERE monitor_id=p_id AND (anchor IS NULL OR scheduled_at<anchor)
+    ORDER BY scheduled_at DESC LIMIT size+1
+  ) c;
+  RETURN jsonb_build_object('items',items-size,'next_cursor',
+    CASE WHEN jsonb_array_length(items)>size THEN items->(size-1)->>'id' END);
+END;
+$$;
+REVOKE ALL ON FUNCTION public.status_checks_api(uuid,text,uuid,jsonb) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.status_checks_api(uuid,text,uuid,jsonb) TO service_role;

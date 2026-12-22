@@ -29,7 +29,13 @@ async function dashboard({ browser, page, view, url, site, row, screenshot, vers
   await label('Page slug').fill(slug);
   await button('Create draft');
   await see('Draft');
-  assert.equal((await fetch(target)).status, 404);
+  // All simulated browsers share one loopback address. Respect the gateway's minute window.
+  let draft = await fetch(target);
+  if (draft.status === 429 && draft.headers.get('retry-after') === '60') {
+    await new Promise((resolve) => setTimeout(resolve, 61000));
+    draft = await fetch(target);
+  }
+  assert.equal(draft.status, 404);
   await button('Appearance');
   await label('Logo initials').fill('WP');
   await button('Save appearance');
@@ -67,6 +73,9 @@ async function dashboard({ browser, page, view, url, site, row, screenshot, vers
   await screenshot(page, version + '-' + view.width);
   await button('Publish');
   await see('Published');
+  await button('Subscribers');
+  await button('Enable subscriptions');
+  await see('Disable subscriptions');
   const publicPage = await browser.newPage({
     viewport: view,
     isMobile: view.width < 768,
@@ -75,6 +84,19 @@ async function dashboard({ browser, page, view, url, site, row, screenshot, vers
   assert.equal((await publicPage.goto(target)).status(), 200);
   assert.equal(await publicPage.locator('h1').innerText(), 'Operational');
   assert.match(await publicPage.locator('header img').getAttribute('src'), /WP/);
+  await publicPage.getByText('Subscribe to updates').click();
+  await publicPage.getByLabel('Email address').fill('reader@example.test');
+  await publicPage.getByRole('button', { name: 'Email me a confirmation link' }).click();
+  await publicPage.getByText(/Check your inbox/).waitFor({ timeout: 6000 });
+  await page
+    .getByRole('navigation', { name: 'Status controls' })
+    .getByRole('button', { name: 'Notifications' })
+    .click();
+  await page.getByText(/confirmation · pending/).waitFor();
+  await button('Subscribers');
+  await see('Pending');
+  await button('Remove subscriber');
+  await see('No records yet.');
   await button('Incidents');
   await label('Incident title').fill('Slow checkout');
   await label('Visibility').selectOption('true');
@@ -96,6 +118,23 @@ async function dashboard({ browser, page, view, url, site, row, screenshot, vers
     await button('Mark ' + stage);
     await see('Slow checkout · ' + stage);
   }
+  await label('Postmortem').fill('Private investigation draft');
+  await button('Save postmortem');
+  await page
+    .getByText(/Private investigation draft/)
+    .first()
+    .waitFor();
+  await publicPage.reload();
+  assert.doesNotMatch(await publicPage.content(), /Private investigation draft/);
+  await label('Postmortem').fill('Recovery confirmed');
+  await label('Postmortem visibility').selectOption('true');
+  await button('Save postmortem');
+  await page
+    .getByText(/Postmortem · Recovery confirmed/)
+    .first()
+    .waitFor();
+  await publicPage.reload();
+  await publicPage.getByText('Postmortem · Recovery confirmed', { exact: true }).waitFor();
   await button('Maintenance');
   await label('Window title').fill('Planned restart');
   const utc = (h) => new Date(Date.now() + h * 3600000).toISOString().slice(0, 16);

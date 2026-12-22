@@ -99,6 +99,12 @@ function Checks({ id }) {
           <p key={c.id}>
             <time>{new Date(c.scheduled_at).toLocaleString()}</time> · {c.outcome} · {c.http_code ?? '—'} ·{' '}
             {c.latency_ms == null ? '—' : c.latency_ms + ' ms'} {c.maintenance ? '· Maintenance' : ''}
+            {c.regions && (
+              <span>
+                {' '}
+                · Primary {c.regions.primary} · Peer {c.regions.peer}
+              </span>
+            )}
           </p>
         ))
       ) : (
@@ -311,7 +317,7 @@ function EventFields({ components, item = {}, maintenance = false }) {
     </>
   );
 }
-function Incident({ id, components, save }) {
+function Incident({ id, components, save, reviews }) {
   const path = 'incidents/' + id;
   const { rows: item, error } = useList(path);
   if (!item) return <p>{error ? 'Incident unavailable.' : 'Loading incident…'}</p>;
@@ -364,10 +370,34 @@ function Incident({ id, components, save }) {
         </div>
         <button>Post update</button>
       </form>
+      {reviews && item.resolved_at && (
+        <form onSubmit={form((data) => save(path + '/postmortems', 'POST', data))}>
+          <label>
+            Postmortem
+            <textarea
+              required
+              name="message"
+              maxLength={1900}
+              defaultValue={item.updates
+                .filter((u) => u.postmortem)
+                .at(-1)
+                ?.message.slice(13)}
+            />
+          </label>
+          <label>
+            Postmortem visibility
+            <select name="visible">
+              <option value="false">Draft</option>
+              <option value="true">Publish and notify</option>
+            </select>
+          </label>
+          <button>Save postmortem</button>
+        </form>
+      )}
     </article>
   );
 }
-function Operations({ page, save, components, maintenance }) {
+function Operations({ page, save, components, maintenance, reviews }) {
   const base = 'pages/' + page.id;
   const path = base + (maintenance ? '/maintenance' : '/incidents');
   const { rows, error } = useList(path);
@@ -410,9 +440,103 @@ function Operations({ page, save, components, maintenance }) {
             </button>
           </article>
         ) : (
-          <Incident key={item.id} id={item.id} components={components} save={save} />
+          <Incident key={item.id} id={item.id} components={components} save={save} reviews={reviews} />
         ),
       )}
+    </section>
+  );
+}
+function Delivery({ page, base, save, subscribers, hooks }) {
+  const [offset, setOffset] = useState(0);
+  const { rows, error } = useList(base + (subscribers ? '/subscribers' : '/notifications') + '?offset=' + offset);
+  return (
+    <section>
+      <h2>{subscribers ? 'Subscribers' : 'Notifications'}</h2>
+      {subscribers && hooks && (
+        <details>
+          <summary>Add a webhook</summary>
+          <form className="line" onSubmit={form((data) => save('webhooks', 'POST', { ...data, pageId: page.id }))}>
+            <label>
+              HTTPS destination
+              <input required type="url" name="url" />
+            </label>
+            <label>
+              Signing key (64 hex characters)
+              <input required type="password" autoComplete="new-password" name="secret" pattern="[a-f0-9]{64}" />
+            </label>
+            <button>Add webhook</button>
+          </form>
+        </details>
+      )}
+      {subscribers ? (
+        <>
+          <p>Only confirmed subscribers receive incident emails. Disabling subscriptions cancels queued emails.</p>
+          <button onClick={() => save(base + '/subscriptions', 'PATCH', { enabled: !page.subscriptions })}>
+            {page.subscriptions ? 'Disable subscriptions' : 'Enable subscriptions'}
+          </button>
+        </>
+      ) : (
+        <p>Check the delivery ID with the provider before reconciling an uncertain result.</p>
+      )}
+      {error ? (
+        <p role="alert">Records unavailable.</p>
+      ) : !rows ? (
+        <p>Loading…</p>
+      ) : !rows.length ? (
+        <p>No records yet.</p>
+      ) : (
+        rows.slice(0, 50).map((r) => (
+          <div className="line bar" key={r.id}>
+            <code>{r.masked}</code>
+            {subscribers ? (
+              <>
+                <span>{r.verified_at ? 'Confirmed' : 'Pending'}</span>
+                {hooks && r.challenge && !r.verified_at && (
+                  <>
+                    <code>
+                      _webpulse-status.{r.masked} TXT webpulse-status={r.challenge}
+                    </code>
+                    <button onClick={() => save('webhooks/' + r.id + '/verify', 'POST')}>Verify webhook</button>
+                  </>
+                )}
+                <button
+                  onClick={() =>
+                    confirm('Remove this subscriber and cancel queued messages?') &&
+                    save('subscribers/' + r.id, 'DELETE')
+                  }
+                >
+                  Remove subscriber
+                </button>
+              </>
+            ) : (
+              <>
+                <span>
+                  {r.kind} · {r.state} · {r.attempts} attempts
+                </span>
+                <time>{new Date(r.created_at).toLocaleString()}</time>
+                {r.state === 'review' && (
+                  <>
+                    <code>{r.id}</code>
+                    {[true, false].map((accepted) => (
+                      <button
+                        key={String(accepted)}
+                        onClick={() =>
+                          confirm('Record the provider result?') &&
+                          save('notifications/' + r.id + '/review', 'POST', { accepted })
+                        }
+                      >
+                        {accepted ? 'Mark delivered' : 'Mark failed'}
+                      </button>
+                    ))}
+                  </>
+                )}
+              </>
+            )}
+          </div>
+        ))
+      )}
+      {offset > 0 && <button onClick={() => setOffset(offset - 50)}>Previous 50</button>}
+      {rows?.length > 50 && <button onClick={() => setOffset(offset + 50)}>Next 50</button>}
     </section>
   );
 }
@@ -530,20 +654,27 @@ function Workspace({ org }) {
           <>
             {manager && (
               <nav aria-label="Status controls">
-                {['Overview', 'Components', 'Monitors', 'Incidents', 'Maintenance', 'Appearance', 'Settings'].map(
-                  (name) => (
-                    <button
-                      key={name}
-                      aria-pressed={tab === name}
-                      onClick={() => {
-                        setTab(name);
-                        notify('');
-                      }}
-                    >
-                      {name}
-                    </button>
-                  ),
-                )}
+                {[
+                  'Overview',
+                  'Components',
+                  'Monitors',
+                  'Incidents',
+                  'Maintenance',
+                  ...(org.notifications ? ['Subscribers', 'Notifications'] : []),
+                  'Appearance',
+                  'Settings',
+                ].map((name) => (
+                  <button
+                    key={name}
+                    aria-pressed={tab === name}
+                    onClick={() => {
+                      setTab(name);
+                      notify('');
+                    }}
+                  >
+                    {name}
+                  </button>
+                ))}
               </nav>
             )}
             <div key={page.id + ':' + revision + ':' + tab}>
@@ -578,6 +709,15 @@ function Workspace({ org }) {
                 </section>
               )}
               {tab === 'Components' && <Components items={components.rows} base={base} save={save} />}
+              {manager && org.notifications && ['Subscribers', 'Notifications'].includes(tab) && (
+                <Delivery
+                  hooks={org.webhooks}
+                  page={page}
+                  base={base}
+                  save={save}
+                  subscribers={tab === 'Subscribers'}
+                />
+              )}
               {tab === 'Monitors' && (
                 <Monitors
                   components={components.rows}
@@ -589,6 +729,7 @@ function Workspace({ org }) {
               )}
               {['Incidents', 'Maintenance'].includes(tab) && (
                 <Operations
+                  reviews={org.notifications}
                   page={page}
                   components={components.rows}
                   save={save}

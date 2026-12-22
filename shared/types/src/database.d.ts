@@ -39,6 +39,36 @@ export interface CaptureReconciliation {
 export interface Database {
   public: {
     Tables: {
+      status_domains: {
+        Row: { page_id: string; hostname: string; challenge: string; challenge_until: string; verified_until: string | null };
+        Insert: never;
+        Update: never;
+        Relationships: GenericRelationship[];
+      };
+      status_subscribers: {
+        Row: {
+          id: string; page_id: string; channel: 'email' | 'webhook'; address_key: string;
+          masked: string; envelope: string; generation: string; verify_digest: string | null; consent_slug: string | null;
+          unsubscribe_digest: string | null; requested_at: string; expires_at: string | null;
+          verified_at: string | null; revoked_at: string | null; maintenance: boolean; updates: boolean;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: GenericRelationship[];
+      };
+      status_notifications: {
+        Row: {
+          id: string; page_id: string; subscriber_id: string; generation: string; channel: 'email' | 'webhook';
+          event_key: string; kind: 'confirmation' | 'opened' | 'update' | 'recovery' | 'maintenance' | 'postmortem';
+          source_id: string; sequence: number | null; revision: string; created_at: string;
+          state: 'pending' | 'sending' | 'retry' | 'delivered' | 'failed' | 'review' | 'cancelled';
+          attempts: number; next_attempt: string; lease_token: string | null; lease_until: string | null;
+          outcome: 'accepted' | 'temporary' | 'rejected' | 'uncertain' | 'withdrawn' | 'expired' | null;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: GenericRelationship[];
+      };
       status_hourly_aggregates: {
         Row: {
           monitor_id: string; bucket: string; successes: number; completed: number;
@@ -59,6 +89,7 @@ export interface Database {
       };
       status_jobs: {
         Row: {
+          regional_first: string | null; regional_taken: boolean;
           id: string; monitor_id: string; version: number; organization_id: string; hostname: string;
           scheduled_at: string; deadline: string; available_at: string; attempts: number;
           lease_until: string | null; lease_token: string | null;
@@ -74,6 +105,7 @@ export interface Database {
           monitor_version: number; interval_seconds: 30 | 60 | 300;
           outcome: 'ok' | 'unexpected_code' | 'timeout' | 'connection' | 'tls' | 'oversize' | 'unverified' | 'blocked' | 'dns' | 'worker' | 'missed';
           http_code: number | null; latency_ms: number | null; maintenance: boolean; slots: number;
+          regions: {primary:string;peer:string} | null;
           aggregated: boolean;
         };
         Insert: never;
@@ -85,6 +117,7 @@ export interface Database {
           id: string; organization_id: string; name: string; slug: string; color: string | null;
           published: boolean; revision: number; created_at: string; archived_at: string | null;
           monogram: string | null;
+          subscriptions: boolean;
         };
         Insert: Pick<Database['public']['Tables']['status_pages']['Row'], 'organization_id' | 'name' | 'slug'> & Partial<Database['public']['Tables']['status_pages']['Row']>;
         Update: Partial<Database['public']['Tables']['status_pages']['Row']>;
@@ -149,7 +182,7 @@ export interface Database {
       status_incident_updates: {
         Row: {
           incident_id: string; sequence: number; message: string | null;
-          internal_note: string | null; visible: boolean; created_at: string;
+          internal_note: string | null; visible: boolean; created_at: string; postmortem: boolean;
         };
         Insert: Pick<Database['public']['Tables']['status_incident_updates']['Row'], 'incident_id' | 'sequence'> & Partial<Database['public']['Tables']['status_incident_updates']['Row']>;
         Update: Partial<Database['public']['Tables']['status_incident_updates']['Row']>;
@@ -2028,6 +2061,12 @@ export interface Database {
         Returns: boolean;
       };
       status_site: { Args: { p_slug: string; p_data: Json }; Returns: Json };
+      status_domain_site: { Args: { p_host: string; p_data: Json }; Returns: Json };
+      status_domain_api: Database['public']['Functions']['status_pages_api'];
+      status_delivery_site: Database['public']['Functions']['status_site'];
+      status_delivery_admin: Database['public']['Functions']['status_pages_api'];
+      status_postmortem: Database['public']['Functions']['status_pages_api'];
+      status_consent: { Args: { p_slug: string; p_action: string; p_data: Json }; Returns: boolean };
       status_snapshot: Database['public']['Functions']['status_public_api'];
       status_public_api: {
         Args: { p_slug: string; p_section: 'summary' | 'components' | 'history' | 'incidents' | 'maintenance';

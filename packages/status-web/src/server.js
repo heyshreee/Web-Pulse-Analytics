@@ -5,7 +5,7 @@ import { render } from './render.js';
 import { platformReader } from './platform.js';
 
 const files = new Map(
-  ['/style.css', '/browser.js'].map((path) => [
+  ['/style.css', '/browser.js', '/consent.js'].map((path) => [
     path,
     {
       type: path.endsWith('css') ? 'text/css' : 'text/javascript',
@@ -40,9 +40,11 @@ async function boundedJson(response) {
 
 // Every document, including a conditional read, requires a fresh authorized snapshot.
 // The browser has no API credentials or cross-origin dependency.
-export function gateway({ api = undefined, site, platform = undefined, limit = 90 }) {
+export function gateway({ api = undefined, site, platform = undefined, custom = false, limit = 90 }) {
   const upstream = api || !platform ? origin(api) : null,
     local = origin(site);
+  if (custom && (local.protocol !== 'https:' || platform || !upstream || local.port))
+    throw Error('Dedicated HTTPS origin required');
   const clients = new Map();
   let reset = 0;
   return createServer({ maxHeaderSize: 8192, requestTimeout: 10000 }, async (req, res) => {
@@ -60,10 +62,17 @@ export function gateway({ api = undefined, site, platform = undefined, limit = 9
     };
     if (req.headers.host !== local.host || (req.headers.origin && req.headers.origin !== local.origin))
       return fail(403);
-    if (!['GET', 'HEAD'].includes(req.method)) return fail(405);
+    const consent =
+      !custom &&
+      upstream &&
+      /^\/consent\/([a-z0-9][a-z0-9-]{0,62})(?:\/(subscribe|verify|unsubscribe))?$/.exec(req.url);
+    const post = req.method === 'POST' && consent?.[2];
+    if (!post && !['GET', 'HEAD'].includes(req.method)) return fail(405);
     if (
       req.headers['transfer-encoding'] ||
-      Number(req.headers['content-length'] ?? 0) !== 0 ||
+      (post
+        ? !(Number(req.headers['content-length']) <= 1024)
+        : Number(req.headers['content-length'] ?? 0) !== 0) ||
       req.url.length > 256
     )
       return fail(400);
@@ -77,6 +86,45 @@ export function gateway({ api = undefined, site, platform = undefined, limit = 9
     if (clients.get(ip) > limit) {
       res.setHeader('Retry-After', '60');
       return fail(429);
+    }
+    if (consent) {
+      const [, slug, action] = consent;
+      if (!action) {
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+        return res.end(
+          '<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Email preferences · WebPulse Status</title><link rel="stylesheet" href="/style.css"><script defer src="/consent.js"></script></head><body><main><section><h1>Email preferences</h1><p>Manage status updates for ' +
+            slug +
+            '.</p><form id="subscription" data-slug="' +
+            slug +
+            '"><button hidden>Continue</button><p role="status"></p></form></section></main></body></html>',
+        );
+      }
+      if (!post) return fail(405);
+      if (req.headers.origin !== local.origin || req.headers['content-type'] !== 'application/json')
+        return fail(403);
+      try {
+        const chunks = [];
+        for await (const chunk of req) chunks.push(chunk);
+        const response = await fetch(new URL('/api/v1/public/status/' + slug + '/' + action, upstream), {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Requested-With': 'XMLHttpRequest',
+            'X-Forwarded-For': ip,
+          },
+          body: Buffer.concat(chunks),
+          redirect: 'manual',
+          credentials: 'omit',
+          signal: AbortSignal.timeout(5500),
+        });
+        await response.body?.cancel();
+        if (response.status !== 202)
+          return fail([400, 404, 429].includes(response.status) ? response.status : 503);
+        res.writeHead(202);
+        return res.end();
+      } catch {
+        return fail(503);
+      }
     }
     const asset = files.get(req.url);
     if (asset) {
@@ -105,10 +153,15 @@ export function gateway({ api = undefined, site, platform = undefined, limit = 9
         return fail(503);
       }
     }
-    const match = pathPattern.exec(req.url);
+    const match = pathPattern.exec(
+      custom ? (req.url === '/' || req.url.startsWith('/?') ? '/p/custom' + req.url.slice(1) : '') : req.url,
+    );
     if (!upstream || !match || ['platform', 'webpulse'].includes(match[1])) return fail();
     const [, slug, section, cursor] = match;
-    const url = new URL('/api/v1/public/status/' + slug + '/site', upstream);
+    const url = new URL(
+      '/api/v1/public/status/' + (custom ? 'domains/' + local.hostname : slug) + '/site',
+      upstream,
+    );
     if (cursor) url.searchParams.set(section, cursor);
     try {
       const response = await fetch(url, {
@@ -122,6 +175,7 @@ export function gateway({ api = undefined, site, platform = undefined, limit = 9
         return fail([400, 404, 429].includes(response.status) ? response.status : 503);
       }
       const data = await boundedJson(response);
+      if (custom) return document(data, '/');
       if (data.summary?.slug !== slug) return fail(503);
       return document(data, '/p/' + slug);
     } catch {
@@ -134,8 +188,10 @@ if (import.meta.main) {
   const platform = process.env.WP_SNAPSHOT_FILE
     ? platformReader(process.env.WP_SNAPSHOT_FILE, readFileSync(process.env.WP_VERIFY_KEY_FILE))
     : undefined;
-  gateway({ api: process.env.WP_STATUS_API_ORIGIN, site: process.env.WP_STATUS_SITE_ORIGIN, platform }).listen(
-    port,
-    process.env.HOST || '127.0.0.1',
-  );
+  gateway({
+    api: process.env.WP_STATUS_API_ORIGIN,
+    site: process.env.WP_STATUS_SITE_ORIGIN,
+    platform,
+    custom: process.env.WP_STATUS_CUSTOM_HOST === 'true',
+  }).listen(port, process.env.HOST || '127.0.0.1');
 }

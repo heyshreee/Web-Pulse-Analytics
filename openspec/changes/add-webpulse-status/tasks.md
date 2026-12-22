@@ -1,6 +1,6 @@
 # Tasks
 
-Phases 0 through 4 are complete locally. See the [Phase 1 verification report](../../../docs/status/PHASE_1.md), [worker runbook](../../../docs/status/PHASE_2.md), [customer pages verification guide](../../../docs/status/PHASE_3.md) and [platform outage runbook](../../../docs/status/PHASE_4.md). Treat each later phase as a separate implementation and review milestone. Record changed files, checks, failures, untested flows and remaining work at each exit. Stop on unresolved security or data-integrity defects. The [architecture](../../../docs/status/ARCHITECTURE.md) contains the proposed contracts and approval gates.
+Phases 0 through 5 are implemented locally. Distributed acceptance and release gates remain open. See the [Phase 1 verification report](../../../docs/status/PHASE_1.md), [worker runbook](../../../docs/status/PHASE_2.md), [customer pages verification guide](../../../docs/status/PHASE_3.md), [platform outage runbook](../../../docs/status/PHASE_4.md) and [delivery verification guide](../../../docs/status/PHASE_5.md). Record changed files, checks, failures, untested flows and remaining work at each exit. Stop on unresolved security or data-integrity defects. The [architecture](../../../docs/status/ARCHITECTURE.md) contains the proposed contracts and approval gates.
 
 ## 0. Repository audit and architecture
 
@@ -50,14 +50,14 @@ Phases 0 through 4 are complete locally. See the [Phase 1 verification report](.
 
 ## 5. Notifications and advanced capabilities
 
-- [ ] 5.1 Add protected subscriber and outbox storage, RLS, scoped grants, bootstrap and types. Test private address isolation and unique delivery identities across tenants and channels.
-- [ ] 5.2 Implement subscription, verification and unsubscribe with rate limits and generic responses. Test expiry, replay, address enumeration resistance and outstanding retry cancellation.
-- [ ] 5.3 Deliver approved openings, updates, recoveries and maintenance mail to a local sink. Test deduplication, bounded retries, unknown acknowledgements and sanitized terminal failures.
-- [ ] 5.4 Expose gated subscriber and delivery administration in both dashboards and public subscription controls. Verify read-only denial, consent enforcement and the documented end-to-end email flow.
-- [ ] 5.5 Add approved postmortems and maintenance announcements. Verify draft isolation, publication order and notification preferences with a fixture timeline.
-- [ ] 5.6 Add optional webhooks with verified destinations, encrypted credentials and signed deliveries. Prove invalid signatures, expired timestamps, replay and unsafe destinations are rejected by local tests.
-- [ ] 5.7 Add separately gated custom domains and regional checks. Document ownership renewal and quorum rules and test hostname withdrawal, reassignment and regional disagreement without live DNS changes.
-- [ ] 5.8 Repeat the full local integration matrix, disposable migration and rollback rehearsals, outage drill and diff review. Record actual evidence and unresolved release blockers against the architecture checklists.
+- [x] 5.1 Add protected subscriber and outbox storage, RLS, scoped grants, bootstrap and types. Test private address isolation and unique delivery identities across tenants and channels.
+- [x] 5.2 Implement subscription, verification and unsubscribe with rate limits and generic responses. Test expiry, replay, address enumeration resistance and outstanding retry cancellation.
+- [x] 5.3 Deliver approved openings, updates, recoveries and maintenance mail to a local sink. Test deduplication, bounded retries, unknown acknowledgements and sanitized terminal failures.
+- [x] 5.4 Expose gated subscriber and delivery administration in both dashboards and public subscription controls. Verify read-only denial, consent enforcement and the documented end-to-end email flow.
+- [x] 5.5 Add approved postmortems and maintenance announcements. Verify draft isolation, publication order and notification preferences with a fixture timeline.
+- [x] 5.6 Add optional webhooks with verified destinations, encrypted credentials and signed deliveries. Prove invalid signatures, expired timestamps, replay and unsafe destinations are rejected by local tests.
+- [x] 5.7 Add separately gated custom domains and regional checks. Document ownership renewal and quorum rules and test hostname withdrawal, reassignment and regional disagreement without live DNS changes.
+- [x] 5.8 Repeat the full local integration matrix, disposable migration and rollback rehearsals, outage drill and diff review. Record actual evidence and unresolved release blockers against the architecture checklists.
 
 ## Workflow follow-up
 

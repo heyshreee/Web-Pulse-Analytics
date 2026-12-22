@@ -68,19 +68,19 @@ export async function secure(socket, servername, signal, ca = undefined) {
 }
 
 // Use the already connected, peer-checked stream. No agents, redirects, second lookup or proxy.
-export async function readHttp(socket, url, expected, signal) {
+export async function readHttp(socket, url, expected, signal, delivery = undefined) {
   const req = request({
     createConnection: () => socket,
     host: url.hostname,
-    method: 'GET',
+    method: delivery ? 'POST' : 'GET',
     path: url.pathname,
-    headers: { Host: url.hostname, Connection: 'close', 'Accept-Encoding': 'identity' },
+    headers: { ...delivery?.headers, Host: url.hostname, Connection: 'close', 'Accept-Encoding': 'identity' },
     maxHeaderSize: 16384,
     signal,
   });
   const response = once(req, 'response', { signal });
   req.on('error', () => {}); // Aborts may also arrive after the response event.
-  req.end();
+  req.end(delivery?.body);
   const [res] = await response;
   const code = res.statusCode;
   if (code < 100 || code > 599) {
@@ -110,6 +110,8 @@ export async function probe(
   authorize,
   resolver = new Resolver({ timeout: 1500, tries: 1 }),
   dial = connect,
+  delivery = undefined,
+  ca = undefined,
 ) {
   const start = performance.now();
   const deadline = AbortSignal.any([signal, AbortSignal.timeout(job.timeout)]);
@@ -120,7 +122,8 @@ export async function probe(
     phase = 'blocked';
   try {
     const url = target(job.url);
-    if (!url || !/^[a-f0-9-]{36}$/.test(job.challenge)) return { outcome: 'blocked' };
+    if (!url || (delivery && url.protocol !== 'https:') || !/^[a-f0-9-]{36}$/.test(job.challenge))
+      return { outcome: 'blocked' };
     const host = url.hostname;
     phase = 'dns';
     const records = await resolver.resolveTxt('_webpulse-status.' + host).catch((error) => {
@@ -147,11 +150,18 @@ export async function probe(
     if (!peerMatches(socket.remoteAddress, pin)) return { outcome: 'blocked' };
     if (https) {
       phase = 'tls';
-      socket = await secure(socket, host, connecting);
+      socket = await secure(socket, host, connecting, ca);
     }
     connecting = undefined;
+    if (delivery) {
+      // DNS and TLS may outlive an approval. Hold all request bytes until the final check.
+      phase = 'worker';
+      socket.on('error', () => socket.destroy());
+      if (!(await authorize())) return { outcome: 'worker' };
+      deadline.throwIfAborted();
+    }
     phase = 'connection';
-    const result = await readHttp(socket, url, job.expected, deadline);
+    const result = await readHttp(socket, url, job.expected, deadline, delivery);
     return { ...result, latency: Math.round(performance.now() - start) };
   } catch {
     if (signal.aborted) return { outcome: 'worker' };

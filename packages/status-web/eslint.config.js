@@ -3,5 +3,5 @@ import globals from 'globals';
 export default [
   js.configs.recommended,
   { languageOptions: { globals: globals.node } },
-  { files: ['src/browser.js'], languageOptions: { globals: globals.browser } },
+  { files: ['src/browser.js', 'src/consent.js'], languageOptions: { globals: globals.browser } },
 ];

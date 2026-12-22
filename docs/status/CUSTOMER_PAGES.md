@@ -29,6 +29,16 @@ In **Maintenance**, use UTC for both dates. Choose affected components and visib
 
 The public site offers 30, 60 and 90 calendar days of UTC history. Expand **Daily results** for exact values. A dash indicates unavailable coverage. The page warns when observations age beyond two check intervals. Published incidents and active maintenance take precedence over a healthy check.
 
+## Subscribe to incident emails
+
+When notifications are available, an owner or admin can open **Subscribers** and choose **Enable subscriptions**. Publish the page and its affected components. Managers can remove a recipient and cancel queued mail. They cannot confirm an email address on a visitor's behalf.
+
+On the public page, expand **Subscribe to updates**, enter an email address and choose progress updates and maintenance announcements. Openings and recoveries are always included. Select **Email me a confirmation link**. Open the email within 30 minutes and press **Confirm subscription**. The link is single-use. If it expires, request a new email. Repeat signup cannot change an existing subscription.
+
+Publish an incident and check **Notifications** in the Status controls. Only approved public content is eligible. Use the delivery ID to check uncertain results with the provider before marking them delivered or failed. Neither choice sends another message.
+
+To stop delivery, follow **Unsubscribe** in an incident email and confirm. This cancels pending messages and retries. A message already accepted by the provider cannot be recalled. To change preferences, unsubscribe and confirm a new subscription. Allow at least ten minutes from the previous signup request before requesting another confirmation.
+
 ## Withdraw or change the address
 
 **Withdraw** returns the page to draft. **Settings** allows a slug change or archive. Changing the slug retires the old address. Archiving withdraws the page and stops monitoring. Each new document request checks current publication access, even when the visitor has a cached copy. Open tabs recheck on return and about once a minute. Withdrawal cannot recall text a visitor has already copied.

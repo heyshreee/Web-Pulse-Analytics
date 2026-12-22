@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { isUuid } from '../../utils/uuid.js';
 import { bool, endpoint, integer, slug, text } from './api.js';
+import { notificationsEnabled } from './consent.js';
 
 const router = Router();
 const handle = endpoint.bind(null, 'status_branding');
@@ -13,7 +14,17 @@ const page = {
 };
 const component = { name: text(100), visible: bool, position: integer(0, 10000) };
 
-router.get('/workspaces', endpoint('status_workspaces', 'workspace.list'));
+router.get(
+  '/workspaces',
+  endpoint('status_workspaces', 'workspace.list', {}, [], (rows) =>
+    rows.map((org) => ({
+      ...org,
+      ...(notificationsEnabled() && ['owner', 'admin'].includes(org.role)
+        ? { notifications: true, webhooks: process.env.WP_STATUS_WEBHOOKS === 'true' }
+        : {}),
+    })),
+  ),
+);
 router.get('/pages', handle('page.list', organization, ['organizationId']));
 router.post('/pages', handle('page.create', { ...organization, ...page }, ['organizationId', 'name', 'slug']));
 router.get('/pages/:id', handle('page.get'));

@@ -68,6 +68,40 @@ select {
   cursor: pointer;
   min-height: 40px;
 }
+.signup {
+  margin: 0 0 24px;
+}
+#subscription {
+  max-width: 32rem;
+  margin-top: 18px;
+}
+#subscription label {
+  display: block;
+  margin-bottom: 12px;
+}
+#subscription input[type='email'] {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  padding: 10px;
+  background: var(--bg);
+  color: inherit;
+  font: inherit;
+  border: 1px solid var(--soft);
+  border-radius: 6px;
+}
+#subscription input {
+  accent-color: var(--ink);
+}
+#subscription button {
+  color: var(--bg);
+  background: var(--ink);
+  margin-top: 8px;
+}
+#subscription input:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
 button:hover,
 select:hover,
 summary:hover {

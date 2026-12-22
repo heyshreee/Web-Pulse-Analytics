@@ -78,6 +78,32 @@ async function start(t, limit = 90) {
   });
   return { requests, state, site, url: site + '/p/orbit' };
 }
+test('consent accepts bounded same-origin POSTs only and strips inbound credentials', async (t) => {
+  const { requests, site, state } = await start(t);
+  const send = (origin, body = '{}') =>
+    fetch(site + '/consent/orbit/subscribe', {
+      method: 'POST',
+      headers: {
+        origin,
+        'Content-Type': 'application/json',
+        cookie: 'token=private',
+        Authorization: 'Bearer private',
+        'X-Forwarded-For': 'forged',
+      },
+      body,
+    });
+  assert.equal((await send('https://foreign.invalid')).status, 403);
+  assert.equal((await send(site, 'x'.repeat(1025))).status, 400);
+  assert.equal(requests.length, 0);
+  state.code = 202;
+  const response = await send(site);
+  assert.equal(response.status, 202);
+  assert.equal(response.headers.has('set-cookie'), false);
+  assert.equal(await response.text(), '');
+  assert.equal(requests[0].url, '/api/v1/public/status/orbit/subscribe');
+  for (const key of ['origin', 'cookie', 'authorization']) assert.equal(requests[0].headers[key], undefined);
+  assert.equal(requests[0].headers['x-forwarded-for'], '127.0.0.1');
+});
 test('fixed upstream, peer throttle identity, credential and response header isolation', async (t) => {
   const { requests, site, url } = await start(t);
   const result = await fetch(url, {

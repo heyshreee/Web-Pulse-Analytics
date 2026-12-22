@@ -72,6 +72,12 @@ export function databaseConfig(raw) {
 
 async function main() {
   if (process.env.WP_STATUS_WORKER_ENABLED !== 'true') throw Error('Disabled');
+  const region = process.env.WP_STATUS_REGIONAL === 'true' ? process.env.WP_STATUS_REGION : 'single';
+  if (
+    !['primary', 'peer', 'single'].includes(region) ||
+    (process.env.WP_STATUS_REGIONAL === 'true' && region === 'single')
+  )
+    throw Error('Invalid region');
   const pool = new Pool(databaseConfig(process.env.WP_STATUS_DATABASE_URL));
   pool.on('error', () => console.error('Status storage disconnected'));
   try {
@@ -84,7 +90,7 @@ async function main() {
     let cleanupAt = 0;
     const worker = await start({
       async tick(signal) {
-        await tick(pool, (job, budget) => execute(pool, job, budget), signal);
+        await tick(pool, (job, budget) => execute(pool, job, budget), signal, region);
         if (!signal.aborted && performance.now() >= cleanupAt) {
           const {
             rows: [{ health }],

@@ -4,7 +4,7 @@ import { isUuid } from '../../utils/uuid.js';
 import { endpoint, integer } from './api.js';
 
 // Syntactic checks only. Nothing here resolves a name or makes a network request.
-function targetUrl(value) {
+export function targetUrl(value) {
   if (
     typeof value !== 'string' ||
     value.length > 2048 ||

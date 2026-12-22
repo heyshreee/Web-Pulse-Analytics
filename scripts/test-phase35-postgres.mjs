@@ -125,6 +125,13 @@ test('disposable PostgreSQL', async (t) => {
                 read('migrations/20261222070300_status_detection.sql'),
                 read('migrations/20261222070400_status_aggregates.sql'),
                 read('migrations/20261222080000_status_website.sql'),
+                read('migrations/20261222090000_status_delivery.sql'),
+                read('migrations/20261222090100_status_consent.sql'),
+                read('migrations/20261222090200_status_dispatch.sql'),
+                read('migrations/20261222090300_status_delivery_admin.sql'),
+                read('migrations/20261222090400_status_postmortem.sql'),
+                read('migrations/20261222090500_status_domains.sql'),
+                read('migrations/20261222090600_status_regions.sql'),
               ];
       for (const [i, sql] of scripts.entries()) {
         if (name === 'upgrade' && i === 1) {

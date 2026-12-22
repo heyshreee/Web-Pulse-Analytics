@@ -82,6 +82,36 @@ test('Status API through local PostgREST', async (t) => {
   await request('POST', 'pages', { ...draft, monogram: '<img>' }, 400);
   const page = await request('POST', 'pages', draft, 201);
   const path = 'pages/' + page.id;
+  await request('GET', path + '/subscribers', undefined, 404);
+  process.env.WP_STATUS_NOTIFICATIONS = 'true';
+  process.env.WP_STATUS_CONTACT_KEY = 'b'.repeat(64);
+  for (const role of [viewer, outside]) {
+    const expected = role === viewer ? 403 : 404;
+    for (const section of ['notifications', 'subscribers'])
+      await request('GET', path + '/' + section, undefined, expected, role);
+    await request('PATCH', path + '/subscriptions', { enabled: true }, expected, role);
+  }
+  await request('PATCH', path + '/subscriptions', { enabled: true, verified: true }, 400);
+  assert.deepEqual(await request('GET', path + '/subscribers'), []);
+  const hook = { pageId: page.id, url: 'https://receiver.test/status-hook', secret: '1'.repeat(64) };
+  await request('POST', 'webhooks', hook, 404);
+  process.env.WP_STATUS_WEBHOOKS = 'true';
+  await request('POST', 'webhooks', hook, 403, viewer);
+  await request('POST', 'webhooks', { ...hook, url: 'http://receiver.test/' }, 400);
+  await request('POST', 'webhooks', { ...hook, url: 'https://127.0.0.1/' }, 400);
+  const receiver = await request('POST', 'webhooks', hook, 201);
+  const records = await request('GET', path + '/subscribers');
+  assert.equal(records[0].id, receiver.id);
+  assert.equal(records[0].verified_at, null);
+  assert.ok(records[0].challenge);
+  assert.doesNotMatch(JSON.stringify(records), /status-hook|secret|envelope|111111111111111111/);
+  const privateRow = (await db.query('select * from status_subscribers where id=$1', [receiver.id])).rows[0];
+  assert.ok(!JSON.stringify(privateRow).includes(hook.secret));
+  await request('DELETE', 'subscribers/' + receiver.id, undefined, 403, viewer);
+  await request('DELETE', 'subscribers/' + receiver.id);
+  const afterHooks = (await request('GET', path)).revision;
+  assert.equal(afterHooks, page.revision + 2);
+  process.env.WP_STATUS_NOTIFICATIONS = 'false';
   assert.equal(page.published, false);
   assert.equal((await request('GET', 'pages?organizationId=' + org))[0].id, page.id);
   await request('POST', 'pages', draft, 409);
@@ -101,7 +131,7 @@ test('Status API through local PostgREST', async (t) => {
   assert.equal(revoked.status, 401);
   await request('GET', 'pages/' + randomUUID(), undefined, 404, owner);
   const edited = await request('PATCH', path, { name: 'Service health' });
-  assert.equal(edited.revision, page.revision + 1);
+  assert.equal(edited.revision, afterHooks + 1);
   assert.equal((await request('GET', path, undefined, 200, viewer)).name, 'Service health');
   const component = await request('POST', path + '/components', { name: 'Site' }, 201);
   assert.equal((await request('PATCH', 'components/' + component.id, { visible: true })).visible, true);
