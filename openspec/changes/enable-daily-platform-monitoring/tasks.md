@@ -27,8 +27,10 @@ Evidence: [20261222100000_platform_daily_monitoring.sql](../../../supabase/migra
 
 ## 2. Phase 2 — Check the services
 
-- [ ] 2.1 Build the fixed-target Edge Function with time, byte and concurrency limits. Test expected content, redirects, bad TLS, authentication rejection and refusal of user-supplied URLs.
-- [ ] 2.2 Test two bounded retries, success on attempt three, confirmed failure and observer faults. Verify each case records only one sanitized daily outcome.
+- [x] 2.1 Build the fixed-target Edge Function with time, byte and concurrency limits. Test expected content, redirects, bad TLS, authentication rejection and refusal of user-supplied URLs.
+- [x] 2.2 Test two bounded retries, success on attempt three, confirmed failure and observer faults. Verify each case records only one sanitized daily outcome.
+
+Evidence: [core.ts](../../../supabase/functions/platform-daily-monitor/core.ts), [index.ts](../../../supabase/functions/platform-daily-monitor/index.ts), and [email.ts](../../../supabase/functions/platform-daily-monitor/email.ts) tested locally by [platform-daily-probe.test.mjs](../../../scripts/acceptance/platform-daily-probe.test.mjs) (5/5 passed on Node 24). Edge Function defaults to disabled (`WP_DAILY_MONITOR_ENABLED` unset); no deployment performed.
 
 ## 3. Phase 3 — Schedule midnight IST
 
