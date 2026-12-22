@@ -139,6 +139,7 @@ export function render(
   { summary, components, history, incidents, maintenance, subscriptions = false },
   canonical,
   platform = false,
+  daily = null,
 ) {
   const name = escape(summary.name);
   const image = platform ? '/mark.png' : logo(summary);
@@ -154,7 +155,7 @@ ${[30, 60, 90].map((days) => availability(history, days)).join('')}
 <title>${name} · Service status</title><meta name="description" content="Current service health, uptime, maintenance and incident history for ${name}.">
 <meta property="og:title" content="${name} · Service status"><link rel="canonical" href="${escape(canonical)}">
 <link rel="icon" href="${image}"><link rel="stylesheet" href="/style.css"><script defer src="/browser.js"></script></head>
-${platform ? platformPage(summary, components, entries(current), reports) : `<body><a tabindex="0" class="skip" href="#content">Skip to status</a><header><img width="40" height="40" alt="" src="${image}"><strong>${name}</strong><button id="theme" type="button">Theme</button></header>
+${platform ? platformPage(summary, components, entries(current), reports, daily) : `<body><a tabindex="0" class="skip" href="#content">Skip to status</a><header><img width="40" height="40" alt="" src="${image}"><strong>${name}</strong><button id="theme" type="button">Theme</button></header>
 <main id="content"><section class="hero"><small>Service status</small><h1>${health(summary)}</h1>
 ${summary.stale ? '<p role="status">Stale observations · Current health is unconfirmed.</p>' : ''}
 <p>${summary.last_observation_at ? 'Last observed ' : ''}${time(summary.last_observation_at)}</p>
@@ -172,7 +173,79 @@ const services = new Map([
   ['v1', ['app.webpulseanalytics.tech', 'M3 3h18v18H3zM3 8h18M9 8v13']],
   ['v2', ['beta.webpulseanalytics.tech', 'M9 3h6M10 3v7L4 19q-1 2 2 2h12q3 0 2-2l-6-9V3M8 14h8']],
   ['api', ['api.webpulseanalytics.tech/health', 'M7 7l-5 5 5 5M17 7l5 5-5 5M14 4l-4 16']],
+  ['cdn', ['cdn.webpulseanalytics.tech/tracker.js', 'M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2']],
+  ['docs', ['www.docs.webpulseanalytics.tech', 'M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM8 8h8M8 12h8M8 16h5']],
 ]);
+const istFormatted = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  timeZone: 'Asia/Kolkata',
+});
+function istTime(iso) {
+  return iso
+    ? '<time datetime="' + escape(iso) + '">' + istFormatted.format(new Date(iso)) + ' IST</time>'
+    : '—';
+}
+const dailyLabels = {
+  operational: 'Passed',
+  failed: 'Failed',
+  maintenance: 'Maintenance',
+  unknown: 'Unknown (observer fault)',
+  overdue: 'Overdue (past 00:30 IST)',
+  missing: 'Missing sample',
+  pending: 'Pending midnight run',
+  unobserved: 'Not enrolled yet',
+};
+const safeRate = (val) => (val === null || val === undefined || Number.isNaN(Number(val)) ? '—' : Number(val).toFixed(2) + '%');
+function dailyHistorySection(daily) {
+  if (!daily) return '';
+  const banner = !daily.available
+    ? `<p role="status" class="daily-notice">${daily.stale ? 'Stale daily history · Showing the last saved daily records.' : 'Daily history unavailable · Current status above remains usable.'}</p>`
+    : '';
+  const cards = (daily.services || []).map((svc) => {
+    const days = Array.isArray(svc.days) ? svc.days.slice(-90) : [];
+    const bars = days.map((d) => {
+      const status = Object.hasOwn(dailyLabels, d.status) ? d.status : 'unobserved';
+      const note = d.maintenance ? ' · Maintenance' : '';
+      const lat = typeof d.latency_ms === 'number' ? ` · ${d.latency_ms} ms` : '';
+      const detail = `${d.date} IST · ${dailyLabels[status]}${note}${lat}`;
+      return `<button type="button" class="day-bar ${status}${d.maintenance ? ' maint' : ''}" data-detail="${escape(detail)}" aria-label="${escape(svc.name + ' ' + detail)}"></button>`;
+    }).join('');
+    const passText = svc.raw_completed ? `${svc.raw_passed}/${svc.raw_completed} passed (${safeRate(svc.raw_rate)})` : '—';
+    const adjText = svc.adjusted_completed !== svc.raw_completed
+      ? ` · Adjusted ${svc.adjusted_passed}/${svc.adjusted_completed} (${safeRate(svc.adjusted_rate)})`
+      : '';
+    const covText = svc.due_days ? `${svc.coverage_completed}/${svc.due_days} due (${safeRate(svc.coverage_rate)})` : '—';
+    const oldest = days[0]?.date || '—';
+    const newest = days.at(-1)?.date || '—';
+    return `<article class="daily-service" data-daily-service="${escape(svc.id)}">
+      <div class="row"><h3>${escape(svc.name)}</h3><span class="daily-summary">${escape(passText + adjText)}</span></div>
+      <div class="daily-meta"><span>Coverage ${escape(covText)}</span><span>${svc.gaps} gap${svc.gaps === 1 ? '' : 's'}</span><span>${svc.earlier_unobserved} earlier unobserved</span></div>
+      <div class="daily-strip" role="group" aria-label="${escape(svc.name)} 90-day daily checks">${bars}</div>
+      <div class="axis"><span>${escape(oldest)}</span><span>${escape(newest)} · IST</span></div>
+      <output class="day-detail" aria-live="polite">Select or focus a day bar to inspect its daily check result.</output>
+    </article>`;
+  }).join('');
+  return `<section id="daily-history" aria-labelledby="daily-history-heading">
+    <div class="row"><h2 id="daily-history-heading">90-day daily checks</h2>
+      <span class="daily-meta">Last checked ${istTime(daily.last_checked_at)} · Next scheduled ${istTime(daily.next_scheduled_at)}</span>
+    </div>
+    <p class="coverage">Checked once daily at 00:00 IST (Asia/Kolkata). Outages between checks may be missed; daily samples do not measure elapsed uptime or downtime.</p>
+    ${banner}
+    ${cards || '<p>No daily check history recorded yet.</p>'}
+    <div class="daily-legend" aria-label="Chart legend">
+      <span class="sw operational">Passed</span>
+      <span class="sw failed">Failed</span>
+      <span class="sw maintenance">Maintenance</span>
+      <span class="sw missing">Missing / Overdue</span>
+      <span class="sw unknown">Unknown</span>
+      <span class="sw unobserved">Not enrolled / Pending</span>
+    </div>
+  </section>`;
+}
 function symbol(path) {
   return `<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>`;
 }
@@ -188,7 +261,7 @@ function indicator(row, headline = false) {
   return `<${tag} class="indicator ${tone}">${symbol(icon)}${title}</${tag}>`;
 }
 
-function platformPage(summary, components, active, reports) {
+function platformPage(summary, components, active, reports, daily = null) {
   const home = 'https://www.webpulseanalytics.tech';
   const cards = components.items.map((item) => {
     const [host, icon] = summary.snapshotOnly && services.get(item.id) || [];
@@ -215,6 +288,7 @@ function platformPage(summary, components, active, reports) {
         ${cards ? '<ul class="systems">' + cards + '</ul>' : '<p>No public services yet.</p>'}
         ${summary.coverage ? '<p class="coverage">' + escape(summary.coverage) + '</p>' : ''}
       </section>
+      ${dailyHistorySection(daily)}
       ${reports}
     </main>
     <footer><a href="${home}/">WebPulse Analytics</a><a href="mailto:support@webpulseanalytics.tech">Contact support</a><a href="#content">Back to top ↑</a></footer>

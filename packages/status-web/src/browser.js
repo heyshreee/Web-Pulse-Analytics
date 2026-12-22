@@ -28,6 +28,16 @@ if (range) {
   range.onchange = showRange;
   showRange();
 }
+function showDayDetail(target) {
+  const bar = target && target.closest ? target.closest('.day-bar') : null;
+  if (!bar) return;
+  const article = bar.closest('[data-daily-service]');
+  const output = article ? article.querySelector('.day-detail') : null;
+  if (output) output.textContent = bar.dataset.detail || '';
+}
+document.addEventListener('click', (event) => showDayDetail(event.target));
+document.addEventListener('focusin', (event) => showDayDetail(event.target));
+document.addEventListener('pointerover', (event) => showDayDetail(event.target));
 window.addEventListener('pageshow', (event) => {
   if (event.persisted) location.reload();
 });

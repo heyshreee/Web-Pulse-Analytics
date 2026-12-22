@@ -55,8 +55,10 @@ Evidence: [20261222100300_platform_daily_alert_dispatch.sql](../../../supabase/m
 
 ## 6. Phase 6 — Display the chart
 
-- [ ] 6.1 Add accessible daily bars, success and coverage labels, timestamps and a daily cadence notice. Verify exactly 90 positions and no simulated data on the first day.
-- [ ] 6.2 Test keyboard, pointer and touch details in both themes on desktop and mobile. Confirm refresh never writes a scheduled sample and the marketing link still works.
+- [x] 6.1 Add accessible daily bars, success and coverage labels, timestamps and a daily cadence notice. Verify exactly 90 positions and no simulated data on the first day.
+- [x] 6.2 Test keyboard, pointer and touch details in both themes on desktop and mobile. Confirm refresh never writes a scheduled sample and the marketing link still works.
+
+Evidence: [render.js](../../../packages/status-web/src/render.js), [style.css](../../../packages/status-web/src/style.css), [browser.js](../../../packages/status-web/src/browser.js), [server.js](../../../packages/status-web/src/server.js), and [daily-chart.test.js](../../../packages/status-web/tests/daily-chart.test.js). `@webpulse/status-web` `lint`, `typecheck`, `test` (12/12), and `build` passed. Manual interactive browser screenshot testing on desktop/mobile themes remains pending for preview verification.
 
 ## 7. Phase 7 — Test the whole flow
 

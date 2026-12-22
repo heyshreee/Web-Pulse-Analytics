@@ -539,3 +539,109 @@ footer {
   .systems p { margin-left: 29px; }
   .platform footer { gap: 10px; }
 }
+
+/* 90-day daily check history */
+.daily-service {
+  margin-top: 16px;
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+}
+.daily-service + .daily-service { border-top: 1px solid var(--line); }
+.daily-summary, .daily-meta, .day-detail, .daily-legend {
+  font: 12px/1.5 ui-monospace, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  color: var(--soft);
+}
+.daily-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-top: 6px;
+}
+.daily-strip {
+  display: grid;
+  grid-template-columns: repeat(90, minmax(0, 1fr));
+  gap: 2px;
+  margin-top: 12px;
+  align-items: stretch;
+}
+.day-bar {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: var(--canvas);
+  cursor: pointer;
+}
+.day-bar:hover { background: var(--line); transform: scaleY(1.1); }
+.day-bar:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; z-index: 1; }
+.day-bar.operational, .daily-legend .sw.operational:before { background: var(--live); }
+.day-bar.failed, .daily-legend .sw.failed:before {
+  background: light-dark(#b42328, #f85149);
+}
+.day-bar.maintenance, .day-bar.maint, .daily-legend .sw.maintenance:before {
+  background: repeating-linear-gradient(135deg, light-dark(#955000, #d29922) 0 3px, var(--surface) 3px 6px);
+  outline: 1px solid light-dark(#955000, #d29922);
+  outline-offset: -1px;
+}
+.day-bar.missing, .day-bar.overdue, .daily-legend .sw.missing:before {
+  background: repeating-linear-gradient(45deg, var(--soft) 0 2px, transparent 2px 5px);
+  outline: 1px solid var(--line);
+  outline-offset: -1px;
+}
+.day-bar.unknown, .daily-legend .sw.unknown:before {
+  background: var(--line);
+  outline: 1px dashed var(--soft);
+  outline-offset: -1px;
+}
+.day-bar.unobserved, .day-bar.pending, .daily-legend .sw.unobserved:before {
+  background: var(--canvas);
+  outline: 1px solid var(--line);
+  outline-offset: -1px;
+}
+.day-detail {
+  display: block;
+  margin-top: 8px;
+  min-height: 1.5em;
+  color: var(--ink);
+}
+.daily-notice {
+  margin-top: 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+}
+.daily-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-top: 16px;
+}
+.daily-legend .sw:before {
+  content: '';
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 2px;
+  vertical-align: -1px;
+}
+@media (max-width: 800px) {
+  .daily-service { padding: 14px 12px; }
+  .daily-strip {
+    grid-template-columns: repeat(90, minmax(3px, 1fr));
+    gap: 1px;
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+  .day-bar { height: 24px; min-height: 24px; }
+  .daily-service .row { flex-direction: column; align-items: flex-start; gap: 4px; }
+}

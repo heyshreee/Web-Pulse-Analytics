@@ -34,9 +34,12 @@ function sanitizeService(raw) {
   };
 }
 
+/**
+ * @param {{ origin?: string, apiKey?: string, fetcher?: typeof fetch, clock?: () => number, ttlMs?: number }} [options]
+ */
 export function dailyHistoryReader({
-  origin,
-  apiKey,
+  origin = undefined,
+  apiKey = undefined,
   fetcher = fetch,
   clock = Date.now,
   ttlMs = CACHE_TTL_MS,
