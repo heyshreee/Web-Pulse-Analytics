@@ -53,7 +53,7 @@ export async function testPlatformDailySchema(t, { community, cloud, upgrade }) 
           where relnamespace = 'public'::regnamespace and relkind = 'r' and starts_with(relname, 'platform_')
           order by relname
         `);
-        assert.equal(rls.rows.length, 5);
+        assert.equal(rls.rows.length, 6);
         for (const row of rls.rows) {
           assert.equal(row.relrowsecurity, true, `RLS must be enabled on ${row.relname}`);
         }

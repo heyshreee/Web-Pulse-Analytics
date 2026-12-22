@@ -34,8 +34,10 @@ Evidence: [core.ts](../../../supabase/functions/platform-daily-monitor/core.ts),
 
 ## 3. Phase 3 — Schedule midnight IST
 
-- [ ] 3.1 Prepare disabled-by-default Cron configuration and restricted invocation instructions. Verify a local simulated 18:30 UTC run lands on the next India date without visitors.
-- [ ] 3.2 Test duplicate triggers, the 00:30 IST overdue boundary, pause and resume, quota stops and log cleanup. Document secure configuration without including secrets.
+- [x] 3.1 Prepare disabled-by-default Cron configuration and restricted invocation instructions. Verify a local simulated 18:30 UTC run lands on the next India date without visitors.
+- [x] 3.2 Test duplicate triggers, the 00:30 IST overdue boundary, pause and resume, quota stops and log cleanup. Document secure configuration without including secrets.
+
+Evidence: [20261222100100_platform_daily_scheduler.sql](../../../supabase/migrations/20261222100100_platform_daily_scheduler.sql), disabled-by-default reference [platform_daily_cron.sql](../../../supabase/platform_daily_cron.sql), and [DAILY_MONITORING_CRON.md](../../../docs/status/DAILY_MONITORING_CRON.md). Verified locally in PGlite (18:30 UTC rollover, duplicate triggers, 00:30 IST overdue boundary, pause/resume, monthly quota stop). No live Cron job created or activated.
 
 ## 4. Phase 4 — Calculate daily history
 

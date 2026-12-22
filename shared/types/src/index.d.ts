@@ -358,6 +358,7 @@ export declare const SUPABASE_TABLE_NAMES: readonly [
   'platform_alert_outbox',
   'platform_alert_state',
   'platform_daily_checks',
+  'platform_daily_config',
   'platform_daily_runs',
   'platform_daily_services',
   'profiles',

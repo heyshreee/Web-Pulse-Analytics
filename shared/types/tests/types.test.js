@@ -104,6 +104,7 @@ test('Platform daily monitoring contracts stay isolated from customer status tab
     'platform_alert_outbox',
     'platform_alert_state',
     'platform_daily_checks',
+    'platform_daily_config',
     'platform_daily_runs',
     'platform_daily_services',
   ]);

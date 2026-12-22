@@ -101,6 +101,13 @@ export async function handleDailyMonitorRequest(
     return json(503, { success: false, error: 'Storage credentials not configured' });
   }
 
+  const allowance = (await callRpc(supabaseUrl, monitorToken, 'check_run_allowance', {
+    p_now: new Date().toISOString(),
+  })) as { allowed?: boolean; reason?: string };
+  if (!allowance?.allowed) {
+    return json(200, { success: true, data: { skipped: true, reason: allowance?.reason ?? 'quota_or_paused' } });
+  }
+
   const lease = (await callRpc(supabaseUrl, monitorToken, 'acquire_run', {
     p_scheduled_at: scheduledAt,
   })) as { acquired?: boolean; reason?: string; check_date?: string; lease_token?: string };

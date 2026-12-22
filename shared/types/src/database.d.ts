@@ -39,6 +39,20 @@ export interface CaptureReconciliation {
 export interface Database {
   public: {
     Tables: {
+      platform_daily_config: {
+        Row: {
+          id: number;
+          enabled: boolean;
+          max_monthly_runs: number;
+          max_daily_emails: number;
+          max_monthly_emails: number;
+          pause_reason: string | null;
+          updated_at: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: GenericRelationship[];
+      };
       platform_daily_services: {
         Row: {
           id: string;
