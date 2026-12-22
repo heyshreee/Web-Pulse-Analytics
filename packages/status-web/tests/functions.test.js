@@ -55,6 +55,11 @@ test('Functions serve the public page, data and assets without a listener on imp
   });
   const page = await get('/');
   assert.match(page.body, /On-demand checks/);
+  assert.match(page.body, /All checked services operational/);
+  assert.match(page.body, /Last checked/);
+  assert.equal(page.body.match(/class="component-title"/g).length, 4);
+  assert.equal((await get('/network.svg')).code, 200);
+  assert.equal((await get('/mark.png')).code, 200);
   assert.doesNotMatch(page.body, /No resolved incidents|No published maintenance|id="history"/);
   assert.equal(JSON.parse((await get('/api/v1/platform/status')).body).data.components.items.length, 4);
   assert.equal((await get('/style.css')).code, 200);
