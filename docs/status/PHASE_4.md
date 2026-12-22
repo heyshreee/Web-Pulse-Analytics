@@ -4,6 +4,8 @@ Phase 4 is implemented and tested locally. The [architecture](ARCHITECTURE.md) a
 
 ## Public hosting
 
+For independent reporting, expose only the signed public snapshot as `/snapshot.json` with `Content-Type: application/json` and caching disabled on a separate HTTPS origin. Keep the journal, keys and control routes private. Configure `WP_SNAPSHOT_ORIGIN` (origin only, no trailing slash) and `WP_VERIFY_KEY_PEM` (multiline Ed25519 public key) together in the Status project. Verify the revision, timestamps and an operator update in preview before promotion. Each warm instance refreshes on request at most every ten seconds. On feed loss it retains the last verified state and marks observations stale after three minutes. A cold instance reports unknown. Never revert to on-demand checks during a known incident.
+
 The `webpulse-status` Vercel project serves `https://status.webpulseanalytics.tech` from `packages/status-web`. Keep it disconnected from automatic Git deployments. Its CNAME is managed in Namify. Verify the recommended target in Vercel before any DNS change.
 
 The Functions entry point checks four fixed public endpoints on demand and reuses observations for at most one minute per instance. It omits historical metrics and incident claims. Check the root, assets and `/api/v1/platform/status` over HTTPS after promotion. Customer routes default off and require separate API and database activation. Keep the persistent observer, signed journal, operator controls and alerts on independent infrastructure. The local drill below tests that full path separately.
