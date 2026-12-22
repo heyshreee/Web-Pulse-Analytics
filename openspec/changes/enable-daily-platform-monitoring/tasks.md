@@ -48,8 +48,10 @@ Evidence: [20261222100200_platform_daily_history.sql](../../../supabase/migratio
 
 ## 5. Phase 5 — Notify operators
 
-- [ ] 5.1 Persist failure and recovery transitions with the outbox. Test repeated failures, manual overrides, maintenance, missing checks and eventual recovery without duplicate alerts.
-- [ ] 5.2 Integrate Resend using a local email sink. Verify recipient allowlisting, uncertain acknowledgements, retry caps, quota stops and no customer sends. Document pending delivery review.
+- [x] 5.1 Persist failure and recovery transitions with the outbox. Test repeated failures, manual overrides, maintenance, missing checks and eventual recovery without duplicate alerts.
+- [x] 5.2 Integrate Resend using a local email sink. Verify recipient allowlisting, uncertain acknowledgements, retry caps, quota stops and no customer sends. Document pending delivery review.
+
+Evidence: [20261222100300_platform_daily_alert_dispatch.sql](../../../supabase/migrations/20261222100300_platform_daily_alert_dispatch.sql), [email.ts](../../../supabase/functions/platform-daily-monitor/email.ts), and [platform-daily-email.test.mjs](../../../scripts/acceptance/platform-daily-email.test.mjs) (tested against a real loopback HTTP email sink; zero real emails sent). Verified in PGlite: lease expiry → `review`, owner-only `reconcile_operator_alert`, 4-attempt retry cap → `failed`, daily quota stop, recipient allowlist `alerts@webpulseanalytics.tech`, no customer sends.
 
 ## 6. Phase 6 — Display the chart
 
