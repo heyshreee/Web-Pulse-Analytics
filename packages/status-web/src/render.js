@@ -28,7 +28,7 @@ function time(iso) {
 }
 function logo(summary) {
   const color = /^#[a-f0-9]{6}$/i.test(summary.color) ? summary.color : '#212121';
-  const mark = summary.monogram || summary.name.trim().slice(0, 1).toUpperCase();
+  const mark = summary.monogram || Array.from(summary.name.trim())[0]?.toUpperCase() || 'W';
   const rgb = [1, 3, 5]
     .map((i) => parseInt(color.slice(i, i + 2), 16) / 255)
     .map((x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4));
@@ -43,7 +43,7 @@ function logo(summary) {
     '">' +
     escape(mark) +
     '</text></svg>';
-  return 'data:image/svg+xml,' + encodeURIComponent(svg);
+  return 'data:image/svg+xml,' + encodeURIComponent(svg.replace(/[\uD800-\uDFFF]/gu, '\uFFFD'));
 }
 function health(row) {
   const good = row.status === 'operational' && !row.stale;

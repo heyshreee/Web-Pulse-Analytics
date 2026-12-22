@@ -36,6 +36,24 @@ const sample = (observedAt, updates = {}) => ({
   observedAt,
   checks: { ...Object.fromEntries(Object.keys(names).map((k) => [k, 'operational'])), ...updates },
 });
+test('manual incidents affect only their components and preserve stronger observations', (t) => {
+  const { store, read } = configure(t);
+  const view = read();
+  const now = Date.now();
+  const status = (id) => view(now + 10).components.items.find((c) => c.id === id).status;
+  const command = (input) =>
+    store.write('alice', { revision: store.read().revision, reason: 'Confirmed by support', ...input }, now + 4);
+  store.write('observer', sample(now), now);
+  const { id } = command({ action: 'open', title: 'Intermittent errors', components: ['api'], severity: 'partial_outage' });
+  assert.equal(status('api'), 'partial_outage');
+  assert.equal(status('v1'), 'operational');
+  store.write('observer', sample(now + 5, { api: 'major_outage' }), now + 5);
+  assert.equal(status('api'), 'major_outage');
+  store.write('observer', sample(now + 6), now + 6);
+  assert.equal(status('api'), 'partial_outage');
+  command({ action: 'resolve', id, message: 'Recovered' });
+  assert.equal(status('api'), 'operational');
+});
 test('a failed atomic publication retries from the committed journal without another observation', (t) => {
   const { store, settings, read } = configure(t);
   const view = read();

@@ -10,7 +10,7 @@ test('markup stays inert and uptime is weighted by check counts across UTC days'
   const day = (offset) => new Date(stamp - offset * 86400000).toISOString().slice(0, 10);
   const html = render(
     {
-      summary: { name: 'Orbit "><img src=x>', status: 'unknown', color: 'url(private)' },
+      summary: { name: '𝐎rbit "><img src=x>', status: 'unknown', color: 'url(private)' },
       components: { items: [{ id: 'one', name: 'A & B', status: 'unknown' }] },
       maintenance: { items: [] },
       incidents: {
@@ -33,6 +33,7 @@ test('markup stays inert and uptime is weighted by check counts across UTC days'
   );
   assert.match(html, /&lt;script&gt;not markup/);
   assert.match(html, /A &amp; B/);
+  assert.ok(html.includes(encodeURIComponent('>𝐎</text>')));
   assert.doesNotMatch(html, /<img src=x>|operator detail|url\(private\)/);
   assert.match(html, /Raw uptime<\/small><strong>90\.00%/);
   assert.match(html, /Adjusted uptime<\/small><strong>100\.00%/);

@@ -7,15 +7,20 @@ function project(state, now) {
   const last_observation_at = observedAt ? new Date(observedAt).toISOString() : null;
   const stale = Boolean(observedAt && (now - observedAt >= 180000 || observedAt > now + 5000));
   const active = maintenance.filter((m) => Date.parse(m.starts_at) <= now && now < Date.parse(m.ends_at));
+  const manual = incidents.filter((i) => !i.resolved_at && !i.automatic);
   const items = components.map(({ id, name, status }) => {
     if (stale || !observedAt) status = 'unknown';
     if (active.some((m) => m.component_ids.includes(id)) && ['operational', 'unknown'].includes(status))
       status = 'maintenance';
+    for (const incident of manual) {
+      if (incident.component_ids.includes(id) && priority.indexOf(incident.severity) < priority.indexOf(status))
+        status = incident.severity;
+    }
     return { id, name, status, stale, last_observation_at };
   });
   const states = [
     ...items.map((c) => c.status),
-    ...incidents.filter((i) => !i.resolved_at && !i.automatic).map((i) => i.severity),
+    ...manual.map((i) => i.severity),
   ];
   const status =
     override && now < override.until ? override.status : priority.find((s) => states.includes(s)) || 'unknown';
