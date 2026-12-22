@@ -97,11 +97,7 @@ export function handler({ api = undefined, site, platform = undefined, custom = 
       if (!action) {
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
         return res.end(
-          '<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Email preferences · WebPulse Status</title><link rel="stylesheet" href="/style.css"><script defer src="/consent.js"></script></head><body><main><section><h1>Email preferences</h1><p>Manage status updates for ' +
-            slug +
-            '.</p><form id="subscription" data-slug="' +
-            slug +
-            '"><button hidden>Continue</button><p role="status"></p></form></section></main></body></html>',
+          '<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Email preferences · WebPulse Status</title><link rel="stylesheet" href="/style.css"><script defer src="/consent.js"></script></head><body><main><section><h1>Email preferences</h1><p id="page-name"></p><form id="subscription"><button hidden>Continue</button><p role="status"></p></form></section></main></body></html>',
         );
       }
       if (!post) return fail(405);
@@ -110,7 +106,9 @@ export function handler({ api = undefined, site, platform = undefined, custom = 
       try {
         const chunks = [];
         for await (const chunk of req) chunks.push(chunk);
-        const response = await fetch(new URL('/api/v1/public/status/' + slug + '/' + action, upstream), {
+        const url = new URL(upstream.origin);
+        url.pathname = '/api/v1/public/status/' + encodeURIComponent(slug) + '/' + encodeURIComponent(action);
+        const response = await fetch(url, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -163,10 +161,9 @@ export function handler({ api = undefined, site, platform = undefined, custom = 
     );
     if (!upstream || !match || ['platform', 'webpulse'].includes(match[1])) return fail();
     const [, slug, section, cursor] = match;
-    const url = new URL(
-      '/api/v1/public/status/' + (custom ? 'domains/' + local.hostname : slug) + '/site',
-      upstream,
-    );
+    const url = new URL(upstream.origin);
+    const page = custom ? 'domains/' + local.hostname : encodeURIComponent(slug);
+    url.pathname = '/api/v1/public/status/' + page + '/site';
     if (cursor) url.searchParams.set(section, cursor);
     try {
       const response = await fetch(url, {

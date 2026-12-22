@@ -4,7 +4,10 @@ if (form instanceof HTMLFormElement) {
   const button = form.querySelector('button');
   let token,
     action = 'subscribe';
-  if (location.pathname.startsWith('/consent/')) {
+  const consent = /^\/consent\/([a-z0-9][a-z0-9-]{0,62})$/.exec(location.pathname);
+  if (consent) {
+    form.dataset.slug = consent[1];
+    document.getElementById('page-name').textContent = 'Manage status updates for ' + consent[1] + '.';
     const readLink = () => {
       const parts = /^#(verify|unsubscribe)=([A-Za-z0-9_-]{43})$/.exec(location.hash);
       history.replaceState(null, '', location.pathname);
@@ -32,7 +35,7 @@ if (form instanceof HTMLFormElement) {
         action === 'subscribe'
           ? { email: fields.get('email'), updates: fields.has('updates'), maintenance: fields.has('maintenance') }
           : { token };
-      const response = await fetch('/consent/' + form.dataset.slug + '/' + action, {
+      const response = await fetch('/consent/' + encodeURIComponent(form.dataset.slug) + '/' + action, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),

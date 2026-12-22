@@ -81,6 +81,12 @@ async function start(t, limit = 90) {
 }
 test('consent accepts bounded same-origin POSTs only and strips inbound credentials', async (t) => {
   const { requests, site, state } = await start(t);
+  const preferences = await fetch(site + '/consent/orbit');
+  assert.equal(preferences.status, 200);
+  assert.doesNotMatch(await preferences.text(), /orbit/);
+  for (const path of ['/consent/one%2Ftwo', '/p/one%2Ftwo', '/p/orbit?components=unexpected']) {
+    assert.equal((await fetch(site + path)).status, 404);
+  }
   const send = (origin, body = '{}') =>
     fetch(site + '/consent/orbit/subscribe', {
       method: 'POST',

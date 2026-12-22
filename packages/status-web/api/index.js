@@ -3,10 +3,10 @@ import { handler } from '../src/server.js';
 import { publicChecks } from '../src/public-checks.js';
 
 const platform = publicChecks();
-const sites = new Map();
+const sites = [];
 for (const host of ['status.webpulseanalytics.tech', process.env.VERCEL_URL, process.env.VERCEL_PROJECT_PRODUCTION_URL]) {
   if (!host) continue;
-  sites.set(host, handler({
+  const serve = handler({
     site: 'https://' + host,
     platform,
     api: process.env.WP_STATUS_ENABLED === 'true' && host === 'status.webpulseanalytics.tech'
@@ -16,11 +16,12 @@ for (const host of ['status.webpulseanalytics.tech', process.env.VERCEL_URL, pro
       const ip = req.headers['x-real-ip'];
       return process.env.VERCEL === '1' && typeof ip === 'string' && isIP(ip) ? ip : req.socket.remoteAddress;
     },
-  }));
+  });
+  sites.push({ host, serve });
 }
 
 export default function status(req, res) {
-  const serve = sites.get(req.headers.host);
-  if (!serve) return res.writeHead(403).end();
-  return serve(req, res);
+  const site = sites.find(({ host }) => host === req.headers.host);
+  if (!site) return res.writeHead(403).end();
+  return site.serve(req, res);
 }
