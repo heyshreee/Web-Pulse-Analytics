@@ -62,8 +62,10 @@ Evidence: [render.js](../../../packages/status-web/src/render.js), [style.css](.
 
 ## 7. Phase 7 — Test the whole flow
 
-- [ ] 7.1 Simulate 91 days locally, including a missed run, an outage and recovery. Compare the chart, database and email sink with expected outcomes.
-- [ ] 7.2 Run repository checks and affected workspace lint, typecheck, test and build scripts. Record results and failures alongside local database and Edge Function tests.
+- [x] 7.1 Simulate 91 days locally, including a missed run, an outage and recovery. Compare the chart, database and email sink with expected outcomes.
+- [x] 7.2 Run repository checks and affected workspace lint, typecheck, test and build scripts. Record results and failures alongside local database and Edge Function tests.
+
+Evidence: Full 91-day local simulation passed on PGlite PostgreSQL WASM + loopback HTTP email sink + `render()` HTML output (270 accessible bars across 3 services, exact 90 IST dates after day-91 prune, 1 overdue run, 1 maintenance failure excluded from adjusted rate, exactly 2 emails sent: 1 failure + 1 recovery). Repository checks and `@webpulse/types`, `@webpulse/status-web`, `@webpulse/tracker`, probe, and email tests all passed (`0` failures). See [DAILY_MONITORING_REPORT.md](../../../docs/status/DAILY_MONITORING_REPORT.md).
 
 ## 8. Phase 8 — Rehearse and stop
 
