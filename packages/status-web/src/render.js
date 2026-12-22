@@ -112,7 +112,9 @@ function event(row, components) {
     .filter((c) => row.component_ids.includes(c.id))
     .map((c) => escape(c.name))
     .join(', ');
-  const details = row.state ? '<p class="tag">' + escape(row.state) + ' · ' + escape(row.severity) + '</p>' : '';
+  const details = row.state
+    ? '<p class="tag">' + escape(row.state) + ' · ' + escape(labels[row.severity] || row.severity) + '</p>'
+    : '';
   const updates = (row.updates || [])
     .map(
       (update) => '<div class="update">' + time(update.created_at) + '<p>' + escape(update.message) + '</p></div>',
@@ -149,7 +151,8 @@ ${summary.stale ? '<p role="status">Stale observations · Current health is unco
 <p>${summary.last_observation_at ? 'Last observed ' : ''}${time(summary.last_observation_at)}</p>
 <nav><a href="#components">Services</a><a href="#history">Uptime</a><a href="#incidents">Incidents</a><a href="#maintenance">Maintenance</a></nav></section>
 ${current.length ? '<section><h2>Active incidents</h2>' + entries(current) + '</section>' : ''}
-<section id="components"><h2>Services</h2>${components.items.map((c) => '<div class="service"><div><h3>' + escape(c.name) + '</h3><p>' + (c.stale ? 'Stale · ' : '') + time(c.last_observation_at) + '</p></div>' + health(c) + '</div>').join('') || '<p>No public services yet.</p>'}${next('components', components)}</section>
+<section id="components"><h2>Services</h2>${components.items.map((c) => '<div class="service"><div><h3>' + escape(c.name) + '</h3><p>' + (c.stale ? 'Stale · ' : '') + time(c.last_observation_at) + '</p></div>' + health(c) + '</div>').join('') || '<p>No public services yet.</p>'}${next('components', components)}
+${summary.coverage ? '<p>' + escape(summary.coverage) + '</p>' : ''}</section>
 <section id="history"><div class="row"><h2>Uptime</h2><select aria-label="History range" id="days"><option value="30">30 days</option><option value="60">60 days</option><option selected value="90">90 days</option></select></div>
 ${[30, 60, 90].map((days) => availability(history, days)).join('')}
 <div class="legend"><span>Available</span><span>Failures</span><span>No data</span></div></section>

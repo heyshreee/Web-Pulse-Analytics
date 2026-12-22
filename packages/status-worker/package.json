@@ -6,6 +6,9 @@
   "engines": { "node": ">=24" },
   "scripts": {
     "start": "node src/main.js",
+    "platform:observe": "node src/platform/cli.js observe",
+    "platform:control": "node src/platform/cli.js control",
+    "platform:watch": "node src/platform/cli.js watch",
     "lint": "eslint src tests",
     "typecheck": "tsc --noEmit",
     "build": "node ../../scripts/check-syntax.mjs src && node -e \"import('./src/main.js')\"",

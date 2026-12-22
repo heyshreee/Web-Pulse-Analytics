@@ -1,6 +1,6 @@
 # Tasks
 
-Phases 0 through 3 are complete locally. See the [Phase 1 verification report](../../../docs/status/PHASE_1.md), [worker runbook](../../../docs/status/PHASE_2.md) and [customer pages verification guide](../../../docs/status/PHASE_3.md). Treat each later phase as a separate implementation and review milestone. Record changed files, checks, failures, untested flows and remaining work at each exit. Stop on unresolved security or data-integrity defects. The [architecture](../../../docs/status/ARCHITECTURE.md) contains the proposed contracts and approval gates.
+Phases 0 through 4 are complete locally. See the [Phase 1 verification report](../../../docs/status/PHASE_1.md), [worker runbook](../../../docs/status/PHASE_2.md), [customer pages verification guide](../../../docs/status/PHASE_3.md) and [platform outage runbook](../../../docs/status/PHASE_4.md). Treat each later phase as a separate implementation and review milestone. Record changed files, checks, failures, untested flows and remaining work at each exit. Stop on unresolved security or data-integrity defects. The [architecture](../../../docs/status/ARCHITECTURE.md) contains the proposed contracts and approval gates.
 
 ## 0. Repository audit and architecture
 
@@ -42,11 +42,11 @@ Phases 0 through 3 are complete locally. See the [Phase 1 verification report](.
 
 ## 4. WebPulse platform status
 
-- [ ] 4.1 Add restricted liveness and readiness diagnostics with bounded dependencies. Test independent process and dependency failures, redaction and both legacy health contracts.
-- [ ] 4.2 Configure platform-only monitoring for all eight components in an isolated environment. Verify ingestion uses an isolated sink and no analytics, account, payment or usage data changes.
-- [ ] 4.3 Add independent operator authorization, incident journal, manual overrides, snapshots and heartbeat alerts. Test tenant rejection, override expiry, stale feed and alert delivery to a local sink.
-- [ ] 4.4 Serve platform history and current incidents from independent storage. Test a fresh page load, operator update, alert and recovery with the primary API, database and customer worker simultaneously unavailable.
-- [ ] 4.5 Document the independent hosting requirements, proposed hostname and operator outage runbook. Record drill results and check cookie isolation without modifying DNS or existing projects.
+- [x] 4.1 Add restricted liveness and readiness diagnostics with bounded dependencies. Test independent process and dependency failures, redaction and both legacy health contracts.
+- [x] 4.2 Configure platform-only monitoring for all eight components in an isolated environment. Verify ingestion uses an isolated sink and no analytics, account, payment or usage data changes.
+- [x] 4.3 Add independent operator authorization, incident journal, manual overrides, snapshots and heartbeat alerts. Test tenant rejection, override expiry, stale feed and alert delivery to a local sink.
+- [x] 4.4 Serve platform history and current incidents from independent storage. Test a fresh page load, operator update, alert and recovery with the primary API, database and customer worker simultaneously unavailable.
+- [x] 4.5 Document the independent hosting requirements, proposed hostname and operator outage runbook. Record drill results and check cookie isolation without modifying DNS or existing projects.
 
 ## 5. Notifications and advanced capabilities
 

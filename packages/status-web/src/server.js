@@ -2,6 +2,7 @@ import { createServer } from 'node:http';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { render } from './render.js';
+import { platformReader } from './platform.js';
 
 const files = new Map(
   ['/style.css', '/browser.js'].map((path) => [
@@ -39,8 +40,8 @@ async function boundedJson(response) {
 
 // Every document, including a conditional read, requires a fresh authorized snapshot.
 // The browser has no API credentials or cross-origin dependency.
-export function gateway({ api, site, limit = 90 }) {
-  const upstream = origin(api),
+export function gateway({ api = undefined, site, platform = undefined, limit = 90 }) {
+  const upstream = api || !platform ? origin(api) : null,
     local = origin(site);
   const clients = new Map();
   let reset = 0;
@@ -82,8 +83,30 @@ export function gateway({ api, site, limit = 90 }) {
       res.writeHead(200, { 'Content-Type': asset.type + '; charset=utf-8' });
       return res.end(asset.body);
     }
+    const document = (data, path) => {
+      const html = render(data, local.origin + path);
+      const tag = '"' + createHash('sha256').update(html).digest('hex') + '"';
+      res.setHeader('ETag', tag);
+      res.setHeader('Cache-Control', 'private, no-cache, must-revalidate');
+      if (req.headers['if-none-match'] === tag) {
+        res.writeHead(304);
+        return res.end();
+      }
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(html.replace('<html lang="en">', '<html lang="en" data-revision=' + tag + '>'));
+    };
+    if (platform && (req.url === '/' || req.url === '/api/v1/platform/status')) {
+      try {
+        const data = platform();
+        if (req.url === '/') return document(data, '/');
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+        return res.end(JSON.stringify({ success: true, data }));
+      } catch {
+        return fail(503);
+      }
+    }
     const match = pathPattern.exec(req.url);
-    if (!match) return fail();
+    if (!upstream || !match || ['platform', 'webpulse'].includes(match[1])) return fail();
     const [, slug, section, cursor] = match;
     const url = new URL('/api/v1/public/status/' + slug + '/site', upstream);
     if (cursor) url.searchParams.set(section, cursor);
@@ -100,16 +123,7 @@ export function gateway({ api, site, limit = 90 }) {
       }
       const data = await boundedJson(response);
       if (data.summary?.slug !== slug) return fail(503);
-      const html = render(data, local.origin + '/p/' + slug);
-      const tag = '"' + createHash('sha256').update(html).digest('hex') + '"';
-      res.setHeader('ETag', tag);
-      res.setHeader('Cache-Control', 'private, no-cache, must-revalidate');
-      if (req.headers['if-none-match'] === tag) {
-        res.writeHead(304);
-        return res.end();
-      }
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-      res.end(html.replace('<html lang="en">', '<html lang="en" data-revision=' + tag + '>'));
+      return document(data, '/p/' + slug);
     } catch {
       fail(503);
     }
@@ -117,7 +131,10 @@ export function gateway({ api, site, limit = 90 }) {
 }
 if (import.meta.main) {
   const port = Number(process.env.PORT || 5180);
-  gateway({ api: process.env.WP_STATUS_API_ORIGIN, site: process.env.WP_STATUS_SITE_ORIGIN }).listen(
+  const platform = process.env.WP_SNAPSHOT_FILE
+    ? platformReader(process.env.WP_SNAPSHOT_FILE, readFileSync(process.env.WP_VERIFY_KEY_FILE))
+    : undefined;
+  gateway({ api: process.env.WP_STATUS_API_ORIGIN, site: process.env.WP_STATUS_SITE_ORIGIN, platform }).listen(
     port,
     process.env.HOST || '127.0.0.1',
   );

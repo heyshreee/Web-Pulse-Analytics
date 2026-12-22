@@ -222,7 +222,21 @@ export async function startLocalDatabase() {
       });
     });
     await new Promise((r) => restProxy.listen(proxyPort, HOST, r));
-    return { close, dbPool, tempDir, proxyPort, serviceRoleJwt, appJwtSecret };
+    const diagnosticJwt = signHs256({ role: 'wp_fixture_read', iat: Math.floor(Date.now() / 1000) }, pgrstSecret);
+    // Drill only the disposable cluster initialized above. Preserve its files for recovery.
+    async function stopDatabase() {
+      if (rootPool) {
+        await rootPool.end();
+        rootPool = null;
+      }
+      runPg('pg_ctl', '-D', pgData, '-m', 'fast', '-w', 'stop');
+      pgStarted = false;
+    }
+    function startDatabase() {
+      runPg('pg_ctl', '-D', pgData, '-l', pgLog, '-o', pgOpts, '-w', 'start');
+      pgStarted = true;
+    }
+    return { close, dbPool, tempDir, proxyPort, serviceRoleJwt, appJwtSecret, diagnosticJwt, stopDatabase, startDatabase };
   } catch (error) {
     await close();
     throw error;
