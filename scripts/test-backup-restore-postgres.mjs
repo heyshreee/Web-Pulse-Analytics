@@ -4,7 +4,8 @@
 import './acceptance/local-environment.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
+import { createCipheriv, createHash, randomBytes, randomUUID } from 'node:crypto';
+import { contact } from '../packages/status-worker/src/delivery/contact.js';
 import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -175,6 +176,7 @@ test('PostgreSQL backup and restore preserves data, schema, RLS, grants and runt
         GRANT ALL ON ALL TABLES IN SCHEMA public TO service_role;
         GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO service_role;
         GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO service_role;
+        ${isCloud ? 'REVOKE ALL ON status_subscribers, status_notifications FROM service_role;' : ''}
       `);
 
       // Seed synthetic data
@@ -241,6 +243,32 @@ test('PostgreSQL backup and restore preserves data, schema, RLS, grants and runt
         );
       }
 
+      const key = randomBytes(32);
+      const tokens = [];
+      if (isCloud) {
+        await src.query(`UPDATE users SET custom_limits='{"features":{"status_pages":true}}' WHERE id=$1`, [owner]);
+        const org = randomUUID();
+        await src.query("INSERT INTO organizations(id,name,owner_id) VALUES ($1,'Restore',$2)", [org,owner]);
+        await src.query("INSERT INTO status_pages(organization_id,name,slug,published,subscriptions) VALUES ($1,'Restore','restore-test',true,true)", [org]);
+        for (const n of [1,2]) {
+          const generation = randomUUID(), iv = randomBytes(12);
+          const cipher = createCipheriv('aes-256-gcm', key, iv);
+          cipher.setAAD(Buffer.from('email:' + generation));
+          const verify = randomBytes(32).toString('base64url');
+          const digest = (value) => createHash('sha256').update(value).digest('hex');
+          const bytes = Buffer.concat([cipher.update(JSON.stringify({address:'restore'+n+'@example.test',verify})),cipher.final()]);
+          const envelope = Buffer.concat([iv,cipher.getAuthTag(),bytes]).toString('base64');
+          await src.query("SELECT status_consent('restore-test','subscribe',$1)", [{
+            generation,envelope,masked:'r***',addressKey:generation,verify:digest(verify),
+            unsubscribe:digest(randomBytes(32)),updates:true,maintenance:true,
+          }]);
+          tokens.push(verify);
+        }
+        await src.query("SELECT wp_status.take_delivery(false)");
+        await src.query("UPDATE status_notifications SET lease_until=now()-interval '1 second' WHERE state='sending'");
+      }
+      const journal = async (pool) => (await pool.query('SELECT n.id,n.state,n.subscriber_id,n.generation,n.channel,s.envelope,s.verify_digest FROM status_notifications n JOIN status_subscribers s ON s.id=n.subscriber_id ORDER BY n.created_at')).rows;
+      const jobs = isCloud ? await journal(src) : [];
       const before = await snapshotSchema(src, isCloud);
 
       // Actual backup with pg_dump -Fc
@@ -253,6 +281,18 @@ test('PostgreSQL backup and restore preserves data, schema, RLS, grants and runt
 
       const after = await snapshotSchema(dst, isCloud);
       assert.deepEqual(after, before, `${edition} snapshot mismatch after restore`);
+      if (isCloud) {
+        await dst.query(readSql('./acceptance/permissions.sql'));
+        assert.equal(jobs.length,2);
+        assert.deepEqual(await journal(dst),jobs);
+        const {job} = (await dst.query('SELECT wp_status.take_delivery(false) job')).rows[0];
+        assert.equal(job.id,jobs[1].id);
+        assert.equal((await journal(dst))[0].state,'review');
+        const recovered = contact(jobs[1],key.toString('hex'));
+        assert.ok(recovered.verify === tokens[1]);
+        await dst.query("SELECT status_consent('restore-test','verify',$1)", [{digest:jobs[1].verify_digest}]);
+        assert.equal((await dst.query('SELECT count(*)::int n FROM status_subscribers WHERE verified_at IS NOT NULL')).rows[0].n,1);
+      }
 
       // Post-restore live verification: login session lookup, project discovery, new event + usage increment, permission isolation
       const restoredSess = (await dst.query(`SELECT user_id, revoked_at FROM public.user_sessions WHERE token_id = $1`, [`sess_${edition}_1`])).rows[0];

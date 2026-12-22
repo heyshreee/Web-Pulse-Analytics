@@ -105,3 +105,6 @@ export declare function mountLocalTracker(options?: {
 export declare function addWebPulseSources(input?: string, sources?: { script?: string; connect?: string }): { policy?: string; error?: string };
 
 export declare function documentationUrl(route?: string): string;
+export declare function statusFields(entries: Iterable<[string, unknown]>): Record<string, string | boolean | number | string[]>;
+export declare function statusLink(origin: string, slug: string): string | null;
+export declare function nextIncidentState(state: string): string | null;

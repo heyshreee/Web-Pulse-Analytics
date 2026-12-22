@@ -39,6 +39,211 @@ export interface CaptureReconciliation {
 export interface Database {
   public: {
     Tables: {
+      status_domains: {
+        Row: { page_id: string; hostname: string; challenge: string; challenge_until: string; verified_until: string | null };
+        Insert: never;
+        Update: never;
+        Relationships: GenericRelationship[];
+      };
+      status_subscribers: {
+        Row: {
+          id: string; page_id: string; channel: 'email' | 'webhook'; address_key: string;
+          masked: string; envelope: string; generation: string; verify_digest: string | null; consent_slug: string | null;
+          unsubscribe_digest: string | null; requested_at: string; expires_at: string | null;
+          verified_at: string | null; revoked_at: string | null; maintenance: boolean; updates: boolean;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: GenericRelationship[];
+      };
+      status_notifications: {
+        Row: {
+          id: string; page_id: string; subscriber_id: string; generation: string; channel: 'email' | 'webhook';
+          event_key: string; kind: 'confirmation' | 'opened' | 'update' | 'recovery' | 'maintenance' | 'postmortem';
+          source_id: string; sequence: number | null; revision: string; created_at: string;
+          state: 'pending' | 'sending' | 'retry' | 'delivered' | 'failed' | 'review' | 'cancelled';
+          attempts: number; next_attempt: string; lease_token: string | null; lease_until: string | null;
+          outcome: 'accepted' | 'temporary' | 'rejected' | 'uncertain' | 'withdrawn' | 'expired' | null;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: GenericRelationship[];
+      };
+      status_hourly_aggregates: {
+        Row: {
+          monitor_id: string; bucket: string; successes: number; completed: number;
+          adjusted_successes: number; adjusted_completed: number; missing: number;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: GenericRelationship[];
+      };
+      status_daily_aggregates: {
+        Row: {
+          monitor_id: string; bucket: string; successes: number; completed: number;
+          adjusted_successes: number; adjusted_completed: number; missing: number;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: GenericRelationship[];
+      };
+      status_jobs: {
+        Row: {
+          regional_first: string | null; regional_taken: boolean;
+          id: string; monitor_id: string; version: number; organization_id: string; hostname: string;
+          scheduled_at: string; deadline: string; available_at: string; attempts: number;
+          lease_until: string | null; lease_token: string | null;
+          authorized: boolean;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: GenericRelationship[];
+      };
+      status_checks: {
+        Row: {
+          id: string; monitor_id: string; scheduled_at: string; observed_at: string;
+          monitor_version: number; interval_seconds: 30 | 60 | 300;
+          outcome: 'ok' | 'unexpected_code' | 'timeout' | 'connection' | 'tls' | 'oversize' | 'unverified' | 'blocked' | 'dns' | 'worker' | 'missed';
+          http_code: number | null; latency_ms: number | null; maintenance: boolean; slots: number;
+          regions: {primary:string;peer:string} | null;
+          aggregated: boolean;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: GenericRelationship[];
+      };
+      status_pages: {
+        Row: {
+          id: string; organization_id: string; name: string; slug: string; color: string | null;
+          published: boolean; revision: number; created_at: string; archived_at: string | null;
+          monogram: string | null;
+          subscriptions: boolean;
+        };
+        Insert: Pick<Database['public']['Tables']['status_pages']['Row'], 'organization_id' | 'name' | 'slug'> & Partial<Database['public']['Tables']['status_pages']['Row']>;
+        Update: Partial<Database['public']['Tables']['status_pages']['Row']>;
+        Relationships: [{
+          foreignKeyName: 'status_pages_organization_id_fkey';
+          columns: ['organization_id'];
+          referencedRelation: 'organizations';
+          referencedColumns: ['id'];
+        }];
+      };
+      status_components: {
+        Row: {
+          id: string; page_id: string; name: string; position: number; visible: boolean;
+        };
+        Insert: Pick<Database['public']['Tables']['status_components']['Row'], 'page_id' | 'name'> & Partial<Database['public']['Tables']['status_components']['Row']>;
+        Update: Partial<Database['public']['Tables']['status_components']['Row']>;
+        Relationships: [{
+          foreignKeyName: 'status_components_page_id_fkey';
+          columns: ['page_id'];
+          referencedRelation: 'status_pages';
+          referencedColumns: ['id'];
+        }];
+      };
+      status_monitors: {
+        Row: {
+          id: string; page_id: string; component_id: string; target_url: string;
+          interval_seconds: 30 | 60 | 300; expected_code: number; timeout_ms: number; version: number;
+          challenge: string; challenge_expires_at: string; verified_until: string | null; enabled: boolean;
+          next_due_at: string; failure_threshold: number; recovery_threshold: number;
+          failures: number; recoveries: number;
+        };
+        Insert: Pick<Database['public']['Tables']['status_monitors']['Row'], 'page_id' | 'component_id' | 'target_url' | 'interval_seconds'> & Partial<Database['public']['Tables']['status_monitors']['Row']>;
+        Update: Partial<Database['public']['Tables']['status_monitors']['Row']>;
+        Relationships: [{
+          foreignKeyName: 'status_monitors_page_id_fkey';
+          columns: ['page_id'];
+          referencedRelation: 'status_pages';
+          referencedColumns: ['id'];
+        }, {
+          foreignKeyName: 'status_monitors_page_id_component_id_fkey';
+          columns: ['page_id','component_id'];
+          referencedRelation: 'status_components';
+          referencedColumns: ['page_id', 'id'];
+        }];
+      };
+      status_incidents: {
+        Row: {
+          id: string; page_id: string; title: string; severity: 'minor' | 'major' | 'critical';
+          state: 'investigating' | 'identified' | 'monitoring' | 'resolved'; visible: boolean;
+          started_at: string; resolved_at: string | null;
+          automatic_monitor_id: string | null;
+        };
+        Insert: Pick<Database['public']['Tables']['status_incidents']['Row'], 'page_id' | 'title' | 'severity'> & Partial<Database['public']['Tables']['status_incidents']['Row']>;
+        Update: Partial<Database['public']['Tables']['status_incidents']['Row']>;
+        Relationships: [{
+          foreignKeyName: 'status_incidents_page_id_fkey';
+          columns: ['page_id'];
+          referencedRelation: 'status_pages';
+          referencedColumns: ['id'];
+        }];
+      };
+      status_incident_updates: {
+        Row: {
+          incident_id: string; sequence: number; message: string | null;
+          internal_note: string | null; visible: boolean; created_at: string; postmortem: boolean;
+        };
+        Insert: Pick<Database['public']['Tables']['status_incident_updates']['Row'], 'incident_id' | 'sequence'> & Partial<Database['public']['Tables']['status_incident_updates']['Row']>;
+        Update: Partial<Database['public']['Tables']['status_incident_updates']['Row']>;
+        Relationships: [{
+          foreignKeyName: 'status_incident_updates_incident_id_fkey';
+          columns: ['incident_id'];
+          referencedRelation: 'status_incidents';
+          referencedColumns: ['id'];
+        }];
+      };
+      status_maintenance: {
+        Row: {
+          id: string; page_id: string; title: string; starts_at: string; ends_at: string; visible: boolean;
+          declared_at: string;
+        };
+        Insert: Pick<Database['public']['Tables']['status_maintenance']['Row'], 'page_id' | 'title' | 'starts_at' | 'ends_at'> & Partial<Database['public']['Tables']['status_maintenance']['Row']>;
+        Update: Partial<Database['public']['Tables']['status_maintenance']['Row']>;
+        Relationships: [{
+          foreignKeyName: 'status_maintenance_page_id_fkey';
+          columns: ['page_id'];
+          referencedRelation: 'status_pages';
+          referencedColumns: ['id'];
+        }];
+      };
+      status_incident_components: {
+        Row: {
+          page_id: string; incident_id: string; component_id: string;
+        };
+        Insert: Database['public']['Tables']['status_incident_components']['Row'];
+        Update: Partial<Database['public']['Tables']['status_incident_components']['Row']>;
+        Relationships: [{
+          foreignKeyName: 'status_incident_components_page_id_incident_id_fkey';
+          columns: ['page_id','incident_id'];
+          referencedRelation: 'status_incidents';
+          referencedColumns: ['page_id', 'id'];
+        }, {
+          foreignKeyName: 'status_incident_components_page_id_component_id_fkey';
+          columns: ['page_id','component_id'];
+          referencedRelation: 'status_components';
+          referencedColumns: ['page_id', 'id'];
+        }];
+      };
+      status_maintenance_components: {
+        Row: {
+          page_id: string; maintenance_id: string; component_id: string;
+          declared_at: string;
+        };
+        Insert: Omit<Database['public']['Tables']['status_maintenance_components']['Row'], 'declared_at'>;
+        Update: Partial<Database['public']['Tables']['status_maintenance_components']['Row']>;
+        Relationships: [{
+          foreignKeyName: 'status_maintenance_components_page_id_maintenance_id_fkey';
+          columns: ['page_id','maintenance_id'];
+          referencedRelation: 'status_maintenance';
+          referencedColumns: ['page_id', 'id'];
+        }, {
+          foreignKeyName: 'status_maintenance_components_page_id_component_id_fkey';
+          columns: ['page_id','component_id'];
+          referencedRelation: 'status_components';
+          referencedColumns: ['page_id', 'id'];
+        }];
+      };
       organizations: {
         Row: { id: string; owner_id: string; name: string; created_at: string };
         Insert: { id?: string; owner_id: string; name: string; created_at?: string };
@@ -1841,6 +2046,53 @@ export interface Database {
       };
       list_accessible_projects: {
         Args: { p_user: string };
+        Returns: Json;
+      };
+      status_access: {
+        Args: { p_actor: string; p_org: string | null; p_page: string | null; p_manager: boolean };
+        Returns: Json;
+      };
+      status_record: {
+        Args: { p_actor: string; p_page: string; p_action: string; p_target: string };
+        Returns: undefined;
+      };
+      status_event_visible: {
+        Args: { p_incident: string | null; p_maintenance: string | null };
+        Returns: boolean;
+      };
+      status_site: { Args: { p_slug: string; p_data: Json }; Returns: Json };
+      status_domain_site: { Args: { p_host: string; p_data: Json }; Returns: Json };
+      status_domain_api: Database['public']['Functions']['status_pages_api'];
+      status_delivery_site: Database['public']['Functions']['status_site'];
+      status_delivery_admin: Database['public']['Functions']['status_pages_api'];
+      status_postmortem: Database['public']['Functions']['status_pages_api'];
+      status_consent: { Args: { p_slug: string; p_action: string; p_data: Json }; Returns: boolean };
+      status_snapshot: Database['public']['Functions']['status_public_api'];
+      status_public_api: {
+        Args: { p_slug: string; p_section: 'summary' | 'components' | 'history' | 'incidents' | 'maintenance';
+          p_limit: number; p_cursor: string | null };
+        Returns: Json;
+      };
+      status_workspaces: Database['public']['Functions']['status_pages_api'];
+      status_branding: Database['public']['Functions']['status_pages_api'];
+      status_pages_api: {
+        Args: { p_actor: string; p_action: string; p_id: string | null; p_data: Json };
+        Returns: Json;
+      };
+      status_checks_api: {
+        Args: { p_actor: string; p_action: 'monitor.checks'; p_id: string; p_data: Json };
+        Returns: Json;
+      };
+      status_configure_api: {
+        Args: { p_actor: string; p_action: string; p_id: string | null; p_data: Json };
+        Returns: Json;
+      };
+      status_monitors_api: {
+        Args: { p_actor: string; p_action: string; p_id: string | null; p_data: Json };
+        Returns: Json;
+      };
+      status_operations_api: {
+        Args: { p_actor: string; p_action: string; p_id: string | null; p_data: Json };
         Returns: Json;
       };
       list_organizations: {

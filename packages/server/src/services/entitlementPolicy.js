@@ -37,6 +37,8 @@ export function resolveEntitlementPolicy(user = null, deploymentConfig = env.dep
   const advanced = ['max', 'enterprise'].includes(plan);
   const features = {
     ...cfg.features,
+    // Keep existing entitlement responses unchanged when the module is off.
+    ...(process.env.WP_STATUS_ENABLED === 'true' ? { status_pages: false } : {}),
     organization_analytics: advanced,
     advanced_audit_logs: advanced,
     analyst_role: advanced,
