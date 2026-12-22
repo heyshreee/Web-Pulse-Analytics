@@ -10,12 +10,17 @@ const {
   WP_DAILY_HISTORY_ENABLED,
   WP_DAILY_HISTORY_ORIGIN,
   WP_DAILY_HISTORY_KEY,
+  WP_DAILY_HISTORY_ANON_KEY,
 } = process.env;
 const platform = WP_SNAPSHOT_ORIGIN || WP_VERIFY_KEY_PEM
   ? hostedReader(WP_SNAPSHOT_ORIGIN, WP_VERIFY_KEY_PEM)
   : publicChecks();
 const dailyHistory = WP_DAILY_HISTORY_ENABLED === 'true'
-  ? dailyHistoryReader({ origin: WP_DAILY_HISTORY_ORIGIN, apiKey: WP_DAILY_HISTORY_KEY })
+  ? dailyHistoryReader({
+      origin: WP_DAILY_HISTORY_ORIGIN,
+      apiKey: WP_DAILY_HISTORY_KEY,
+      anonKey: WP_DAILY_HISTORY_ANON_KEY,
+    })
   : undefined;
 const sites = [];
 for (const host of ['status.webpulseanalytics.tech', process.env.VERCEL_URL, process.env.VERCEL_PROJECT_PRODUCTION_URL]) {

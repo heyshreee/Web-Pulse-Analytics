@@ -3,7 +3,7 @@
 **OpenSpec Change:** `enable-daily-platform-monitoring`  
 **Branch:** `codex/enable-daily-platform-monitoring`  
 **Date:** 23 December 2026  
-**Status:** **All 18 / 18 local tasks complete.** Disabled by default. **Zero production changes made.**
+**Status:** **16 / 18 local tasks complete (2 reopened pending CI runtime binaries).** Disabled by default. **Zero production changes made.** Do **not** archive until blocked runtime checks pass.
 
 > [!IMPORTANT]
 > Nothing has been pushed, merged, deployed, activated, or emailed. Every feature flag (`WP_DAILY_MONITOR_ENABLED`, `WP_DAILY_ALERTS_ENABLED`, `WP_DAILY_HISTORY_ENABLED`, `platform_daily_config.enabled`, and all 6 `platform_daily_services.enabled` rows) defaults to **off**.
@@ -56,10 +56,25 @@ Think of this feature as a quiet **midnight notebook** for WebPulse's public hea
 | 91-day E2E simulation + rollback drill | **PASS** | 270 accessible bars, exactly 2 emails (`failure` + `recovery`) at loopback sink, disabling history & monitoring left existing page intact and preserved all 266 DB rows |
 | `openspec validate enable-daily-platform-monitoring --strict` | **PASS** | `valid: true`, `0` issues |
 
-### Honest Local Limitations (Not Tested Here)
-- **Multi-connection TCP lock test:** PostgreSQL server binaries (`initdb`/`pg_ctl`) and Docker are not installed on this Windows host, so local SQL tests used single-session PGlite WASM. The true two-connection concurrent writer test is written in [platform-daily-schema.mjs](../../scripts/acceptance/platform-daily-schema.mjs) and wired into `scripts/test-phase35-postgres.mjs` for CI (`postgres:17`).
-- **Live Deno Edge Function runtime:** `core.ts`, `email.ts`, and `index.ts` were verified natively on Node 24 (standard Web APIs only, zero Node-only imports), not deployed to Supabase Deno runtime.
-- **Interactive browser screenshot inspection:** HTML, ARIA labels, CSS themes, responsive rules, and JS handlers are implemented and unit-tested, but manual desktop/mobile screenshot testing in Chrome/WebKit should run during an isolated preview before enabling.
+### Honest Local Limitations & Final Pre-Release Review Findings
+
+**Issues found and fixed during final pre-release review (forward migration `20261222100400_platform_daily_review_fixes.sql` + Edge Function + UI):**
+1. **PostgREST `apikey` vs JWT & schema contract:** Updated `index.ts` and `daily-history.js` to accept a separate `apikey` (`WP_DAILY_SUPABASE_ANON_KEY` / `WP_DAILY_HISTORY_ANON_KEY`) from the scoped role JWT, and added the `wp_platform_reader` `NOLOGIN NOINHERIT` role granted *only* `public.platform_daily_history`.
+2. **Missing `finish_run('failed')` recovery & missing `prune_expired`:** Wrapped the Edge Function probe/write loop in `try/catch` so failed runs release their lease cleanly as `failed`/`run_error`, and invoked `prune_expired` (90-day retention) after each completed run.
+3. **Email retry quota accounting bug:** Added `last_attempt_at` to `platform_alert_outbox` and updated `take_operator_alert` to count `coalesce(last_attempt_at, created_at)` so retried alerts sent today count against today's Resend daily limit.
+4. **Input & mail origin hardening:** Switched request size guard in `index.ts` to exact UTF-8 byte length (`TextEncoder`), required `application/json` for non-empty bodies, and gated loopback mail origins behind `WP_DAILY_ALLOW_LOOPBACK_MAIL === 'true'`.
+5. **Cron jitter snap:** Snapped `scheduledAt` in `supabase/platform_daily_cron.sql` to canonical `18:30:00Z` and added a paused `0 19 * * *` (`00:30 IST`) `mark_overdue` reference job.
+6. **320px mobile layout bugs (caught via `agent-browser` screenshots):** Stacked `#daily-history > .row` vertically on `<= 800px` so the heading no longer squeezes beside timestamps, and auto-aligned horizontally scrolling `.daily-strip` elements to the right so mobile visitors immediately see today and recent checks.
+
+**Verified via real `agent-browser` + Chrome across all 7 widths:**
+- `320`, `375`, `390`, `768`, `1024`, `1280`, `1440` px: `270` bars (`3` services × `90`), zero horizontal page overflow, zero console/page errors.
+- Interactions verified: keyboard focus (`Failed · 90 ms`), pointer hover (`Missing sample`), click/touch (`Passed · 96 ms`), theme toggle (`dark` → `light`).
+- Outage fallback (`Signed Outage Active` + `Daily history unavailable`) and disabled mode (`4` components, zero `#daily-history`) both passed.
+- Screenshots inspected visually at `1280px` (dark & light) and `320px` (before & after fix).
+
+**Remaining Environment Blockers (Not Executable on This Host — Reopened Tasks `1.2` and `2.1`):**
+- **Multi-connection PostgreSQL 17 integration test (`1.2`):** `initdb`/`pg_ctl`/`psql` and `docker` are absent on this Windows host, so SQL ran on single-session PGlite WASM (`--liftoff-only` passed full 91-day E2E + review-fix tests). Run `scripts/test-phase35-postgres.mjs` in CI (`postgres:17`) to verify true two-connection concurrent lock blocking.
+- **Real Deno Edge Function + PostgREST gateway check (`2.1`):** `deno`, `supabase`, and `postgrest` CLIs are absent on this host. Verify `supabase/functions/platform-daily-monitor/index.ts` under real Deno + local PostgREST with `wp_platform` exposed and scoped JWTs (`wp_platform_monitor` / `wp_platform_reader`) before any rollout or archive.
 
 ---
 

@@ -35,11 +35,12 @@ function sanitizeService(raw) {
 }
 
 /**
- * @param {{ origin?: string, apiKey?: string, fetcher?: typeof fetch, clock?: () => number, ttlMs?: number }} [options]
+ * @param {{ origin?: string, apiKey?: string, anonKey?: string, fetcher?: typeof fetch, clock?: () => number, ttlMs?: number }} [options]
  */
 export function dailyHistoryReader({
   origin = undefined,
   apiKey = undefined,
+  anonKey = undefined,
   fetcher = fetch,
   clock = Date.now,
   ttlMs = CACHE_TTL_MS,
@@ -69,7 +70,7 @@ export function dailyHistoryReader({
       signal: AbortSignal.timeout(TIMEOUT_MS),
       headers: {
         'Content-Type': 'application/json',
-        apikey: apiKey,
+        apikey: anonKey || apiKey,
         Authorization: `Bearer ${apiKey}`,
       },
       body: JSON.stringify({ p_days: 90 }),

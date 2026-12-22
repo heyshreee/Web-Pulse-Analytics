@@ -26,7 +26,9 @@ function json(status: number, payload: unknown): Response {
 
 async function callRpc(
   supabaseUrl: string,
+  apiKey: string,
   monitorToken: string,
+  schema: 'wp_platform' | 'public',
   name: string,
   args: Record<string, unknown>,
 ): Promise<unknown> {
@@ -36,8 +38,8 @@ async function callRpc(
     credentials: 'omit',
     headers: {
       'Content-Type': 'application/json',
-      'Content-Profile': 'wp_platform',
-      apikey: monitorToken,
+      'Content-Profile': schema,
+      apikey: apiKey,
       Authorization: `Bearer ${monitorToken}`,
     },
     body: JSON.stringify(args),
@@ -68,10 +70,14 @@ export async function handleDailyMonitorRequest(
 
   let parsedBody: unknown = null;
   const raw = await req.text();
-  if (raw.length > 1024) {
+  if (new TextEncoder().encode(raw).byteLength > 1024) {
     return json(400, { success: false, error: 'Payload too large' });
   }
   if (raw.trim()) {
+    const contentType = req.headers.get('content-type') ?? '';
+    if (!contentType.toLowerCase().includes('application/json')) {
+      return json(400, { success: false, error: 'Expected application/json payload' });
+    }
     try {
       parsedBody = JSON.parse(raw);
     } catch {
@@ -97,18 +103,23 @@ export async function handleDailyMonitorRequest(
 
   const supabaseUrl = env.get('SUPABASE_URL');
   const monitorToken = env.get('WP_DAILY_DB_TOKEN');
-  if (!supabaseUrl || !monitorToken) {
+  const supabaseApiKey = env.get('WP_DAILY_SUPABASE_ANON_KEY') ?? env.get('SUPABASE_ANON_KEY') ?? monitorToken;
+  const rawSchema = env.get('WP_DAILY_DB_SCHEMA') ?? 'wp_platform';
+  const dbSchema: 'wp_platform' | 'public' = rawSchema === 'public' ? 'public' : 'wp_platform';
+  if (!supabaseUrl || !monitorToken || !supabaseApiKey) {
     return json(503, { success: false, error: 'Storage credentials not configured' });
   }
+  const rpc = (name: string, args: Record<string, unknown>) =>
+    callRpc(supabaseUrl, supabaseApiKey, monitorToken, dbSchema, name, args);
 
-  const allowance = (await callRpc(supabaseUrl, monitorToken, 'check_run_allowance', {
+  const allowance = (await rpc('check_run_allowance', {
     p_now: new Date().toISOString(),
   })) as { allowed?: boolean; reason?: string };
   if (!allowance?.allowed) {
     return json(200, { success: true, data: { skipped: true, reason: allowance?.reason ?? 'quota_or_paused' } });
   }
 
-  const lease = (await callRpc(supabaseUrl, monitorToken, 'acquire_run', {
+  const lease = (await rpc('acquire_run', {
     p_scheduled_at: scheduledAt,
   })) as { acquired?: boolean; reason?: string; check_date?: string; lease_token?: string };
 
@@ -116,45 +127,63 @@ export async function handleDailyMonitorRequest(
     return json(200, { success: true, data: { skipped: true, reason: lease?.reason ?? 'not_acquired' } });
   }
 
-  const results = await probeAllTargets(targets, { diagnosticToken });
+  let results;
   let recorded = 0;
-  for (const r of results) {
-    const ok = await callRpc(supabaseUrl, monitorToken, 'record_observation', {
+  try {
+    results = await probeAllTargets(targets, { diagnosticToken });
+    for (const r of results) {
+      const ok = await rpc('record_observation', {
+        p_check_date: lease.check_date,
+        p_lease_token: lease.lease_token,
+        p_service_id: r.serviceId,
+        p_observed_at: r.observedAt,
+        p_outcome: r.outcome,
+        p_reason_code: r.reasonCode,
+        p_http_code: r.httpCode,
+        p_latency_ms: r.latencyMs,
+        p_attempt_count: r.attemptCount,
+        p_maintenance: false,
+      });
+      if (ok === true) recorded += 1;
+    }
+
+    await rpc('finish_run', {
       p_check_date: lease.check_date,
       p_lease_token: lease.lease_token,
-      p_service_id: r.serviceId,
-      p_observed_at: r.observedAt,
-      p_outcome: r.outcome,
-      p_reason_code: r.reasonCode,
-      p_http_code: r.httpCode,
-      p_latency_ms: r.latencyMs,
-      p_attempt_count: r.attemptCount,
-      p_maintenance: false,
+      p_state: 'completed',
+      p_summary_code: recorded === results.length ? 'ok' : 'partial',
     });
-    if (ok === true) recorded += 1;
+  } catch {
+    await rpc('finish_run', {
+      p_check_date: lease.check_date,
+      p_lease_token: lease.lease_token,
+      p_state: 'failed',
+      p_summary_code: 'run_error',
+    }).catch(() => {});
+    return json(503, { success: false, error: 'Daily monitoring run failed', code: 'RUN_FAILED' });
   }
 
-  await callRpc(supabaseUrl, monitorToken, 'finish_run', {
-    p_check_date: lease.check_date,
-    p_lease_token: lease.lease_token,
-    p_state: 'completed',
-    p_summary_code: recorded === results.length ? 'ok' : 'partial',
-  });
+  const prune = await rpc('prune_expired', {
+    p_now: new Date().toISOString(),
+    p_keep_days: 90,
+  }).catch(() => ({ skipped: true }));
 
+  const allowLoopbackMail = env.get('WP_DAILY_ALLOW_LOOPBACK_MAIL') === 'true';
   const emailSummary =
     env.get('WP_DAILY_ALERTS_ENABLED') === 'true'
       ? await drainOperatorAlerts({
           resendApiKey: env.get('RESEND_API_KEY') ?? '',
           resendOrigin: env.get('WP_DAILY_RESEND_ORIGIN') ?? 'https://api.resend.com',
+          allowLoopback: allowLoopbackMail,
           supabaseUrl,
           monitorToken,
-          callRpc,
+          callRpc: (_url, _tok, name, args) => rpc(name, args),
         })
       : { disabled: true };
 
   return json(200, {
     success: true,
-    data: { checkDate: lease.check_date, checked: results.length, recorded, email: emailSummary },
+    data: { checkDate: lease.check_date, checked: results.length, recorded, prune, email: emailSummary },
   });
 }
 

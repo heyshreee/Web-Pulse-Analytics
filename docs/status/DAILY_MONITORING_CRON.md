@@ -16,10 +16,14 @@ Cron expression: **`30 18 * * *`**
 
 ## Security Rules (No Service Keys in Cron)
 
-1. Store `platform_daily_project_url` and `platform_daily_invoke_token` inside **Supabase Vault** (`vault.decrypted_secrets`). Never put `SUPABASE_SERVICE_KEY` or real secrets in SQL files, Git, or chat.
-2. `platform_daily_invoke_token` is a dedicated, revocable random string (`32–128` characters, `[A-Za-z0-9_-]`) validated in constant time by the Edge Function.
-3. Explicitly set `timeout_milliseconds := 55000` in `net.http_post` (the default `pg_net` timeout is only `5000 ms`, too short for retries).
-4. Remember: `cron.job_run_details` only shows whether SQL *queued* the HTTP request — durable truth lives in `public.platform_daily_runs` and `public.platform_daily_checks`.
+1. Expose `wp_platform` in Supabase PostgREST API settings (or deploy restricted wrappers) so the Edge Function can call `wp_platform.*` RPCs using a JWT signed for the `NOLOGIN NOINHERIT` role **`wp_platform_monitor`**, paired with a separate `WP_DAILY_SUPABASE_ANON_KEY` in the `apikey` header. Never put `SUPABASE_SERVICE_KEY` in Cron, Edge Function requests, or `status-web`.
+2. For `status-web` (`daily-history.js`), configure `WP_DAILY_HISTORY_KEY` with a JWT signed for the read-only `NOLOGIN NOINHERIT` role **`wp_platform_reader`** (granted only `public.platform_daily_history`) and optionally `WP_DAILY_HISTORY_ANON_KEY` for `apikey`.
+3. Store `platform_daily_project_url` and `platform_daily_invoke_token` inside **Supabase Vault** (`vault.decrypted_secrets`). Never put real secrets in SQL files, Git, or chat.
+4. `platform_daily_invoke_token` is a dedicated, revocable random string (`32–128` characters, `[A-Za-z0-9_-]`) validated in constant time by the Edge Function.
+5. Explicitly set `timeout_milliseconds := 55000` in `net.http_post` (the default `pg_net` timeout is only `5000 ms`, too short for retries).
+6. Snap `scheduledAt` to `date_trunc('day', now() AT TIME ZONE 'UTC') + interval '18 hours 30 minutes'` so `pg_cron` jitter never shifts the daily slot.
+7. Keep `WP_DAILY_ALLOW_LOOPBACK_MAIL` unset/`false` outside isolated local tests so mail cannot be redirected to `127.0.0.1`.
+8. Remember: `cron.job_run_details` only shows whether SQL *queued* the HTTP request — durable truth lives in `public.platform_daily_runs` and `public.platform_daily_checks`.
 
 ## Pause, Resume & Quota Stops
 

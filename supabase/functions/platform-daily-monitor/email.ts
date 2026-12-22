@@ -25,13 +25,13 @@ export interface SendResult {
   readonly providerMessageId: string | null;
 }
 
-export function isAllowedMailOrigin(raw: string): boolean {
+export function isAllowedMailOrigin(raw: string, allowLoopback = true): boolean {
   try {
     const url = new URL(raw);
     return (
       raw === url.origin &&
       (url.origin === 'https://api.resend.com' ||
-        (url.protocol === 'http:' && url.hostname === '127.0.0.1'))
+        (allowLoopback && url.protocol === 'http:' && url.hostname === '127.0.0.1'))
     );
   } catch {
     return false;
@@ -67,13 +67,13 @@ export function formatAlertMessage(job: OperatorAlertJob): { from: string; to: [
 
 export async function sendOperatorAlert(
   job: OperatorAlertJob,
-  config: { resendApiKey: string; resendOrigin?: string; fetcher?: typeof fetch },
+  config: { resendApiKey: string; resendOrigin?: string; allowLoopback?: boolean; fetcher?: typeof fetch },
 ): Promise<SendResult> {
   if (job.recipient !== ALLOWED_TO) {
     return { outcome: 'rejected', providerMessageId: null };
   }
   const origin = config.resendOrigin ?? 'https://api.resend.com';
-  if (!isAllowedMailOrigin(origin) || !config.resendApiKey) {
+  if (!isAllowedMailOrigin(origin, config.allowLoopback ?? true) || !config.resendApiKey) {
     return { outcome: 'rejected', providerMessageId: null };
   }
   const fetcher = config.fetcher ?? fetch;
@@ -121,17 +121,22 @@ export async function sendOperatorAlert(
 export async function drainOperatorAlerts(options: {
   resendApiKey: string;
   resendOrigin?: string;
+  allowLoopback?: boolean;
   supabaseUrl: string;
   monitorToken: string;
   maxBatch?: number;
+  now?: () => string;
   fetcher?: typeof fetch;
   callRpc: (supabaseUrl: string, monitorToken: string, name: string, args: Record<string, unknown>) => Promise<unknown>;
 }): Promise<{ processed: number; accepted: number; retried: number; review: number; rejected: number; quotaStopped: boolean }> {
   const maxBatch = Math.min(20, Math.max(1, options.maxBatch ?? 8));
+  const now = options.now ?? (() => new Date().toISOString());
   const summary = { processed: 0, accepted: 0, retried: 0, review: 0, rejected: 0, quotaStopped: false };
 
   for (let i = 0; i < maxBatch; i += 1) {
-    const claim = (await options.callRpc(options.supabaseUrl, options.monitorToken, 'take_operator_alert', {})) as
+    const claim = (await options.callRpc(options.supabaseUrl, options.monitorToken, 'take_operator_alert', {
+      p_now: now(),
+    })) as
       | (OperatorAlertJob & { quota_stopped?: boolean })
       | null;
     if (!claim) break;
@@ -142,6 +147,7 @@ export async function drainOperatorAlerts(options: {
     const result = await sendOperatorAlert(claim, {
       resendApiKey: options.resendApiKey,
       resendOrigin: options.resendOrigin,
+      allowLoopback: options.allowLoopback,
       fetcher: options.fetcher,
     });
     await options.callRpc(options.supabaseUrl, options.monitorToken, 'finish_operator_alert', {
@@ -149,6 +155,7 @@ export async function drainOperatorAlerts(options: {
       p_lease: claim.lease,
       p_outcome: result.outcome,
       p_provider_id: result.providerMessageId,
+      p_now: now(),
     });
     summary.processed += 1;
     if (result.outcome === 'accepted') summary.accepted += 1;

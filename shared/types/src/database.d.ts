@@ -125,6 +125,7 @@ export interface Database {
           reason_code: string | null;
           state: 'pending' | 'sending' | 'retry' | 'delivered' | 'failed' | 'review';
           attempts: number;
+          last_attempt_at: string | null;
           next_attempt: string;
           lease_token: string | null;
           lease_until: string | null;

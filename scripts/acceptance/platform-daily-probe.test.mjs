@@ -195,4 +195,85 @@ test('Edge Function handler defaults to disabled, enforces auth, and rejects use
     envOn,
   );
   assert.equal(badUrl.status, 400);
+
+  // Multibyte UTF-8 body > 1024 bytes -> 400
+  const emojiBody = JSON.stringify({ scheduledAt: '😀'.repeat(300) });
+  assert.ok(emojiBody.length < 1024);
+  assert.ok(new TextEncoder().encode(emojiBody).byteLength > 1024);
+  const bigUtf8 = await handleDailyMonitorRequest(
+    new Request('https://example.supabase.co/functions/v1/platform-daily-monitor', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${VALID_TOKEN}` },
+      body: emojiBody,
+    }),
+    envOn,
+  );
+  assert.equal(bigUtf8.status, 400);
+
+  // Wrong Content-Type -> 400
+  const badType = await handleDailyMonitorRequest(
+    new Request('https://example.supabase.co/functions/v1/platform-daily-monitor', {
+      method: 'POST',
+      headers: { 'content-type': 'text/plain', authorization: `Bearer ${VALID_TOKEN}` },
+      body: JSON.stringify({ dryRun: true }),
+    }),
+    envOn,
+  );
+  assert.equal(badType.status, 400);
+});
+
+test('Edge Function separates apikey from monitor JWT, calls prune_expired, and marks failed run on error', async (t) => {
+  const rpcCalls = [];
+  let failRecord = false;
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    const sUrl = String(url);
+    if (sUrl.includes('/rest/v1/rpc/')) {
+      const name = sUrl.split('/').pop();
+      rpcCalls.push({ name, headers: init.headers, body: JSON.parse(init.body) });
+      assert.equal(init.headers.apikey, 'anon-project-key');
+      assert.equal(init.headers.Authorization, 'Bearer monitor-jwt-token');
+      assert.equal(init.headers['Content-Profile'], 'wp_platform');
+      if (name === 'check_run_allowance') return Response.json({ allowed: true });
+      if (name === 'acquire_run') return Response.json({ acquired: true, check_date: '2027-01-01', lease_token: 'tok-1' });
+      if (name === 'record_observation') {
+        if (failRecord) return new Response('boom', { status: 500 });
+        return Response.json(true);
+      }
+      if (name === 'finish_run') return Response.json(true);
+      if (name === 'prune_expired') return Response.json({ deleted_checks: 0 });
+      throw new Error(`Unexpected RPC ${name}`);
+    }
+    return healthyFixture(sUrl);
+  });
+
+  const env = {
+    get: (k) => ({
+      WP_DAILY_MONITOR_ENABLED: 'true',
+      WP_DAILY_INVOKE_TOKEN: VALID_TOKEN,
+      SUPABASE_URL: 'https://example.supabase.co',
+      WP_DAILY_SUPABASE_ANON_KEY: 'anon-project-key',
+      WP_DAILY_DB_TOKEN: 'monitor-jwt-token',
+    })[k],
+  };
+  const makeReq = () =>
+    new Request('https://example.supabase.co/functions/v1/platform-daily-monitor', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${VALID_TOKEN}` },
+      body: JSON.stringify({ scheduledAt: '2026-12-31T18:30:00Z' }),
+    });
+
+  const okRes = await handleDailyMonitorRequest(makeReq(), env);
+  assert.equal(okRes.status, 200);
+  const okBody = await okRes.json();
+  assert.equal(okBody.data.recorded, 6);
+  assert.ok(rpcCalls.some((c) => c.name === 'prune_expired'));
+
+  rpcCalls.length = 0;
+  failRecord = true;
+  const errRes = await handleDailyMonitorRequest(makeReq(), env);
+  assert.equal(errRes.status, 503);
+  const finish = rpcCalls.find((c) => c.name === 'finish_run');
+  assert.ok(finish, 'must call finish_run on mid-run failure');
+  assert.equal(finish.body.p_state, 'failed');
+  assert.equal(finish.body.p_summary_code, 'run_error');
 });

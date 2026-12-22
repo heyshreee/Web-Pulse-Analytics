@@ -635,6 +635,7 @@ footer {
   vertical-align: -1px;
 }
 @media (max-width: 800px) {
+  #daily-history > .row { flex-direction: column; align-items: flex-start; gap: 6px; }
   .daily-service { padding: 14px 12px; }
   .daily-strip {
     grid-template-columns: repeat(90, minmax(3px, 1fr));

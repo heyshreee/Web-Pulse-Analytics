@@ -27,6 +27,7 @@ function makeJob(overrides = {}) {
 test('origin and recipient allowlists block unauthorized targets without calling network', async () => {
   assert.equal(isAllowedMailOrigin('https://api.resend.com'), true);
   assert.equal(isAllowedMailOrigin('http://127.0.0.1:4567'), true);
+  assert.equal(isAllowedMailOrigin('http://127.0.0.1:4567', false), false);
   assert.equal(isAllowedMailOrigin('https://evil.example'), false);
 
   let called = false;

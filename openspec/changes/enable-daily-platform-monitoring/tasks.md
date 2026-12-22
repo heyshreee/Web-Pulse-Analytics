@@ -21,16 +21,16 @@ Evidence: [DAILY_MONITORING_PHASE_0.md](../../../docs/status/DAILY_MONITORING_PH
 ## 1. Phase 1 — Store observations locally
 
 - [x] 1.1 Build a local upgrade fixture and add only necessary forward migrations, types and restricted operations. Verify schema upgrade, RLS, denied public writes and unchanged customer data.
-- [x] 1.2 Implement India-date uniqueness, run leases and retention. Test year rollover, simultaneous writers, expired leases and day 91 pruning while preserving unresolved alerts.
+- [ ] 1.2 Implement India-date uniqueness, run leases and retention. Test year rollover, simultaneous writers, expired leases and day 91 pruning while preserving unresolved alerts.
 
-Evidence: [20261222100000_platform_daily_monitoring.sql](../../../supabase/migrations/20261222100000_platform_daily_monitoring.sql), mirrored in `supabase/development_full_schema.sql`, typed in `shared/types`, and tested by [platform-daily-schema.mjs](../../../scripts/acceptance/platform-daily-schema.mjs) (wired into `scripts/test-phase35-postgres.mjs`). Verified locally on PGlite PostgreSQL WASM (fresh Cloud, upgrade Cloud, Community); note that multi-connection TCP race testing in `platform-daily-schema.mjs` still requires PostgreSQL 17 server binaries (`PG_BIN` + `pg`) in CI or a local Postgres host because `initdb`/`pg_ctl` are absent on this machine.
+Evidence: [20261222100000_platform_daily_monitoring.sql](../../../supabase/migrations/20261222100000_platform_daily_monitoring.sql) and [20261222100400_platform_daily_review_fixes.sql](../../../supabase/migrations/20261222100400_platform_daily_review_fixes.sql), mirrored in `supabase/development_full_schema.sql`, typed in `shared/types`, and tested by [platform-daily-schema.mjs](../../../scripts/acceptance/platform-daily-schema.mjs) (wired into `scripts/test-phase35-postgres.mjs`). **Reopened during final pre-release review:** local PGlite WASM verified rollover, lease takeover/fencing, uniqueness, and day-91 pruning, but true multi-connection PostgreSQL 17 concurrent writer testing still requires `PG_BIN`/`pg` (or CI `postgres:17`) because PostgreSQL server binaries are not installed on this host.
 
 ## 2. Phase 2 — Check the services
 
-- [x] 2.1 Build the fixed-target Edge Function with time, byte and concurrency limits. Test expected content, redirects, bad TLS, authentication rejection and refusal of user-supplied URLs.
+- [ ] 2.1 Build the fixed-target Edge Function with time, byte and concurrency limits. Test expected content, redirects, bad TLS, authentication rejection and refusal of user-supplied URLs.
 - [x] 2.2 Test two bounded retries, success on attempt three, confirmed failure and observer faults. Verify each case records only one sanitized daily outcome.
 
-Evidence: [core.ts](../../../supabase/functions/platform-daily-monitor/core.ts), [index.ts](../../../supabase/functions/platform-daily-monitor/index.ts), and [email.ts](../../../supabase/functions/platform-daily-monitor/email.ts) tested locally by [platform-daily-probe.test.mjs](../../../scripts/acceptance/platform-daily-probe.test.mjs) (5/5 passed on Node 24). Edge Function defaults to disabled (`WP_DAILY_MONITOR_ENABLED` unset); no deployment performed.
+Evidence: [core.ts](../../../supabase/functions/platform-daily-monitor/core.ts), [index.ts](../../../supabase/functions/platform-daily-monitor/index.ts), and [email.ts](../../../supabase/functions/platform-daily-monitor/email.ts) tested locally by [platform-daily-probe.test.mjs](../../../scripts/acceptance/platform-daily-probe.test.mjs) (8/8 passed on Node 24 including UTF-8 byte limit, Content-Type check, separate `apikey` vs JWT, `prune_expired`, and `finish_run('failed')` recovery). **2.1 reopened during final pre-release review:** `deno` and `postgrest` binaries are not installed on this host, so real Deno runtime + PostgREST gateway verification must run before rollout or archive.
 
 ## 3. Phase 3 — Schedule midnight IST
 
@@ -58,7 +58,7 @@ Evidence: [20261222100300_platform_daily_alert_dispatch.sql](../../../supabase/m
 - [x] 6.1 Add accessible daily bars, success and coverage labels, timestamps and a daily cadence notice. Verify exactly 90 positions and no simulated data on the first day.
 - [x] 6.2 Test keyboard, pointer and touch details in both themes on desktop and mobile. Confirm refresh never writes a scheduled sample and the marketing link still works.
 
-Evidence: [render.js](../../../packages/status-web/src/render.js), [style.css](../../../packages/status-web/src/style.css), [browser.js](../../../packages/status-web/src/browser.js), [server.js](../../../packages/status-web/src/server.js), and [daily-chart.test.js](../../../packages/status-web/tests/daily-chart.test.js). `@webpulse/status-web` `lint`, `typecheck`, `test` (12/12), and `build` passed. Manual interactive browser screenshot testing on desktop/mobile themes remains pending for preview verification.
+Evidence: [render.js](../../../packages/status-web/src/render.js), [style.css](../../../packages/status-web/src/style.css), [browser.js](../../../packages/status-web/src/browser.js), [server.js](../../../packages/status-web/src/server.js), and [daily-chart.test.js](../../../packages/status-web/tests/daily-chart.test.js). Verified in real `agent-browser` + Chrome across all 7 widths (`320`, `375`, `390`, `768`, `1024`, `1280`, `1440` px), light/dark themes, keyboard focus, pointer hover, click/touch, outage fallback, and disabled mode with zero console/page errors or horizontal page overflow. Screenshots inspected at `1280px` and `320px`; fixed mobile heading wrap and auto-scroll-to-recent-days. `@webpulse/status-web` `lint`, `typecheck`, `test` (12/12), and `build` passed.
 
 ## 7. Phase 7 — Test the whole flow
 
