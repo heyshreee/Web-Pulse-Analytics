@@ -1,8 +1,12 @@
 import { isIP } from 'node:net';
 import { handler } from '../src/server.js';
 import { publicChecks } from '../src/public-checks.js';
+import { hostedReader } from '../src/platform.js';
 
-const platform = publicChecks();
+const { WP_SNAPSHOT_ORIGIN, WP_VERIFY_KEY_PEM } = process.env;
+const platform = WP_SNAPSHOT_ORIGIN || WP_VERIFY_KEY_PEM
+  ? hostedReader(WP_SNAPSHOT_ORIGIN, WP_VERIFY_KEY_PEM)
+  : publicChecks();
 const sites = [];
 for (const host of ['status.webpulseanalytics.tech', process.env.VERCEL_URL, process.env.VERCEL_PROJECT_PRODUCTION_URL]) {
   if (!host) continue;
