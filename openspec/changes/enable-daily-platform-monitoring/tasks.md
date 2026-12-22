@@ -1,0 +1,63 @@
+# Tasks
+
+## Beginner walkthrough
+
+1. Open the WebPulse folder in Codex. Read `proposal.md` for scope, then `specs/platform-status/spec.md` for examples of correct behavior. The technical choices are in `design.md`.
+2. In the terminal at the repository root, run `openspec validate enable-daily-platform-monitoring --strict`. This checks the plan. Nothing is deployed.
+3. In Codex chat, paste the following request when ready.
+
+> Using OpenSpec, apply only Phase 0 of enable-daily-platform-monitoring. Work locally, explain each result in plain language, and mark only verified tasks complete. Do not access production, deploy, spend money or send real email. Stop after this phase.
+
+4. Read the report and run `openspec list` to check progress. Repeat the request with the next phase number, one at a time. Keep the same local-only restrictions.
+5. Stop after Phase 8. Review the rehearsal and any remaining blockers before considering a separate production rollout. Do not paste credentials into chat.
+
+## 0. Phase 0 — Check feasibility
+
+- [x] 0.1 Map the existing service IDs, monitoring tables, daily results, signed feed and delivery queue to the proposed features. Document reuse decisions and identify which endpoints can be checked safely.
+- [x] 0.2 Write a free-capacity worksheet for six and eight services. Include retries, function runtime, email, storage, logs, reads and egress. Verify the 31-day example and record unverified account limits as activation blockers.
+
+Evidence: [DAILY_MONITORING_PHASE_0.md](../../../docs/status/DAILY_MONITORING_PHASE_0.md) (local audit only; no production changes).
+
+## 1. Phase 1 — Store observations locally
+
+- [ ] 1.1 Build a local upgrade fixture and add only necessary forward migrations, types and restricted operations. Verify schema upgrade, RLS, denied public writes and unchanged customer data.
+- [ ] 1.2 Implement India-date uniqueness, run leases and retention. Test year rollover, simultaneous writers, expired leases and day 91 pruning while preserving unresolved alerts.
+
+## 2. Phase 2 — Check the services
+
+- [ ] 2.1 Build the fixed-target Edge Function with time, byte and concurrency limits. Test expected content, redirects, bad TLS, authentication rejection and refusal of user-supplied URLs.
+- [ ] 2.2 Test two bounded retries, success on attempt three, confirmed failure and observer faults. Verify each case records only one sanitized daily outcome.
+
+## 3. Phase 3 — Schedule midnight IST
+
+- [ ] 3.1 Prepare disabled-by-default Cron configuration and restricted invocation instructions. Verify a local simulated 18:30 UTC run lands on the next India date without visitors.
+- [ ] 3.2 Test duplicate triggers, the 00:30 IST overdue boundary, pause and resume, quota stops and log cleanup. Document secure configuration without including secrets.
+
+## 4. Phase 4 — Calculate daily history
+
+- [ ] 4.1 Implement a bounded public read with 90 dates per service. Test coverage, eligibility, maintenance, pre-enrollment dates and zero denominators against the spec examples.
+- [ ] 4.2 Verify sanitized output and fallback during database failure. Confirm the existing signed outage, on-demand checks and customer history remain intact.
+
+## 5. Phase 5 — Notify operators
+
+- [ ] 5.1 Persist failure and recovery transitions with the outbox. Test repeated failures, manual overrides, maintenance, missing checks and eventual recovery without duplicate alerts.
+- [ ] 5.2 Integrate Resend using a local email sink. Verify recipient allowlisting, uncertain acknowledgements, retry caps, quota stops and no customer sends. Document pending delivery review.
+
+## 6. Phase 6 — Display the chart
+
+- [ ] 6.1 Add accessible daily bars, success and coverage labels, timestamps and a daily cadence notice. Verify exactly 90 positions and no simulated data on the first day.
+- [ ] 6.2 Test keyboard, pointer and touch details in both themes on desktop and mobile. Confirm refresh never writes a scheduled sample and the marketing link still works.
+
+## 7. Phase 7 — Test the whole flow
+
+- [ ] 7.1 Simulate 91 days locally, including a missed run, an outage and recovery. Compare the chart, database and email sink with expected outcomes.
+- [ ] 7.2 Run repository checks and affected workspace lint, typecheck, test and build scripts. Record results and failures alongside local database and Edge Function tests.
+
+## 8. Phase 8 — Rehearse and stop
+
+- [ ] 8.1 Rehearse disablement and rollback locally. Verify the current status page works without the new history source and no data is deleted.
+- [ ] 8.2 Deliver a release checklist covering backup, free-plan eligibility, account headroom, scheduler timezone, controlled email verification and independent monitoring limitations. Run strict OpenSpec validation and list unresolved blockers.
+
+## Workflow follow-up
+
+- Keep production unchanged. Review completed work before separately requesting activation or archive.
