@@ -40,8 +40,26 @@ function mail(job, recipient, site) {
 
 // The adapter retries only explicit non-acceptance. A transport failure may have
 // happened after submission and needs reconciliation against the original ID.
+export function provider(env) {
+  const sink = origin(env.WP_MAIL_ORIGIN);
+  const token = credential(env.WP_MAIL_TOKEN);
+  if (!env.WP_MAIL_PROVIDER || env.WP_MAIL_PROVIDER === 'adapter') return { sink, token };
+  const from = env.WP_MAIL_FROM;
+  if (
+    env.WP_MAIL_PROVIDER !== 'resend' ||
+    (sink !== 'https://api.resend.com' && new URL(sink).hostname !== '127.0.0.1') ||
+    typeof from !== 'string' ||
+    !/^[\w.+-]+@[\w.-]+\.[a-z]{2,}$/i.test(from)
+  )
+    throw Error('Invalid mail provider');
+  return { sink, token, from };
+}
 export async function sendMail(job, recipient, config) {
-  const response = await fetch(config.sink + '/messages', {
+  const message = mail(job, recipient, config.site);
+  const body = config.from
+    ? { from: config.from, to: [message.to], subject: message.subject, text: message.text }
+    : message;
+  const response = await fetch(config.sink + (config.from ? '/emails' : '/messages'), {
     method: 'POST',
     redirect: 'error',
     credentials: 'omit',
@@ -51,9 +69,14 @@ export async function sendMail(job, recipient, config) {
       Authorization: 'Bearer ' + config.token,
       'Idempotency-Key': job.id,
     },
-    body: JSON.stringify(mail(job, recipient, config.site)),
+    body: JSON.stringify(body),
   });
+  if (config.from && response.ok) {
+    const data = await response.json().catch(() => null);
+    return typeof data?.id === 'string' && data.id.length > 0 ? 'accepted' : 'uncertain';
+  }
   await response.body?.cancel();
+  if (config.from && response.status === 429) return 'temporary';
   if (response.ok) return 'accepted';
   if ([429, 503].includes(response.status) && response.headers.get('x-delivery-accepted') === 'false')
     return 'temporary';
@@ -88,8 +111,7 @@ async function run(env) {
     throw Error();
   const config = {
     site: origin(env.WP_STATUS_SITE_ORIGIN),
-    sink: origin(env.WP_MAIL_ORIGIN),
-    token: credential(env.WP_MAIL_TOKEN),
+    ...provider(env),
     key: env.WP_STATUS_CONTACT_KEY,
     webhook: env.WP_STATUS_WEBHOOKS === 'true' ? sendWebhook : null,
   };

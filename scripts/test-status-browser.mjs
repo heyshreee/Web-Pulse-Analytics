@@ -10,7 +10,7 @@ const community = process.argv.includes('community');
 process.env.EDITION = community ? 'community' : 'cloud';
 const { startLocalDatabase, freePort } = await import('./acceptance/local-database.mjs');
 const require = createRequire(import.meta.url);
-const { chromium } = require('playwright-core');
+const { chromium, webkit } = require('playwright-core');
 const axe = require('axe-core');
 const host = '127.0.0.1';
 const origin = async () => 'http://' + host + ':' + (await freePort());
@@ -40,7 +40,7 @@ async function screenshot(page, key) {
   await page.screenshot({ path: join(tmpdir(), 'wp-status-' + key + '.png'), fullPage: true });
 }
 async function emailJourney(page, id, issue) {
-  const { dispatch } = await import('../packages/status-worker/src/delivery/main.js');
+  const { dispatch, provider } = await import('../packages/status-worker/src/delivery/main.js');
   const { createServer } = await import('node:http');
   const sink = await origin();
   const inbox = [];
@@ -48,13 +48,24 @@ async function emailJourney(page, id, issue) {
     createServer(async (req, res) => {
       const chunks = [];
       for await (const chunk of req) chunks.push(chunk);
-      inbox.push(JSON.parse(Buffer.concat(chunks).toString()));
-      res.writeHead(202);
-      res.end();
+      assert.equal(req.url, '/emails');
+      const message = JSON.parse(Buffer.concat(chunks).toString());
+      assert.deepEqual(message.to, ['test@example.test']);
+      assert.equal(message.from, 'status@example.test');
+      assert.ok(req.headers['idempotency-key']);
+      inbox.push(message);
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ id: randomUUID() }));
     }),
     sink,
   );
-  const send = () => dispatch(db, { site, sink, key: process.env.WP_STATUS_CONTACT_KEY, token: 's'.repeat(40) });
+  const transport = provider({
+    WP_MAIL_ORIGIN: sink,
+    WP_MAIL_TOKEN: 's'.repeat(40),
+    WP_MAIL_PROVIDER: 'resend',
+    WP_MAIL_FROM: 'status@example.test',
+  });
+  const send = () => dispatch(db, { site, key: process.env.WP_STATUS_CONTACT_KEY, ...transport });
   const flow = await browser.newPage({ viewport: views[1], isMobile: true, hasTouch: true });
   flow.setDefaultTimeout(8000);
   await row('update status_pages set subscriptions=true where id=$1', id);
@@ -109,8 +120,8 @@ async function publicJourney(org) {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   assert.equal((await page.goto(url)).status(), 200);
-  assert.match(await page.title(), /Orbit systems/);
   await page.getByText('No observations yet').first().waitFor();
+  assert.match(await page.title(), /Orbit systems/);
   assert.equal(await page.locator('.strip:visible .empty').count(), 90);
   const monitor = await row(
     "insert into status_monitors(page_id,component_id,target_url,interval_seconds,enabled,verified_until) values ($1,$2,'https://private.example.test/',60,true,now()+interval '1 hour') returning id",
@@ -207,15 +218,19 @@ try {
   const { createServer } = await import('node:http');
   await listen(createServer(createApp()), api);
   await listen(gateway({ api, site }), site);
-  browser = await chromium.launch({
-    executablePath:
-      process.env.CHROME_BIN ||
-      (process.platform === 'win32' ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : 'google-chrome'),
-    args: [
-      '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost',
-      '--disable-background-networking',
-    ],
-  });
+  browser = process.argv.includes('webkit')
+    ? await webkit.launch()
+    : await chromium.launch({
+        executablePath:
+          process.env.CHROME_BIN ||
+          (process.platform === 'win32'
+            ? 'C:/Program Files/Google/Chrome/Application/chrome.exe'
+            : 'google-chrome'),
+        args: [
+          '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost',
+          '--disable-background-networking',
+        ],
+      });
   const owner = randomUUID(),
     org = randomUUID();
   if (community) await row("insert into users(id,email) values($1,'local@example.test')", owner);

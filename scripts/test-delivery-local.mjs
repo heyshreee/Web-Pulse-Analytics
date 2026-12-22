@@ -24,9 +24,15 @@ async function listen(server) {
   return 'http://' + host + ':' + server.address().port;
 }
 try {
+  await query(
+    'create role wp_fixture_read nologin;grant usage on schema public to wp_fixture_read;grant select(id) on projects,user_sessions to wp_fixture_read',
+  );
   Object.assign(process.env, {
+    WP_PLATFORM_DIAGNOSTICS: 'true',
+    WP_PLATFORM_DIAGNOSTIC_TOKEN: randomBytes(32).toString('hex'),
+    WP_PLATFORM_READ_KEY: fixture.diagnosticJwt,
     CLOUD_MODE: 'true',
-    WP_STATUS_ENABLED: 'true',
+    WP_STATUS_ENABLED: 'false',
     WP_STATUS_CONTACT_KEY: key,
     BILLING_ENABLED: 'false',
     BILLING_HOLD: 'true',
@@ -48,6 +54,8 @@ try {
     "insert into status_pages(organization_id,name,slug,published,subscriptions) values ($1,'Local','sample',true,true) returning id",
     org,
   );
+  const { rollout } = await import('./acceptance/status-rollout.mjs');
+  await rollout({ db, api, owner, servers });
   const submit = async (action, body, slug = 'sample', expected = 202) => {
     const response = await fetch(api + '/api/v1/public/status/' + slug + '/' + action, {
       method: 'POST',
@@ -355,6 +363,8 @@ try {
   );
   const { advanced } = await import('./acceptance/status-advanced.mjs');
   await advanced({ api, owner, org, page, c, db, row, query, servers });
+  const { exerciseRotation } = await import('./acceptance/status-rotation.mjs');
+  await exerciseRotation(db, key);
 } finally {
   for (const server of servers) {
     server.closeAllConnections();

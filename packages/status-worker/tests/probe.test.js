@@ -13,6 +13,7 @@ import { execute } from '../src/isolation.js';
 import { databaseConfig } from '../src/main.js';
 import { sendWebhook, signed, verifyWebhook } from '../src/delivery/webhook.js';
 import { DatabaseSync } from 'node:sqlite';
+import { diagnose } from '../src/diagnostics/check.js';
 
 const job = { url: 'http://service.test/check', challenge: crypto.randomUUID(), expected: 204, timeout: 2000 };
 const pin = '1.1.1.1';
@@ -255,6 +256,20 @@ test('HTTPS requires a trusted chain and the original DNS name', async (t) => {
     },
   };
   const recipient = { address: 'https://service.test/hook', secret };
+  const diagnostic = { url: recipient.address, challenge: job.challenge };
+  const check = (kind, extra = {}) => diagnose({ ...diagnostic, kind, ...extra }, network);
+  assert.equal((await check('tcp')).state, 'up');
+  assert.equal((await check('certificate', { minimumDays: 2 })).reason, 'expiring');
+  assert.equal((await check('certificate', { minimumDays: 0 })).state, 'up');
+  assert.equal((await check('dns', { address: pin })).state, 'up');
+  assert.equal((await check('dns', { address: '8.8.8.8' })).reason, 'mismatch');
+  for (const override of [{ resolve6: async () => ['::1'] }, { resolveTxt: async () => [] }]) {
+    const result = await diagnose(
+      { ...diagnostic, kind: 'tcp' },
+      { resolver: { ...dns, ...override }, dial: () => assert.fail('unsafe dial') },
+    );
+    assert.equal(result.state, 'gap');
+  }
   let checks = 0;
   assert.equal(
     await sendWebhook(event, recipient, { ...network, authorize: async () => ++checks === 1 }),

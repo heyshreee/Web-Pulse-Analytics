@@ -68,7 +68,7 @@ export async function secure(socket, servername, signal, ca = undefined) {
 }
 
 // Use the already connected, peer-checked stream. No agents, redirects, second lookup or proxy.
-export async function readHttp(socket, url, expected, signal, delivery = undefined) {
+export async function readHttp(socket, url, expected, signal, delivery = undefined, inspect = undefined) {
   const req = request({
     createConnection: () => socket,
     host: url.hostname,
@@ -88,9 +88,16 @@ export async function readHttp(socket, url, expected, signal, delivery = undefin
     return { outcome: 'connection' };
   }
   let bytes = 0;
+  const parts = [];
   for await (const chunk of res) {
     bytes += chunk.length;
     if (bytes > 65536) return { outcome: 'oversize', code };
+    if (inspect) parts.push(chunk);
+  }
+  if (inspect && code === expected) {
+    if (!/^text\/html(?:;|$)/i.test(res.headers['content-type'] || '') || res.headers['content-encoding'])
+      return { outcome: 'unexpected_document' };
+    return inspect(Buffer.concat(parts).toString('utf8'), signal);
   }
   return { outcome: code === expected ? 'ok' : 'unexpected_code', code };
 }
@@ -112,6 +119,7 @@ export async function probe(
   dial = connect,
   delivery = undefined,
   ca = undefined,
+  diagnostic = undefined,
 ) {
   const start = performance.now();
   const deadline = AbortSignal.any([signal, AbortSignal.timeout(job.timeout)]);
@@ -122,7 +130,7 @@ export async function probe(
     phase = 'blocked';
   try {
     const url = target(job.url);
-    if (!url || (delivery && url.protocol !== 'https:') || !/^[a-f0-9-]{36}$/.test(job.challenge))
+    if (!url || ((delivery || diagnostic) && url.protocol !== 'https:') || !/^[a-f0-9-]{36}$/.test(job.challenge))
       return { outcome: 'blocked' };
     const host = url.hostname;
     phase = 'dns';
@@ -142,15 +150,23 @@ export async function probe(
     phase = 'worker';
     if (!(await authorize())) return { outcome: 'worker' };
     deadline.throwIfAborted();
+    if (diagnostic?.kind === 'dns')
+      return { outcome: answers.some((a) => peerMatches(a, diagnostic.address)) ? 'ok' : 'mismatch' };
     const https = url.protocol === 'https:';
     phase = 'connection';
     socket = dial({ host: pin, port: https ? 443 : 80, blockList: deny, signal: deadline });
     connecting = AbortSignal.any([deadline, AbortSignal.timeout(3000)]);
     await once(socket, 'connect', { signal: connecting });
     if (!peerMatches(socket.remoteAddress, pin)) return { outcome: 'blocked' };
+    if (diagnostic?.kind === 'tcp') return { outcome: 'ok' };
     if (https) {
       phase = 'tls';
       socket = await secure(socket, host, connecting, ca);
+      if (diagnostic?.kind === 'certificate') {
+        const days = Math.floor((Date.parse(socket.getPeerCertificate().valid_to) - Date.now()) / 86400000);
+        if (!Number.isFinite(days)) return { outcome: 'tls' };
+        return { outcome: days >= diagnostic.minimumDays ? 'ok' : 'expiring', days };
+      }
     }
     connecting = undefined;
     if (delivery) {
@@ -161,7 +177,7 @@ export async function probe(
       deadline.throwIfAborted();
     }
     phase = 'connection';
-    const result = await readHttp(socket, url, job.expected, deadline, delivery);
+    const result = await readHttp(socket, url, job.expected, deadline, delivery, diagnostic?.inspect);
     return { ...result, latency: Math.round(performance.now() - start) };
   } catch {
     if (signal.aborted) return { outcome: 'worker' };
