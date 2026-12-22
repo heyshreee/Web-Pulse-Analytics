@@ -5968,3 +5968,1034 @@ END;
 $$;
 REVOKE ALL ON FUNCTION public.status_checks_api(uuid,text,uuid,jsonb) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.status_checks_api(uuid,text,uuid,jsonb) TO service_role;
+
+
+-- Cloud only. Isolated from customer status_* tables.
+-- Stores one daily WebPulse platform check per service per India calendar date (Asia/Kolkata),
+-- fenced run leases, independent alert state, and a deduplicated operator alert outbox.
+
+DO $role$
+BEGIN
+  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'wp_platform_monitor') THEN
+    CREATE ROLE wp_platform_monitor NOLOGIN NOINHERIT;
+  END IF;
+  IF EXISTS (
+    SELECT FROM pg_roles
+    WHERE rolname = 'wp_platform_monitor'
+      AND (rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolcanlogin OR rolreplication)
+  ) OR EXISTS (
+    SELECT FROM pg_auth_members WHERE member = 'wp_platform_monitor'::regrole
+  ) THEN
+    RAISE EXCEPTION 'Unsafe platform monitor role';
+  END IF;
+END;
+$role$;
+
+CREATE SCHEMA IF NOT EXISTS wp_platform;
+REVOKE ALL ON SCHEMA wp_platform FROM PUBLIC, anon, authenticated, service_role, wp_platform_monitor;
+GRANT USAGE ON SCHEMA wp_platform TO wp_platform_monitor;
+
+CREATE TABLE IF NOT EXISTS public.platform_daily_services (
+  id text PRIMARY KEY CHECK (id ~ '^[a-z0-9][a-z0-9_-]{0,31}$'),
+  name text NOT NULL CHECK (char_length(btrim(name)) BETWEEN 1 AND 80),
+  enabled boolean NOT NULL DEFAULT false,
+  enrolled_date date,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- Seed only the six approved public targets, disabled by default.
+INSERT INTO public.platform_daily_services (id, name, enabled, enrolled_date)
+VALUES
+  ('marketing', 'Website', false, NULL),
+  ('v1', 'Dashboard', false, NULL),
+  ('v2', 'Beta dashboard', false, NULL),
+  ('api', 'API health endpoint', false, NULL),
+  ('cdn', 'Tracker CDN', false, NULL),
+  ('docs', 'Documentation', false, NULL)
+ON CONFLICT (id) DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS public.platform_daily_runs (
+  check_date date PRIMARY KEY,
+  scheduled_at timestamptz NOT NULL UNIQUE,
+  state text NOT NULL DEFAULT 'running'
+    CHECK (state IN ('running', 'completed', 'failed', 'overdue', 'skipped')),
+  lease_token uuid,
+  lease_until timestamptz,
+  attempts integer NOT NULL DEFAULT 1 CHECK (attempts BETWEEN 1 AND 10),
+  started_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  finished_at timestamptz,
+  summary_code text CHECK (summary_code IS NULL OR summary_code ~ '^[a-z0-9_]{1,40}$'),
+  CHECK (check_date = (scheduled_at AT TIME ZONE 'Asia/Kolkata')::date),
+  CHECK ((state = 'running') = (lease_token IS NOT NULL AND lease_until IS NOT NULL))
+);
+
+CREATE TABLE IF NOT EXISTS public.platform_daily_checks (
+  service_id text NOT NULL REFERENCES public.platform_daily_services(id) ON DELETE RESTRICT,
+  check_date date NOT NULL,
+  scheduled_at timestamptz NOT NULL,
+  observed_at timestamptz NOT NULL,
+  outcome text NOT NULL CHECK (outcome IN ('operational', 'failed', 'unknown', 'maintenance')),
+  reason_code text CHECK (reason_code IS NULL OR reason_code ~ '^[a-z0-9_]{1,40}$'),
+  http_code integer CHECK (http_code IS NULL OR http_code BETWEEN 100 AND 599),
+  latency_ms integer CHECK (latency_ms IS NULL OR latency_ms BETWEEN 0 AND 60000),
+  attempt_count integer NOT NULL CHECK (attempt_count BETWEEN 1 AND 3),
+  maintenance boolean NOT NULL DEFAULT false,
+  PRIMARY KEY (service_id, check_date),
+  CHECK (check_date = (scheduled_at AT TIME ZONE 'Asia/Kolkata')::date),
+  CHECK (outcome <> 'maintenance' OR maintenance)
+);
+CREATE INDEX IF NOT EXISTS platform_daily_checks_date_idx
+  ON public.platform_daily_checks(check_date);
+
+-- Retained independently of the 90-day check window so unresolved alerts survive day-91 pruning.
+CREATE TABLE IF NOT EXISTS public.platform_alert_state (
+  service_id text PRIMARY KEY REFERENCES public.platform_daily_services(id) ON DELETE RESTRICT,
+  last_state text NOT NULL DEFAULT 'unknown' CHECK (last_state IN ('unknown', 'operational', 'failed')),
+  alert_open boolean NOT NULL DEFAULT false,
+  opened_date date,
+  opened_at timestamptz,
+  last_observed_date date,
+  last_observed_at timestamptz,
+  updated_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  CHECK (NOT alert_open OR (last_state = 'failed' AND opened_date IS NOT NULL AND opened_at IS NOT NULL))
+);
+
+CREATE TABLE IF NOT EXISTS public.platform_alert_outbox (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  service_id text NOT NULL REFERENCES public.platform_daily_services(id) ON DELETE RESTRICT,
+  check_date date NOT NULL,
+  transition text NOT NULL CHECK (transition IN ('failure', 'recovery')),
+  channel text NOT NULL DEFAULT 'email' CHECK (channel = 'email'),
+  recipient text NOT NULL DEFAULT 'alerts@webpulseanalytics.tech'
+    CHECK (recipient = 'alerts@webpulseanalytics.tech'),
+  observed_at timestamptz NOT NULL,
+  reason_code text CHECK (reason_code IS NULL OR reason_code ~ '^[a-z0-9_]{1,40}$'),
+  state text NOT NULL DEFAULT 'pending'
+    CHECK (state IN ('pending', 'sending', 'retry', 'delivered', 'failed', 'review')),
+  attempts integer NOT NULL DEFAULT 0 CHECK (attempts BETWEEN 0 AND 4),
+  next_attempt timestamptz NOT NULL DEFAULT clock_timestamp(),
+  lease_token uuid,
+  lease_until timestamptz,
+  outcome text CHECK (outcome IS NULL OR outcome IN ('accepted', 'temporary', 'rejected', 'uncertain')),
+  provider_message_id text CHECK (provider_message_id IS NULL OR length(provider_message_id) BETWEEN 1 AND 128),
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  UNIQUE (service_id, check_date, transition, recipient, channel)
+);
+CREATE INDEX IF NOT EXISTS platform_alert_outbox_due_idx
+  ON public.platform_alert_outbox(next_attempt, created_at)
+  WHERE state IN ('pending', 'retry');
+CREATE INDEX IF NOT EXISTS platform_alert_outbox_state_idx
+  ON public.platform_alert_outbox(state, created_at);
+
+DO $policies$
+DECLARE tab text;
+BEGIN
+  FOREACH tab IN ARRAY ARRAY[
+    'platform_daily_services',
+    'platform_daily_checks'
+  ] LOOP
+    EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', tab);
+    EXECUTE format(
+      'REVOKE ALL ON public.%I FROM PUBLIC, anon, authenticated, service_role, wp_platform_monitor',
+      tab
+    );
+    EXECUTE format('GRANT SELECT ON public.%I TO service_role', tab);
+    EXECUTE format('DROP POLICY IF EXISTS api_read ON public.%I', tab);
+    EXECUTE format('CREATE POLICY api_read ON public.%I FOR SELECT TO service_role USING (true)', tab);
+  END LOOP;
+
+  FOREACH tab IN ARRAY ARRAY[
+    'platform_daily_runs',
+    'platform_alert_state',
+    'platform_alert_outbox'
+  ] LOOP
+    EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', tab);
+    EXECUTE format(
+      'REVOKE ALL ON public.%I FROM PUBLIC, anon, authenticated, service_role, wp_platform_monitor',
+      tab
+    );
+    EXECUTE format('DROP POLICY IF EXISTS owner_only ON public.%I', tab);
+    EXECUTE format(
+      'CREATE POLICY owner_only ON public.%I FOR ALL TO CURRENT_USER USING (true) WITH CHECK (true)',
+      tab
+    );
+  END LOOP;
+END;
+$policies$;
+
+CREATE OR REPLACE FUNCTION wp_platform.ist_date(p_instant timestamptz)
+RETURNS date LANGUAGE sql IMMUTABLE STRICT SET search_path = '' AS $$
+  SELECT (p_instant AT TIME ZONE 'Asia/Kolkata')::date;
+$$;
+
+-- Acquire or take over an expired daily run lease for the India date derived from p_scheduled_at.
+CREATE OR REPLACE FUNCTION wp_platform.acquire_run(
+  p_scheduled_at timestamptz,
+  p_now timestamptz DEFAULT clock_timestamp(),
+  p_lease_seconds integer DEFAULT 120
+)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE
+  v_date date;
+  v_run public.platform_daily_runs;
+  v_token uuid;
+  v_until timestamptz;
+BEGIN
+  IF p_scheduled_at IS NULL OR p_now IS NULL OR p_lease_seconds IS NULL
+    OR p_lease_seconds NOT BETWEEN 10 AND 300 THEN
+    RAISE SQLSTATE 'PT400';
+  END IF;
+  IF p_scheduled_at > p_now + interval '5 seconds' THEN
+    RETURN jsonb_build_object('acquired', false, 'reason', 'future_invocation');
+  END IF;
+  IF p_scheduled_at < p_now - interval '24 hours' THEN
+    RETURN jsonb_build_object('acquired', false, 'reason', 'obsolete_invocation');
+  END IF;
+
+  v_date := wp_platform.ist_date(p_scheduled_at);
+  -- Serialize lease acquisition for the platform daily monitor (distinct from wp_status 82119).
+  PERFORM pg_advisory_xact_lock(82120, 1);
+
+  SELECT * INTO v_run FROM public.platform_daily_runs WHERE check_date = v_date FOR UPDATE;
+  IF FOUND AND v_run.scheduled_at <> p_scheduled_at THEN
+    RETURN jsonb_build_object('acquired', false, 'reason', 'scheduled_mismatch', 'check_date', v_date);
+  END IF;
+
+  v_token := gen_random_uuid();
+  v_until := p_now + make_interval(secs => p_lease_seconds);
+
+  IF NOT FOUND THEN
+    INSERT INTO public.platform_daily_runs (
+      check_date, scheduled_at, state, lease_token, lease_until, attempts, started_at
+    ) VALUES (
+      v_date, p_scheduled_at, 'running', v_token, v_until, 1, p_now
+    ) RETURNING * INTO v_run;
+    RETURN jsonb_build_object(
+      'acquired', true,
+      'check_date', v_run.check_date,
+      'lease_token', v_run.lease_token,
+      'lease_until', v_run.lease_until,
+      'attempts', v_run.attempts
+    );
+  END IF;
+
+  IF v_run.state = 'completed' THEN
+    RETURN jsonb_build_object('acquired', false, 'reason', 'already_completed', 'check_date', v_date);
+  END IF;
+  IF v_run.state = 'skipped' THEN
+    RETURN jsonb_build_object('acquired', false, 'reason', 'skipped', 'check_date', v_date);
+  END IF;
+  IF v_run.state = 'running' AND v_run.lease_until > p_now THEN
+    RETURN jsonb_build_object('acquired', false, 'reason', 'lease_held', 'check_date', v_date);
+  END IF;
+  IF v_run.attempts >= 10 THEN
+    RETURN jsonb_build_object('acquired', false, 'reason', 'attempt_cap', 'check_date', v_date);
+  END IF;
+
+  UPDATE public.platform_daily_runs SET
+    state = 'running',
+    lease_token = v_token,
+    lease_until = v_until,
+    attempts = attempts + 1,
+    started_at = p_now,
+    finished_at = NULL,
+    summary_code = NULL
+  WHERE check_date = v_date
+  RETURNING * INTO v_run;
+
+  RETURN jsonb_build_object(
+    'acquired', true,
+    'check_date', v_run.check_date,
+    'lease_token', v_run.lease_token,
+    'lease_until', v_run.lease_until,
+    'attempts', v_run.attempts
+  );
+END;
+$$;
+
+-- Record one sanitized result per service per India date and atomically persist alert transitions.
+CREATE OR REPLACE FUNCTION wp_platform.record_observation(
+  p_check_date date,
+  p_lease_token uuid,
+  p_service_id text,
+  p_observed_at timestamptz,
+  p_outcome text,
+  p_reason_code text DEFAULT NULL,
+  p_http_code integer DEFAULT NULL,
+  p_latency_ms integer DEFAULT NULL,
+  p_attempt_count integer DEFAULT 1,
+  p_maintenance boolean DEFAULT false,
+  p_now timestamptz DEFAULT clock_timestamp()
+)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE
+  v_run public.platform_daily_runs;
+  v_maint boolean := coalesce(p_maintenance, false) OR p_outcome = 'maintenance';
+  v_inserted integer;
+  v_alert public.platform_alert_state;
+BEGIN
+  IF p_check_date IS NULL OR p_lease_token IS NULL OR p_service_id IS NULL
+    OR p_observed_at IS NULL OR p_now IS NULL OR p_outcome IS NULL THEN
+    RAISE SQLSTATE 'PT400';
+  END IF;
+
+  SELECT * INTO v_run FROM public.platform_daily_runs
+  WHERE check_date = p_check_date FOR UPDATE;
+  IF NOT FOUND OR v_run.state <> 'running'
+    OR v_run.lease_token IS DISTINCT FROM p_lease_token
+    OR v_run.lease_until <= p_now THEN
+    RETURN false;
+  END IF;
+
+  PERFORM 1 FROM public.platform_daily_services WHERE id = p_service_id;
+  IF NOT FOUND THEN
+    RAISE SQLSTATE 'PT404';
+  END IF;
+
+  INSERT INTO public.platform_daily_checks (
+    service_id, check_date, scheduled_at, observed_at, outcome,
+    reason_code, http_code, latency_ms, attempt_count, maintenance
+  ) VALUES (
+    p_service_id, p_check_date, v_run.scheduled_at, p_observed_at, p_outcome,
+    p_reason_code, p_http_code, p_latency_ms, p_attempt_count, v_maint
+  ) ON CONFLICT (service_id, check_date) DO NOTHING;
+
+  GET DIAGNOSTICS v_inserted = ROW_COUNT;
+  IF v_inserted = 0 THEN
+    RETURN false;
+  END IF;
+
+  -- Maintenance and unknown/observer faults never mutate alert state or enqueue notifications.
+  IF v_maint OR p_outcome IN ('unknown', 'maintenance') THEN
+    RETURN true;
+  END IF;
+
+  INSERT INTO public.platform_alert_state (service_id)
+  VALUES (p_service_id)
+  ON CONFLICT (service_id) DO NOTHING;
+
+  SELECT * INTO v_alert FROM public.platform_alert_state
+  WHERE service_id = p_service_id FOR UPDATE;
+
+  IF v_alert.last_observed_date IS NOT NULL AND p_check_date <= v_alert.last_observed_date THEN
+    RETURN true;
+  END IF;
+
+  IF p_outcome = 'failed' THEN
+    IF NOT v_alert.alert_open THEN
+      UPDATE public.platform_alert_state SET
+        last_state = 'failed',
+        alert_open = true,
+        opened_date = p_check_date,
+        opened_at = p_observed_at,
+        last_observed_date = p_check_date,
+        last_observed_at = p_observed_at,
+        updated_at = p_now
+      WHERE service_id = p_service_id;
+
+      INSERT INTO public.platform_alert_outbox (
+        service_id, check_date, transition, observed_at, reason_code
+      ) VALUES (
+        p_service_id, p_check_date, 'failure', p_observed_at, p_reason_code
+      ) ON CONFLICT (service_id, check_date, transition, recipient, channel) DO NOTHING;
+    ELSE
+      UPDATE public.platform_alert_state SET
+        last_state = 'failed',
+        last_observed_date = p_check_date,
+        last_observed_at = p_observed_at,
+        updated_at = p_now
+      WHERE service_id = p_service_id;
+    END IF;
+  ELSIF p_outcome = 'operational' THEN
+    IF v_alert.alert_open THEN
+      UPDATE public.platform_alert_state SET
+        last_state = 'operational',
+        alert_open = false,
+        opened_date = NULL,
+        opened_at = NULL,
+        last_observed_date = p_check_date,
+        last_observed_at = p_observed_at,
+        updated_at = p_now
+      WHERE service_id = p_service_id;
+
+      INSERT INTO public.platform_alert_outbox (
+        service_id, check_date, transition, observed_at, reason_code
+      ) VALUES (
+        p_service_id, p_check_date, 'recovery', p_observed_at, p_reason_code
+      ) ON CONFLICT (service_id, check_date, transition, recipient, channel) DO NOTHING;
+    ELSE
+      UPDATE public.platform_alert_state SET
+        last_state = 'operational',
+        last_observed_date = p_check_date,
+        last_observed_at = p_observed_at,
+        updated_at = p_now
+      WHERE service_id = p_service_id;
+    END IF;
+  END IF;
+
+  RETURN true;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION wp_platform.finish_run(
+  p_check_date date,
+  p_lease_token uuid,
+  p_state text,
+  p_summary_code text DEFAULT NULL,
+  p_now timestamptz DEFAULT clock_timestamp()
+)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+BEGIN
+  IF p_state IS NULL OR p_state NOT IN ('completed', 'failed', 'overdue', 'skipped')
+    OR p_check_date IS NULL OR p_lease_token IS NULL OR p_now IS NULL THEN
+    RAISE SQLSTATE 'PT400';
+  END IF;
+
+  UPDATE public.platform_daily_runs SET
+    state = p_state,
+    lease_token = NULL,
+    lease_until = NULL,
+    finished_at = p_now,
+    summary_code = p_summary_code
+  WHERE check_date = p_check_date
+    AND state = 'running'
+    AND lease_token = p_lease_token
+    AND lease_until > p_now;
+
+  RETURN FOUND;
+END;
+$$;
+
+-- Keep exactly p_keep_days India calendar dates including today (minimum 90).
+-- Never deletes platform_alert_state or unresolved/review outbox entries.
+CREATE OR REPLACE FUNCTION wp_platform.prune_expired(
+  p_now timestamptz DEFAULT clock_timestamp(),
+  p_keep_days integer DEFAULT 90
+)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE
+  v_cutoff date;
+  v_checks integer := 0;
+  v_runs integer := 0;
+  v_outbox integer := 0;
+BEGIN
+  IF p_now IS NULL OR p_keep_days IS NULL OR p_keep_days NOT BETWEEN 90 AND 365 THEN
+    RAISE SQLSTATE 'PT400';
+  END IF;
+  IF NOT pg_try_advisory_xact_lock(82120, 2) THEN
+    RETURN jsonb_build_object('skipped', true);
+  END IF;
+
+  v_cutoff := wp_platform.ist_date(p_now) - (p_keep_days - 1);
+
+  DELETE FROM public.platform_daily_checks
+  WHERE (service_id, check_date) IN (
+    SELECT service_id, check_date FROM public.platform_daily_checks
+    WHERE check_date < v_cutoff
+    ORDER BY check_date, service_id
+    LIMIT 500
+  );
+  GET DIAGNOSTICS v_checks = ROW_COUNT;
+
+  DELETE FROM public.platform_daily_runs
+  WHERE check_date IN (
+    SELECT check_date FROM public.platform_daily_runs
+    WHERE check_date < v_cutoff AND state <> 'running'
+    ORDER BY check_date
+    LIMIT 500
+  );
+  GET DIAGNOSTICS v_runs = ROW_COUNT;
+
+  DELETE FROM public.platform_alert_outbox
+  WHERE id IN (
+    SELECT id FROM public.platform_alert_outbox
+    WHERE check_date < v_cutoff AND state IN ('delivered', 'failed')
+    ORDER BY check_date, created_at
+    LIMIT 500
+  );
+  GET DIAGNOSTICS v_outbox = ROW_COUNT;
+
+  RETURN jsonb_build_object(
+    'cutoff_date', v_cutoff,
+    'deleted_checks', v_checks,
+    'deleted_runs', v_runs,
+    'deleted_outbox', v_outbox
+  );
+END;
+$$;
+
+REVOKE ALL ON ALL FUNCTIONS IN SCHEMA wp_platform FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION
+  wp_platform.ist_date(timestamptz),
+  wp_platform.acquire_run(timestamptz, timestamptz, integer),
+  wp_platform.record_observation(date, uuid, text, timestamptz, text, text, integer, integer, integer, boolean, timestamptz),
+  wp_platform.finish_run(date, uuid, text, text, timestamptz),
+  wp_platform.prune_expired(timestamptz, integer)
+TO wp_platform_monitor;
+
+
+-- Phase 3: Disabled-by-default scheduler config, 00:30 IST overdue boundary, and free-tier quota guards.
+
+CREATE TABLE IF NOT EXISTS public.platform_daily_config (
+  id integer PRIMARY KEY CHECK (id = 1),
+  enabled boolean NOT NULL DEFAULT false,
+  max_monthly_runs integer NOT NULL DEFAULT 35 CHECK (max_monthly_runs BETWEEN 1 AND 62),
+  max_daily_emails integer NOT NULL DEFAULT 20 CHECK (max_daily_emails BETWEEN 1 AND 100),
+  max_monthly_emails integer NOT NULL DEFAULT 250 CHECK (max_monthly_emails BETWEEN 1 AND 3000),
+  pause_reason text CHECK (pause_reason IS NULL OR pause_reason ~ '^[a-z0-9_]{1,40}$'),
+  updated_at timestamptz NOT NULL DEFAULT clock_timestamp()
+);
+
+INSERT INTO public.platform_daily_config (id, enabled, pause_reason)
+VALUES (1, false, 'not_activated')
+ON CONFLICT (id) DO NOTHING;
+
+ALTER TABLE public.platform_daily_config ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.platform_daily_config FROM PUBLIC, anon, authenticated, service_role, wp_platform_monitor;
+DROP POLICY IF EXISTS owner_only ON public.platform_daily_config;
+CREATE POLICY owner_only ON public.platform_daily_config FOR ALL TO CURRENT_USER USING (true) WITH CHECK (true);
+
+CREATE OR REPLACE FUNCTION wp_platform.check_run_allowance(
+  p_now timestamptz DEFAULT clock_timestamp()
+)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
+DECLARE
+  v_cfg public.platform_daily_config;
+  v_month_start timestamptz;
+  v_runs integer;
+BEGIN
+  SELECT * INTO v_cfg FROM public.platform_daily_config WHERE id = 1;
+  IF NOT FOUND OR NOT v_cfg.enabled THEN
+    RETURN jsonb_build_object(
+      'allowed', false,
+      'reason', coalesce(v_cfg.pause_reason, 'disabled'),
+      'runs_this_month', 0,
+      'max_monthly_runs', coalesce(v_cfg.max_monthly_runs, 0)
+    );
+  END IF;
+
+  v_month_start := date_trunc('month', p_now AT TIME ZONE 'UTC') AT TIME ZONE 'UTC';
+  SELECT count(*)::integer INTO v_runs
+  FROM public.platform_daily_runs
+  WHERE scheduled_at >= v_month_start
+    AND scheduled_at < v_month_start + interval '1 month';
+
+  IF v_runs >= v_cfg.max_monthly_runs THEN
+    RETURN jsonb_build_object(
+      'allowed', false,
+      'reason', 'monthly_run_cap',
+      'runs_this_month', v_runs,
+      'max_monthly_runs', v_cfg.max_monthly_runs
+    );
+  END IF;
+
+  RETURN jsonb_build_object(
+    'allowed', true,
+    'reason', 'ok',
+    'runs_this_month', v_runs,
+    'max_monthly_runs', v_cfg.max_monthly_runs
+  );
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION wp_platform.set_monitoring_enabled(
+  p_enabled boolean,
+  p_reason text DEFAULT NULL,
+  p_now timestamptz DEFAULT clock_timestamp()
+)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE
+  v_cfg public.platform_daily_config;
+BEGIN
+  IF p_enabled IS NULL OR p_now IS NULL THEN
+    RAISE SQLSTATE 'PT400';
+  END IF;
+  UPDATE public.platform_daily_config SET
+    enabled = p_enabled,
+    pause_reason = CASE WHEN p_enabled THEN NULL ELSE coalesce(p_reason, 'paused_by_operator') END,
+    updated_at = p_now
+  WHERE id = 1
+  RETURNING * INTO v_cfg;
+
+  RETURN jsonb_build_object(
+    'enabled', v_cfg.enabled,
+    'pause_reason', v_cfg.pause_reason,
+    'updated_at', v_cfg.updated_at
+  );
+END;
+$$;
+
+-- Mark an absent or abandoned daily slot overdue once 30 minutes past midnight IST (00:30 IST).
+-- Never infers failure, success, or recovery, and never mutates alert state.
+CREATE OR REPLACE FUNCTION wp_platform.mark_overdue(
+  p_scheduled_at timestamptz,
+  p_now timestamptz DEFAULT clock_timestamp()
+)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE
+  v_date date;
+  v_run public.platform_daily_runs;
+BEGIN
+  IF p_scheduled_at IS NULL OR p_now IS NULL THEN
+    RAISE SQLSTATE 'PT400';
+  END IF;
+  IF p_now < p_scheduled_at + interval '30 minutes' THEN
+    RETURN jsonb_build_object('marked', false, 'reason', 'before_overdue_boundary');
+  END IF;
+
+  v_date := wp_platform.ist_date(p_scheduled_at);
+  PERFORM pg_advisory_xact_lock(82120, 1);
+
+  SELECT * INTO v_run FROM public.platform_daily_runs WHERE check_date = v_date FOR UPDATE;
+  IF NOT FOUND THEN
+    INSERT INTO public.platform_daily_runs (
+      check_date, scheduled_at, state, lease_token, lease_until, attempts, started_at, finished_at, summary_code
+    ) VALUES (
+      v_date, p_scheduled_at, 'overdue', NULL, NULL, 1, p_scheduled_at, p_now, 'overdue_absent'
+    );
+    RETURN jsonb_build_object('marked', true, 'check_date', v_date, 'summary_code', 'overdue_absent');
+  END IF;
+
+  IF v_run.state = 'running' AND v_run.lease_until <= p_now THEN
+    UPDATE public.platform_daily_runs SET
+      state = 'overdue',
+      lease_token = NULL,
+      lease_until = NULL,
+      finished_at = p_now,
+      summary_code = 'overdue_unfinished'
+    WHERE check_date = v_date;
+    RETURN jsonb_build_object('marked', true, 'check_date', v_date, 'summary_code', 'overdue_unfinished');
+  END IF;
+
+  RETURN jsonb_build_object('marked', false, 'reason', v_run.state, 'check_date', v_date);
+END;
+$$;
+
+REVOKE ALL ON FUNCTION
+  wp_platform.check_run_allowance(timestamptz),
+  wp_platform.set_monitoring_enabled(boolean, text, timestamptz),
+  wp_platform.mark_overdue(timestamptz, timestamptz)
+FROM PUBLIC, anon, authenticated, service_role, wp_platform_monitor;
+
+GRANT EXECUTE ON FUNCTION
+  wp_platform.check_run_allowance(timestamptz),
+  wp_platform.mark_overdue(timestamptz, timestamptz)
+TO wp_platform_monitor;
+
+
+-- Phase 4: Bounded public read returning exactly 90 India calendar dates per enabled service.
+-- Sanitized aggregates only; zero direct browser DB access.
+
+CREATE OR REPLACE FUNCTION public.platform_daily_history(
+  p_days integer DEFAULT 90,
+  p_now timestamptz DEFAULT clock_timestamp()
+)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
+DECLARE
+  v_today date;
+  v_start date;
+  v_overdue_today boolean;
+  v_next_ist timestamptz;
+  v_last_checked timestamptz;
+  v_services jsonb;
+  v_enabled boolean;
+BEGIN
+  IF p_days IS NULL OR p_days NOT BETWEEN 1 AND 90 OR p_now IS NULL THEN
+    RAISE SQLSTATE 'PT400';
+  END IF;
+
+  SELECT enabled INTO v_enabled FROM public.platform_daily_config WHERE id = 1;
+  v_today := wp_platform.ist_date(p_now);
+  v_start := v_today - (p_days - 1);
+  v_overdue_today := p_now >= ((v_today::timestamp + interval '30 minutes') AT TIME ZONE 'Asia/Kolkata');
+  v_next_ist := ((v_today + 1)::timestamp AT TIME ZONE 'Asia/Kolkata');
+
+  SELECT max(c.observed_at) INTO v_last_checked
+  FROM public.platform_daily_checks c
+  JOIN public.platform_daily_services s ON s.id = c.service_id
+  WHERE s.enabled AND c.check_date BETWEEN v_start AND v_today;
+
+  SELECT coalesce(jsonb_agg(svc ORDER BY svc->>'id'), '[]'::jsonb)
+  INTO v_services
+  FROM (
+    SELECT jsonb_build_object(
+      'id', s.id,
+      'name', s.name,
+      'enrolled_date', s.enrolled_date,
+      'raw_passed', count(*) FILTER (WHERE d.status = 'operational'),
+      'raw_completed', count(*) FILTER (WHERE d.status IN ('operational', 'failed')),
+      'raw_rate', CASE
+        WHEN count(*) FILTER (WHERE d.status IN ('operational', 'failed')) = 0 THEN NULL
+        ELSE round(
+          100.0 * count(*) FILTER (WHERE d.status = 'operational')
+          / count(*) FILTER (WHERE d.status IN ('operational', 'failed')),
+          2
+        )
+      END,
+      'adjusted_passed', count(*) FILTER (WHERE d.status = 'operational' AND NOT d.maintenance),
+      'adjusted_completed', count(*) FILTER (WHERE d.status IN ('operational', 'failed') AND NOT d.maintenance),
+      'adjusted_rate', CASE
+        WHEN count(*) FILTER (WHERE d.status IN ('operational', 'failed') AND NOT d.maintenance) = 0 THEN NULL
+        ELSE round(
+          100.0 * count(*) FILTER (WHERE d.status = 'operational' AND NOT d.maintenance)
+          / count(*) FILTER (WHERE d.status IN ('operational', 'failed') AND NOT d.maintenance),
+          2
+        )
+      END,
+      'due_days', count(*) FILTER (WHERE d.status NOT IN ('unobserved', 'pending')),
+      'coverage_completed', count(*) FILTER (WHERE d.status IN ('operational', 'failed')),
+      'coverage_rate', CASE
+        WHEN count(*) FILTER (WHERE d.status NOT IN ('unobserved', 'pending')) = 0 THEN NULL
+        ELSE round(
+          100.0 * count(*) FILTER (WHERE d.status IN ('operational', 'failed'))
+          / count(*) FILTER (WHERE d.status NOT IN ('unobserved', 'pending')),
+          2
+        )
+      END,
+      'gaps', count(*) FILTER (WHERE d.status IN ('missing', 'overdue', 'unknown')),
+      'earlier_unobserved', count(*) FILTER (WHERE d.status = 'unobserved'),
+      'days', jsonb_agg(
+        jsonb_build_object(
+          'date', d.check_date,
+          'status', d.status,
+          'maintenance', d.maintenance,
+          'observed_at', d.observed_at,
+          'latency_ms', d.latency_ms,
+          'reason_code', d.reason_code
+        ) ORDER BY d.check_date ASC
+      )
+    ) AS svc
+    FROM public.platform_daily_services s
+    CROSS JOIN LATERAL (
+      SELECT
+        gs::date AS check_date,
+        coalesce(c.maintenance, false) AS maintenance,
+        c.observed_at,
+        c.latency_ms,
+        c.reason_code,
+        CASE
+          WHEN s.enrolled_date IS NULL OR gs::date < s.enrolled_date THEN 'unobserved'
+          WHEN c.outcome IS NOT NULL THEN c.outcome
+          WHEN gs::date = v_today AND NOT v_overdue_today THEN 'pending'
+          WHEN r.state = 'overdue' THEN 'overdue'
+          ELSE 'missing'
+        END AS status
+      FROM generate_series(v_start, v_today, interval '1 day') AS gs
+      LEFT JOIN public.platform_daily_checks c
+        ON c.service_id = s.id AND c.check_date = gs::date
+      LEFT JOIN public.platform_daily_runs r
+        ON r.check_date = gs::date
+    ) d
+    WHERE s.enabled
+    GROUP BY s.id, s.name, s.enrolled_date
+  ) sub;
+
+  RETURN jsonb_build_object(
+    'enabled', coalesce(v_enabled, false),
+    'cadence', 'daily',
+    'timezone', 'Asia/Kolkata',
+    'window_days', p_days,
+    'window_start', v_start,
+    'window_end', v_today,
+    'last_checked_at', v_last_checked,
+    'next_scheduled_at', v_next_ist,
+    'services', v_services
+  );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.platform_daily_history(integer, timestamptz)
+  FROM PUBLIC, anon, authenticated, wp_platform_monitor;
+GRANT EXECUTE ON FUNCTION public.platform_daily_history(integer, timestamptz)
+  TO service_role;
+
+
+-- Phase 5: Bounded operator alert outbox claiming, quota guards, and review reconciliation.
+-- Strictly restricted to email -> alerts@webpulseanalytics.tech. Zero customer sends.
+
+CREATE OR REPLACE FUNCTION wp_platform.take_operator_alert(
+  p_now timestamptz DEFAULT clock_timestamp()
+)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE
+  v_cfg public.platform_daily_config;
+  v_day_start timestamptz;
+  v_month_start timestamptz;
+  v_daily_count integer;
+  v_monthly_count integer;
+  v_job public.platform_alert_outbox;
+  v_service_name text;
+BEGIN
+  IF p_now IS NULL THEN
+    RAISE SQLSTATE 'PT400';
+  END IF;
+
+  -- Expired sending leases could already have been accepted by Resend. Never auto-resend.
+  UPDATE public.platform_alert_outbox SET
+    state = 'review',
+    outcome = 'uncertain',
+    lease_token = NULL,
+    lease_until = NULL
+  WHERE state = 'sending' AND lease_until <= p_now;
+
+  SELECT * INTO v_cfg FROM public.platform_daily_config WHERE id = 1;
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('quota_stopped', true, 'reason', 'missing_config');
+  END IF;
+
+  v_day_start := date_trunc('day', p_now AT TIME ZONE 'UTC') AT TIME ZONE 'UTC';
+  v_month_start := date_trunc('month', p_now AT TIME ZONE 'UTC') AT TIME ZONE 'UTC';
+
+  SELECT count(*)::integer INTO v_daily_count
+  FROM public.platform_alert_outbox
+  WHERE state IN ('delivered', 'sending', 'review')
+    AND created_at >= v_day_start
+    AND created_at < v_day_start + interval '1 day';
+
+  IF v_daily_count >= v_cfg.max_daily_emails THEN
+    RETURN jsonb_build_object('quota_stopped', true, 'reason', 'daily_email_cap');
+  END IF;
+
+  SELECT count(*)::integer INTO v_monthly_count
+  FROM public.platform_alert_outbox
+  WHERE state IN ('delivered', 'sending', 'review')
+    AND created_at >= v_month_start
+    AND created_at < v_month_start + interval '1 month';
+
+  IF v_monthly_count >= v_cfg.max_monthly_emails THEN
+    RETURN jsonb_build_object('quota_stopped', true, 'reason', 'monthly_email_cap');
+  END IF;
+
+  SELECT * INTO v_job
+  FROM public.platform_alert_outbox
+  WHERE state IN ('pending', 'retry')
+    AND next_attempt <= p_now
+    AND channel = 'email'
+    AND recipient = 'alerts@webpulseanalytics.tech'
+    AND attempts < 4
+  ORDER BY created_at, id
+  LIMIT 1
+  FOR UPDATE SKIP LOCKED;
+
+  IF NOT FOUND THEN
+    RETURN NULL;
+  END IF;
+
+  UPDATE public.platform_alert_outbox SET
+    state = 'sending',
+    attempts = attempts + 1,
+    lease_token = gen_random_uuid(),
+    lease_until = p_now + interval '30 seconds'
+  WHERE id = v_job.id
+  RETURNING * INTO v_job;
+
+  SELECT name INTO v_service_name FROM public.platform_daily_services WHERE id = v_job.service_id;
+
+  RETURN jsonb_build_object(
+    'id', v_job.id,
+    'lease', v_job.lease_token,
+    'service_id', v_job.service_id,
+    'service_name', coalesce(v_service_name, v_job.service_id),
+    'check_date', v_job.check_date,
+    'transition', v_job.transition,
+    'observed_at', v_job.observed_at,
+    'reason_code', v_job.reason_code,
+    'recipient', v_job.recipient
+  );
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION wp_platform.finish_operator_alert(
+  p_id uuid,
+  p_lease uuid,
+  p_outcome text,
+  p_provider_id text DEFAULT NULL,
+  p_now timestamptz DEFAULT clock_timestamp()
+)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+BEGIN
+  IF p_id IS NULL OR p_lease IS NULL OR p_now IS NULL
+    OR p_outcome IS NULL OR p_outcome NOT IN ('accepted', 'temporary', 'rejected', 'uncertain') THEN
+    RAISE SQLSTATE 'PT400';
+  END IF;
+
+  UPDATE public.platform_alert_outbox SET
+    outcome = p_outcome,
+    provider_message_id = CASE WHEN p_outcome = 'accepted' THEN p_provider_id ELSE provider_message_id END,
+    lease_token = NULL,
+    lease_until = NULL,
+    state = CASE
+      WHEN p_outcome = 'accepted' THEN 'delivered'
+      WHEN p_outcome = 'uncertain' THEN 'review'
+      WHEN p_outcome = 'temporary' AND attempts < 4 THEN 'retry'
+      ELSE 'failed'
+    END,
+    next_attempt = p_now + make_interval(secs => 30 * (1 << greatest(0, attempts - 1)))
+  WHERE id = p_id
+    AND lease_token = p_lease
+    AND state = 'sending'
+    AND lease_until > p_now;
+
+  RETURN FOUND;
+END;
+$$;
+
+-- Owner-only manual resolution for uncertain sends placed in review.
+CREATE OR REPLACE FUNCTION wp_platform.reconcile_operator_alert(
+  p_id uuid,
+  p_accepted boolean,
+  p_provider_id text DEFAULT NULL
+)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+BEGIN
+  IF p_id IS NULL OR p_accepted IS NULL THEN
+    RAISE SQLSTATE 'PT400';
+  END IF;
+  UPDATE public.platform_alert_outbox SET
+    state = CASE WHEN p_accepted THEN 'delivered' ELSE 'failed' END,
+    outcome = CASE WHEN p_accepted THEN 'accepted' ELSE 'rejected' END,
+    provider_message_id = CASE WHEN p_accepted THEN p_provider_id ELSE provider_message_id END
+  WHERE id = p_id AND state = 'review';
+  RETURN FOUND;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION
+  wp_platform.take_operator_alert(timestamptz),
+  wp_platform.finish_operator_alert(uuid, uuid, text, text, timestamptz),
+  wp_platform.reconcile_operator_alert(uuid, boolean, text)
+FROM PUBLIC, anon, authenticated, service_role, wp_platform_monitor;
+
+GRANT EXECUTE ON FUNCTION
+  wp_platform.take_operator_alert(timestamptz),
+  wp_platform.finish_operator_alert(uuid, uuid, text, text, timestamptz)
+TO wp_platform_monitor;
+
+
+-- Phase 8 review fixes (forward-only):
+-- 1. Track last_attempt_at on platform_alert_outbox so daily/monthly email caps
+--    count when retries are actually sent, not only when rows were created.
+-- 2. Add narrow wp_platform_reader NOLOGIN role granted only public.platform_daily_history
+--    so status-web does not require service_role to read 90-day daily history.
+-- 3. Pin operator-only safety: wp_platform_reader has zero table or write access.
+
+ALTER TABLE public.platform_alert_outbox
+  ADD COLUMN IF NOT EXISTS last_attempt_at timestamptz;
+
+DO $role$
+BEGIN
+  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'wp_platform_reader') THEN
+    CREATE ROLE wp_platform_reader NOLOGIN NOINHERIT;
+  END IF;
+  IF EXISTS (
+    SELECT FROM pg_roles
+    WHERE rolname = 'wp_platform_reader'
+      AND (rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolcanlogin OR rolreplication)
+  ) OR EXISTS (
+    SELECT FROM pg_auth_members WHERE member = 'wp_platform_reader'::regrole
+  ) THEN
+    RAISE EXCEPTION 'Unsafe platform reader role';
+  END IF;
+END;
+$role$;
+
+GRANT EXECUTE ON FUNCTION public.platform_daily_history(integer, timestamptz)
+  TO wp_platform_reader;
+
+CREATE OR REPLACE FUNCTION wp_platform.take_operator_alert(
+  p_now timestamptz DEFAULT clock_timestamp()
+)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE
+  v_cfg public.platform_daily_config;
+  v_day_start timestamptz;
+  v_month_start timestamptz;
+  v_daily_count integer;
+  v_monthly_count integer;
+  v_job public.platform_alert_outbox;
+  v_service_name text;
+BEGIN
+  IF p_now IS NULL THEN
+    RAISE SQLSTATE 'PT400';
+  END IF;
+
+  -- Expired sending leases could already have been accepted by Resend. Never auto-resend.
+  UPDATE public.platform_alert_outbox SET
+    state = 'review',
+    outcome = 'uncertain',
+    lease_token = NULL,
+    lease_until = NULL
+  WHERE state = 'sending' AND lease_until <= p_now;
+
+  SELECT * INTO v_cfg FROM public.platform_daily_config WHERE id = 1;
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('quota_stopped', true, 'reason', 'missing_config');
+  END IF;
+
+  v_day_start := date_trunc('day', p_now AT TIME ZONE 'UTC') AT TIME ZONE 'UTC';
+  v_month_start := date_trunc('month', p_now AT TIME ZONE 'UTC') AT TIME ZONE 'UTC';
+
+  SELECT count(*)::integer INTO v_daily_count
+  FROM public.platform_alert_outbox
+  WHERE state IN ('delivered', 'sending', 'review')
+    AND coalesce(last_attempt_at, created_at) >= v_day_start
+    AND coalesce(last_attempt_at, created_at) < v_day_start + interval '1 day';
+
+  IF v_daily_count >= v_cfg.max_daily_emails THEN
+    RETURN jsonb_build_object('quota_stopped', true, 'reason', 'daily_email_cap');
+  END IF;
+
+  SELECT count(*)::integer INTO v_monthly_count
+  FROM public.platform_alert_outbox
+  WHERE state IN ('delivered', 'sending', 'review')
+    AND coalesce(last_attempt_at, created_at) >= v_month_start
+    AND coalesce(last_attempt_at, created_at) < v_month_start + interval '1 month';
+
+  IF v_monthly_count >= v_cfg.max_monthly_emails THEN
+    RETURN jsonb_build_object('quota_stopped', true, 'reason', 'monthly_email_cap');
+  END IF;
+
+  SELECT * INTO v_job
+  FROM public.platform_alert_outbox
+  WHERE state IN ('pending', 'retry')
+    AND next_attempt <= p_now
+    AND channel = 'email'
+    AND recipient = 'alerts@webpulseanalytics.tech'
+    AND attempts < 4
+  ORDER BY created_at, id
+  LIMIT 1
+  FOR UPDATE SKIP LOCKED;
+
+  IF NOT FOUND THEN
+    RETURN NULL;
+  END IF;
+
+  UPDATE public.platform_alert_outbox SET
+    state = 'sending',
+    attempts = attempts + 1,
+    last_attempt_at = p_now,
+    lease_token = gen_random_uuid(),
+    lease_until = p_now + interval '30 seconds'
+  WHERE id = v_job.id
+  RETURNING * INTO v_job;
+
+  SELECT name INTO v_service_name FROM public.platform_daily_services WHERE id = v_job.service_id;
+
+  RETURN jsonb_build_object(
+    'id', v_job.id,
+    'lease', v_job.lease_token,
+    'service_id', v_job.service_id,
+    'service_name', coalesce(v_service_name, v_job.service_id),
+    'check_date', v_job.check_date,
+    'transition', v_job.transition,
+    'observed_at', v_job.observed_at,
+    'reason_code', v_job.reason_code,
+    'recipient', v_job.recipient
+  );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION wp_platform.take_operator_alert(timestamptz)
+  FROM PUBLIC, anon, authenticated, service_role, wp_platform_reader;
+GRANT EXECUTE ON FUNCTION wp_platform.take_operator_alert(timestamptz)
+  TO wp_platform_monitor;

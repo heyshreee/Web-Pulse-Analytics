@@ -51,7 +51,7 @@ export function gateway(options) {
   return createServer({ maxHeaderSize: 8192, requestTimeout: 10000 }, handler(options));
 }
 
-export function handler({ api = undefined, site, platform = undefined, custom = false, limit = 90,
+export function handler({ api = undefined, site, platform = undefined, dailyHistory = undefined, custom = false, limit = 90,
   clientAddress = (req) => req.socket.remoteAddress }) {
   const upstream = api || !platform ? origin(api) : null,
     local = origin(site);
@@ -141,8 +141,8 @@ export function handler({ api = undefined, site, platform = undefined, custom = 
       res.writeHead(200, { 'Content-Type': asset.type });
       return res.end(asset.body);
     }
-    const document = (data, path) => {
-      const html = render(data, local.origin + path, Boolean(platform && path === '/'));
+    const document = (data, path, daily = null) => {
+      const html = render(data, local.origin + path, Boolean(platform && path === '/'), daily);
       const tag = '"' + createHash('sha256').update(html).digest('hex') + '"';
       res.setHeader('ETag', tag);
       res.setHeader('Cache-Control', 'private, no-cache, must-revalidate');
@@ -156,9 +156,10 @@ export function handler({ api = undefined, site, platform = undefined, custom = 
     if (platform && (req.url === '/' || req.url === '/api/v1/platform/status')) {
       try {
         const data = await platform();
-        if (req.url === '/') return document(data, '/');
+        const daily = dailyHistory ? await dailyHistory().catch(() => ({ available: false, stale: false, services: [] })) : null;
+        if (req.url === '/') return document(data, '/', daily);
         res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-        return res.end(JSON.stringify({ success: true, data }));
+        return res.end(JSON.stringify({ success: true, data: daily ? { ...data, daily } : data }));
       } catch {
         return fail(503);
       }
