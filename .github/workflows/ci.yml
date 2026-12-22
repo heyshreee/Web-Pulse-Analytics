@@ -51,6 +51,13 @@ jobs:
       - name: Verify workspace structure & manifests
         run: node scripts/verify-workspace.js
 
+      - name: Verify independent status worker
+        run: |
+          npm --workspace=@webpulse/status-worker run lint
+          npm --workspace=@webpulse/status-worker run typecheck
+          npm --workspace=@webpulse/status-worker run build
+          npm --workspace=@webpulse/status-worker test
+
       - name: Validate root .env.example completeness
         run: node scripts/check-env.js --mode=example
 

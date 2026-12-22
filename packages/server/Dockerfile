@@ -11,6 +11,7 @@ WORKDIR /app
 # Copy root workspace manifests and lockfile
 COPY package.json package-lock.json ./
 COPY packages/server/package.json ./packages/server/package.json
+COPY packages/status-worker/package.json ./packages/status-worker/package.json
 COPY packages/tracker/package.json ./packages/tracker/package.json
 COPY packages/web-v1/package.json ./packages/web-v1/package.json
 COPY packages/web-v2/package.json ./packages/web-v2/package.json
@@ -38,6 +39,7 @@ ENV PORT=3000
 # Copy root workspace manifests and lockfile
 COPY --chown=node:node package.json package-lock.json ./
 COPY --chown=node:node packages/server/package.json ./packages/server/package.json
+COPY --chown=node:node packages/status-worker/package.json ./packages/status-worker/package.json
 COPY --chown=node:node packages/web-v1/package.json ./packages/web-v1/package.json
 COPY --chown=node:node packages/web-v2/package.json ./packages/web-v2/package.json
 COPY --chown=node:node packages/marketing/package.json ./packages/marketing/package.json

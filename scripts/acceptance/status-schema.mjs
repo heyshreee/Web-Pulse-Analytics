@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { exerciseScheduler } from './status-scheduler.mjs';
+import { exerciseDetection } from './status-detection.mjs';
+import { exerciseHistory } from './status-history.mjs';
 
 export async function testStatusSchema(t, { community, cloud, upgrade }) {
   const tables = async (db) =>
@@ -27,6 +30,18 @@ export async function testStatusSchema(t, { community, cloud, upgrade }) {
       const lock = await db.connect(),
         api = await db.connect();
       try {
+        // Synthetic fixture only. Subscriber persistence is a later capability.
+        await lock.query('begin');
+        await lock.query('create table public.status_subscribers (email text)');
+        await lock.query('set local role wp_status_worker');
+        await assert.rejects(lock.query('select email from public.status_subscribers'), { code: '42501' });
+        await lock.query('rollback');
+        await api.query('set role wp_status_worker');
+        assert.equal((await api.query('select wp_status.health() h')).rows[0].h.pending, 0);
+        await assert.rejects(api.query('update status_pages set organization_id=null'), { code: '42501' });
+        await assert.rejects(api.query('select * from status_checks'), { code: '42501' });
+        await assert.rejects(api.query('select status_pages_api(null,null,null,null)'), { code: '42501' });
+        await api.query('reset role');
         await lock.query(
           `insert into users(id,email,custom_limits)
           values ($1,'status-owner@example.test','{"features":{"status_pages":true},"status":{"pages":2,"monitors":1,"minInterval":60}}'),
@@ -79,6 +94,9 @@ export async function testStatusSchema(t, { community, cloud, upgrade }) {
           api.query("insert into status_components(page_id,name) values ($1,'Orphan')", [randomUUID()]),
           { code: '23503' },
         );
+        await exerciseScheduler(db, api, component.id);
+        await exerciseDetection(db, page.id, component.id);
+        await exerciseHistory(db, api, page.id, component.id);
         await lock.query('begin');
         await lock.query('select id from organizations where id=$1 for update', [org]);
         await lock.query('delete from organization_members where organization_id=$1 and user_id=$2', [org, admin]);

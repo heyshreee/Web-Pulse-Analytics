@@ -89,9 +89,9 @@ test('Cloud status contracts match runtime table names and SQL operations', () =
   const declarations = readFileSync(resolve(pkgRoot, 'src/database.d.ts'), 'utf8');
   const index = readFileSync(resolve(pkgRoot, 'src/index.d.ts'), 'utf8');
   const names = SUPABASE_TABLE_NAMES.filter(table => table.startsWith('status_'));
-  assert.equal(names.length, 8);
+  assert.equal(names.length, 12);
   for (const name of names) assert.ok(index.includes("'" + name + "'"));
-  for (const name of ['pages_api','monitors_api','operations_api','public_api','access','record','event_visible']) {
+  for (const name of ['pages_api','monitors_api','configure_api','checks_api','operations_api','public_api','access','record','event_visible']) {
     assert.ok(declarations.includes('status_' + name + ': {'), name);
   }
 });

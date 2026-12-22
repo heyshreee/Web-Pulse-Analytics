@@ -4835,3 +4835,523 @@ REVOKE ALL ON FUNCTION public.status_event_visible(uuid,uuid),
   public.status_public_api(text,text,integer,uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.status_event_visible(uuid,uuid),
   public.status_public_api(text,text,integer,uuid) TO service_role;
+
+-- 20261222070000_status_worker.sql
+-- Dedicated non-login role. Provision a separate login outside migrations.
+DO $role$
+BEGIN
+  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='wp_status_worker') THEN
+    CREATE ROLE wp_status_worker NOLOGIN NOINHERIT;
+  END IF;
+  IF EXISTS (SELECT FROM pg_roles WHERE rolname='wp_status_worker'
+    AND (rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolcanlogin OR rolreplication))
+    OR EXISTS (SELECT FROM pg_auth_members WHERE member='wp_status_worker'::regrole)
+    THEN RAISE EXCEPTION 'Unsafe status worker role'; END IF;
+END;
+$role$;
+CREATE SCHEMA IF NOT EXISTS wp_status;
+REVOKE ALL ON SCHEMA wp_status FROM PUBLIC,anon,authenticated,service_role,wp_status_worker;
+GRANT USAGE ON SCHEMA wp_status TO wp_status_worker;
+
+ALTER TABLE public.status_monitors
+  DROP CONSTRAINT IF EXISTS status_monitors_enabled_check,
+  ADD COLUMN IF NOT EXISTS next_due_at timestamptz NOT NULL DEFAULT now(),
+  ADD COLUMN IF NOT EXISTS failure_threshold integer NOT NULL DEFAULT 3 CHECK (failure_threshold BETWEEN 2 AND 20),
+  ADD COLUMN IF NOT EXISTS recovery_threshold integer NOT NULL DEFAULT 2 CHECK (recovery_threshold BETWEEN 2 AND 20),
+  ADD COLUMN IF NOT EXISTS failures integer NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS recoveries integer NOT NULL DEFAULT 0;
+CREATE INDEX IF NOT EXISTS status_monitors_due_idx ON public.status_monitors(next_due_at,id);
+
+CREATE TABLE IF NOT EXISTS public.status_jobs (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  monitor_id uuid NOT NULL REFERENCES public.status_monitors(id) ON DELETE CASCADE,
+  version integer NOT NULL,
+  organization_id uuid NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
+  hostname text NOT NULL,
+  scheduled_at timestamptz NOT NULL,
+  deadline timestamptz NOT NULL,
+  available_at timestamptz NOT NULL DEFAULT now(),
+  lease_until timestamptz,
+  lease_token uuid,
+  authorized boolean NOT NULL DEFAULT false,
+  attempts integer NOT NULL DEFAULT 0 CHECK (attempts BETWEEN 0 AND 3),
+  UNIQUE(monitor_id,scheduled_at),
+  UNIQUE(monitor_id)
+);
+CREATE INDEX IF NOT EXISTS status_jobs_ready_idx ON public.status_jobs(available_at,scheduled_at);
+CREATE INDEX IF NOT EXISTS status_jobs_active_idx ON public.status_jobs(lease_until,organization_id,hostname);
+
+CREATE TABLE IF NOT EXISTS public.status_checks (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  monitor_id uuid NOT NULL REFERENCES public.status_monitors(id) ON DELETE CASCADE,
+  monitor_version integer NOT NULL,
+  interval_seconds integer NOT NULL CHECK (interval_seconds IN (30,60,300)),
+  scheduled_at timestamptz NOT NULL,
+  observed_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  outcome text NOT NULL CHECK (outcome IN ('ok','unexpected_code','timeout','connection','tls','oversize',
+    'unverified','blocked','dns','worker','missed')),
+  http_code integer CHECK (http_code BETWEEN 100 AND 599),
+  latency_ms integer CHECK (latency_ms BETWEEN 0 AND 60000),
+  maintenance boolean NOT NULL DEFAULT false,
+  slots integer NOT NULL DEFAULT 1 CHECK (slots>0 AND (slots=1 OR outcome='missed')),
+  UNIQUE(monitor_id,scheduled_at)
+);
+CREATE INDEX IF NOT EXISTS status_checks_time_idx ON public.status_checks(scheduled_at);
+CREATE INDEX IF NOT EXISTS status_checks_gaps_idx ON public.status_checks(observed_at)
+  WHERE outcome IN ('worker','missed','blocked','dns','unverified');
+DO $access$
+DECLARE tab text;
+BEGIN
+  FOREACH tab IN ARRAY ARRAY['status_jobs','status_checks'] LOOP
+    EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY',tab);
+    EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC, anon, authenticated, service_role, wp_status_worker',tab);
+    EXECUTE format('GRANT SELECT ON public.%I TO service_role',tab);
+    EXECUTE format('DROP POLICY IF EXISTS api_read ON public.%I',tab);
+    EXECUTE format('CREATE POLICY api_read ON public.%I FOR SELECT TO service_role USING (true)',tab);
+  END LOOP;
+END;
+$access$;
+
+CREATE OR REPLACE FUNCTION wp_status.snapshot_monitor()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+BEGIN
+  SELECT version,interval_seconds INTO STRICT NEW.monitor_version,NEW.interval_seconds
+    FROM public.status_monitors WHERE id=NEW.monitor_id FOR UPDATE;
+  RETURN NEW;
+END;
+$$;
+CREATE OR REPLACE TRIGGER status_snapshot_monitor BEFORE INSERT ON public.status_checks
+  FOR EACH ROW EXECUTE FUNCTION wp_status.snapshot_monitor();
+REVOKE ALL ON FUNCTION wp_status.snapshot_monitor() FROM PUBLIC,anon,authenticated,service_role;
+
+CREATE OR REPLACE FUNCTION wp_status.health()
+RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
+  SELECT jsonb_build_object('pending',count(*),'leased',count(*) FILTER (WHERE lease_until>now()),
+    'oldest_seconds',coalesce(extract(epoch FROM now()-min(scheduled_at)),0),
+    'gaps_last_minute',(SELECT coalesce(sum(slots),0) FROM public.status_checks
+      WHERE outcome IN ('worker','missed','blocked','dns','unverified') AND observed_at>now()-interval '1 minute'))
+  FROM public.status_jobs;
+$$;
+REVOKE ALL ON FUNCTION wp_status.health() FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION wp_status.health() TO wp_status_worker;
+
+-- 20261222070100_status_scheduler.sql
+-- Worker-only definer functions. No table rights, customer session or service key.
+CREATE OR REPLACE FUNCTION wp_status.eligible(mid uuid)
+RETURNS boolean LANGUAGE sql STABLE SET search_path='' AS $$
+  SELECT EXISTS (
+    SELECT FROM public.status_monitors m
+    JOIN public.status_pages p ON p.id=m.page_id AND p.archived_at IS NULL
+    JOIN public.organizations o ON o.id=p.organization_id
+    JOIN public.users u ON u.id=o.owner_id
+    WHERE m.id=mid AND u.custom_limits #> '{features,status_pages}'='true'::jsonb
+      AND u.custom_limits #> '{status,minInterval}' IN ('30','60','300')
+      AND m.interval_seconds >= (u.custom_limits #>> '{status,minInterval}')::integer
+      AND jsonb_typeof(u.custom_limits #> '{status,monitors}')='number'
+      AND (SELECT count(*) FROM public.status_monitors x JOIN public.status_pages y ON x.page_id=y.id
+        WHERE y.organization_id=o.id AND y.archived_at IS NULL) <= (u.custom_limits #>> '{status,monitors}')::numeric
+      AND greatest(m.verified_until,m.challenge_expires_at)>statement_timestamp()
+  );
+$$;
+
+CREATE OR REPLACE FUNCTION wp_status.invalidate()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+BEGIN
+  IF NEW.version<>OLD.version THEN
+    DELETE FROM public.status_jobs WHERE monitor_id=OLD.id;
+    NEW.next_due_at := clock_timestamp();
+    NEW.failures := 0;
+    NEW.recoveries := 0;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+CREATE OR REPLACE TRIGGER status_invalidate BEFORE UPDATE OF version ON public.status_monitors
+  FOR EACH ROW EXECUTE FUNCTION wp_status.invalidate();
+
+CREATE OR REPLACE FUNCTION wp_status.schedule()
+RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE
+  item record;
+  at_time timestamptz := clock_timestamp();
+  skipped integer;
+  slot timestamptz;
+  total integer := 0;
+BEGIN
+  -- Expire abandoned work before advancing the same monitor.
+  FOR item IN SELECT j.* FROM public.status_jobs j JOIN public.status_monitors m ON j.monitor_id=m.id
+    WHERE j.deadline<=at_time OR (j.lease_until<=at_time AND j.attempts>=3)
+    ORDER BY j.deadline LIMIT 64 FOR UPDATE OF m,j SKIP LOCKED
+  LOOP
+    INSERT INTO public.status_checks(monitor_id,scheduled_at,outcome) VALUES(item.monitor_id,item.scheduled_at,'worker');
+    DELETE FROM public.status_jobs WHERE id=item.id;
+  END LOOP;
+  FOR item IN SELECT m.*,p.organization_id FROM public.status_monitors m JOIN public.status_pages p ON m.page_id=p.id
+    WHERE m.next_due_at<=at_time AND p.archived_at IS NULL AND wp_status.eligible(m.id)
+      AND NOT EXISTS(SELECT FROM public.status_jobs WHERE monitor_id=m.id)
+    ORDER BY m.next_due_at,m.id LIMIT 64 FOR UPDATE OF m SKIP LOCKED
+  LOOP
+    skipped := floor(extract(epoch FROM at_time-item.next_due_at)/item.interval_seconds)::integer;
+    slot := item.next_due_at+make_interval(secs=>skipped*item.interval_seconds);
+    IF skipped>0 THEN
+      INSERT INTO public.status_checks(monitor_id,scheduled_at,outcome,slots)
+        VALUES(item.id,item.next_due_at,'missed',skipped);
+    END IF;
+    INSERT INTO public.status_jobs(monitor_id,version,organization_id,hostname,scheduled_at,deadline)
+      VALUES(item.id,item.version,item.organization_id,split_part(item.target_url,'/',3),slot,
+        slot+make_interval(secs=>item.interval_seconds));
+    UPDATE public.status_monitors SET next_due_at=slot+make_interval(secs=>item.interval_seconds) WHERE id=item.id;
+    total := total+1;
+  END LOOP;
+  RETURN total;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION wp_status.claim()
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE
+  job public.status_jobs;
+  at_time timestamptz;
+BEGIN
+  -- Serialize only the global capacity decision, never network I/O.
+  PERFORM pg_advisory_xact_lock(82119,2);
+  at_time := clock_timestamp();
+  IF (SELECT count(*) FROM public.status_jobs WHERE lease_until>at_time)>=12 THEN RETURN NULL; END IF;
+  SELECT j.* INTO job FROM public.status_jobs j JOIN public.status_monitors m ON m.id=j.monitor_id
+    WHERE j.available_at<=at_time AND j.deadline>at_time AND j.attempts<3
+      AND (j.lease_until IS NULL OR j.lease_until<=at_time) AND j.version=m.version
+      AND (SELECT count(*) FROM public.status_jobs a WHERE a.lease_until>at_time AND a.hostname=j.hostname)<2
+      AND (SELECT count(*) FROM public.status_jobs a WHERE a.lease_until>at_time AND a.organization_id=j.organization_id)<4
+      AND wp_status.eligible(m.id)
+    ORDER BY j.scheduled_at,j.id LIMIT 1 FOR UPDATE OF m,j SKIP LOCKED;
+  IF NOT FOUND THEN RETURN NULL; END IF;
+  UPDATE public.status_jobs SET lease_token=gen_random_uuid(),authorized=false,attempts=attempts+1,
+    lease_until=least(deadline,at_time+interval '18 seconds') WHERE id=job.id RETURNING * INTO job;
+  RETURN (SELECT jsonb_build_object('id',job.id,'token',job.lease_token,
+    'budget',floor(extract(epoch FROM job.lease_until-clock_timestamp())*1000),
+    'url',m.target_url,'challenge',m.challenge,'timeout',m.timeout_ms,'expected',m.expected_code)
+    FROM public.status_monitors m WHERE m.id=job.monitor_id);
+END;
+$$;
+
+-- Fence the dial against lease loss, edits and revocation during DNS resolution.
+CREATE OR REPLACE FUNCTION wp_status.authorize(jid uuid, token uuid)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE job public.status_jobs;
+BEGIN
+  SELECT j.* INTO job FROM public.status_jobs j JOIN public.status_monitors m ON m.id=j.monitor_id
+    WHERE j.id=jid AND j.lease_token=token AND m.version=j.version AND NOT j.authorized FOR UPDATE OF m,j;
+  IF NOT FOUND OR job.lease_until<=clock_timestamp() OR NOT wp_status.eligible(job.monitor_id) THEN RETURN false; END IF;
+  UPDATE public.status_jobs SET authorized=true WHERE id=jid;
+  UPDATE public.status_monitors SET enabled=true,verified_until=clock_timestamp()+interval '1 hour'
+    WHERE id=job.monitor_id;
+  RETURN true;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION wp_status.complete(jid uuid, token uuid, result text, code integer, latency integer)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE
+  job public.status_jobs;
+  at_time timestamptz;
+BEGIN
+  SELECT j.* INTO job FROM public.status_jobs j JOIN public.status_monitors m ON m.id=j.monitor_id
+    WHERE j.id=jid AND j.lease_token=token AND m.version=j.version FOR UPDATE OF m,j;
+  at_time := clock_timestamp();
+  IF NOT FOUND OR job.lease_until<=at_time OR NOT wp_status.eligible(job.monitor_id) THEN RETURN false; END IF;
+  IF result='worker' AND job.attempts<3 AND at_time+interval '3 seconds'<job.deadline THEN
+    UPDATE public.status_jobs SET lease_until=NULL,lease_token=NULL,
+      available_at=at_time+make_interval(secs=>job.attempts+random()) WHERE id=job.id;
+    RETURN true;
+  END IF;
+  IF result='missed' THEN RAISE SQLSTATE 'PT400'; END IF;
+  IF result IN ('dns','blocked','unverified') THEN
+    UPDATE public.status_monitors SET enabled=false, verified_until=NULL WHERE id=job.monitor_id;
+  ELSIF result<>'worker' THEN
+    IF NOT job.authorized THEN RETURN false; END IF;
+    IF result IN ('ok','unexpected_code') AND (code IS NULL OR (result='ok') IS DISTINCT FROM
+      (SELECT expected_code=code FROM public.status_monitors WHERE id=job.monitor_id)) THEN RAISE SQLSTATE 'PT400'; END IF;
+  END IF;
+  INSERT INTO public.status_checks(monitor_id,scheduled_at,outcome,http_code,latency_ms)
+    VALUES(job.monitor_id,job.scheduled_at,result,code,latency);
+  DELETE FROM public.status_jobs WHERE id=job.id;
+  RETURN true;
+END;
+$$;
+REVOKE ALL ON ALL FUNCTIONS IN SCHEMA wp_status FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION wp_status.schedule(),wp_status.claim(),wp_status.authorize(uuid,uuid),
+  wp_status.complete(uuid,uuid,text,integer,integer) TO wp_status_worker;
+
+-- 20261222070200_status_check_history.sql
+CREATE OR REPLACE FUNCTION public.status_checks_api(p_actor uuid,p_action text,p_id uuid,p_data jsonb)
+RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $$
+DECLARE
+  page uuid;
+  size integer := coalesce((p_data->>'limit')::integer,50);
+  cursor_id uuid := (p_data->>'cursor')::uuid;
+  anchor timestamptz;
+  items jsonb;
+BEGIN
+  IF p_action IS DISTINCT FROM 'monitor.checks' OR size NOT BETWEEN 1 AND 100 THEN RAISE SQLSTATE 'PT400'; END IF;
+  SELECT page_id INTO page FROM public.status_monitors WHERE id=p_id;
+  PERFORM public.status_access(p_actor,NULL,page,true);
+  IF cursor_id IS NOT NULL THEN
+    SELECT scheduled_at INTO anchor FROM public.status_checks WHERE id=cursor_id AND monitor_id=p_id;
+    IF NOT FOUND THEN RAISE SQLSTATE 'PT400'; END IF;
+  END IF;
+  SELECT coalesce(jsonb_agg(to_jsonb(c) ORDER BY scheduled_at DESC),'[]') INTO items FROM (
+    SELECT id, monitor_version, interval_seconds, scheduled_at, observed_at, outcome, http_code, latency_ms, maintenance, slots
+    FROM public.status_checks WHERE monitor_id=p_id AND (anchor IS NULL OR scheduled_at<anchor)
+    ORDER BY scheduled_at DESC LIMIT size+1
+  ) c;
+  RETURN jsonb_build_object('items',items-size,'next_cursor',
+    CASE WHEN jsonb_array_length(items)>size THEN items->(size-1)->>'id' END);
+END;
+$$;
+REVOKE ALL ON FUNCTION public.status_checks_api(uuid,text,uuid,jsonb) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.status_checks_api(uuid,text,uuid,jsonb) TO service_role;
+
+-- 20261222070300_status_detection.sql
+-- Automatic incidents start private. Changing targets or removing a monitor
+-- leaves prior timelines with the operator instead of resolving an unrelated fault.
+ALTER TABLE public.status_incidents ADD COLUMN IF NOT EXISTS automatic_monitor_id uuid
+  REFERENCES public.status_monitors(id) ON DELETE SET NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS status_active_fault_idx ON public.status_incidents(automatic_monitor_id)
+  WHERE automatic_monitor_id IS NOT NULL AND resolved_at IS NULL;
+
+CREATE OR REPLACE FUNCTION wp_status.detach_fault()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+BEGIN
+  IF NEW.target_url<>OLD.target_url THEN
+    UPDATE public.status_incidents SET automatic_monitor_id=NULL
+      WHERE automatic_monitor_id=OLD.id AND resolved_at IS NULL;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+CREATE OR REPLACE TRIGGER status_detach BEFORE UPDATE OF target_url ON public.status_monitors
+  FOR EACH ROW EXECUTE FUNCTION wp_status.detach_fault();
+
+-- Freeze maintenance at acceptance. Windows added after a scheduled slot
+-- cannot backdate downtime exclusions.
+ALTER TABLE public.status_maintenance ADD COLUMN IF NOT EXISTS declared_at timestamptz NOT NULL DEFAULT now();
+ALTER TABLE public.status_maintenance_components ADD COLUMN IF NOT EXISTS declared_at timestamptz NOT NULL DEFAULT now();
+CREATE OR REPLACE FUNCTION wp_status.declare_window()
+RETURNS trigger LANGUAGE plpgsql SET search_path='' AS $$
+BEGIN
+  IF (OLD.starts_at,OLD.ends_at) IS DISTINCT FROM (NEW.starts_at,NEW.ends_at) THEN
+    NEW.declared_at := clock_timestamp();
+  END IF;
+  RETURN NEW;
+END;
+$$;
+CREATE OR REPLACE TRIGGER status_window_edit BEFORE UPDATE ON public.status_maintenance
+  FOR EACH ROW EXECUTE FUNCTION wp_status.declare_window();
+
+CREATE OR REPLACE FUNCTION wp_status.classify()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE
+  m public.status_monitors;
+  fault uuid;
+BEGIN
+  SELECT * INTO STRICT m FROM public.status_monitors WHERE id=NEW.monitor_id FOR UPDATE;
+  NEW.maintenance := EXISTS (
+    SELECT FROM public.status_maintenance_components c
+    JOIN public.status_maintenance w ON w.id=c.maintenance_id
+    WHERE c.component_id=m.component_id AND w.starts_at<=NEW.scheduled_at AND NEW.scheduled_at<w.ends_at
+      AND greatest(c.declared_at,w.declared_at)<=NEW.scheduled_at
+  );
+  IF EXISTS(SELECT FROM public.status_checks WHERE monitor_id=m.id AND scheduled_at>=NEW.scheduled_at)
+    THEN RETURN NEW; END IF;
+  IF NEW.maintenance OR NEW.outcome IN ('worker','missed','dns','unverified','blocked') THEN
+    m.failures:=0;
+    m.recoveries:=0;
+  ELSIF NEW.outcome='ok' THEN
+    m.failures:=0;
+    m.recoveries:=least(m.recovery_threshold,m.recoveries+1);
+  ELSE
+    m.failures:=least(m.failure_threshold,m.failures+1);
+    m.recoveries:=0;
+  END IF;
+  UPDATE public.status_monitors SET failures=m.failures,recoveries=m.recoveries WHERE id=m.id;
+
+  IF m.failures=m.failure_threshold THEN
+    INSERT INTO public.status_incidents(page_id,title,severity,automatic_monitor_id,started_at)
+      VALUES(m.page_id,'Service check failure','major',m.id,NEW.observed_at)
+      ON CONFLICT DO NOTHING RETURNING id INTO fault;
+    IF fault IS NOT NULL THEN
+      INSERT INTO public.status_incident_components(page_id,incident_id,component_id)
+        VALUES(m.page_id,fault,m.component_id);
+    END IF;
+  ELSIF m.recoveries=m.recovery_threshold THEN
+    UPDATE public.status_incidents SET state='resolved',resolved_at=greatest(started_at,NEW.observed_at)
+      WHERE automatic_monitor_id=m.id AND resolved_at IS NULL;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+CREATE OR REPLACE TRIGGER status_classify BEFORE INSERT ON public.status_checks
+  FOR EACH ROW EXECUTE FUNCTION wp_status.classify();
+REVOKE ALL ON ALL FUNCTIONS IN SCHEMA wp_status FROM PUBLIC,anon,authenticated,service_role;
+
+-- Use the original actor checks, quota lock, version bump and audit transaction.
+CREATE OR REPLACE FUNCTION public.status_configure_api(p_actor uuid,p_action text,p_id uuid,p_data jsonb)
+RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $$
+DECLARE result jsonb;
+BEGIN
+  result := public.status_monitors_api(p_actor,p_action,p_id,p_data);
+  IF p_action IN ('monitor.create','monitor.edit') AND p_data ?| ARRAY['failureThreshold','recoveryThreshold'] THEN
+    UPDATE public.status_monitors m SET
+      failure_threshold=coalesce((p_data->>'failureThreshold')::integer,m.failure_threshold),
+      recovery_threshold=coalesce((p_data->>'recoveryThreshold')::integer,m.recovery_threshold)
+      WHERE m.id=(result->>'id')::uuid RETURNING to_jsonb(m) INTO result;
+  END IF;
+  RETURN result;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.status_configure_api(uuid,text,uuid,jsonb) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.status_configure_api(uuid,text,uuid,jsonb) TO service_role;
+
+-- 20261222070400_status_aggregates.sql
+CREATE TABLE IF NOT EXISTS public.status_hourly_aggregates (
+  monitor_id uuid NOT NULL REFERENCES public.status_monitors(id) ON DELETE CASCADE,
+  bucket timestamptz NOT NULL,
+  successes bigint NOT NULL CHECK (successes>=0),
+  completed bigint NOT NULL CHECK (completed>=successes),
+  adjusted_successes bigint NOT NULL CHECK (adjusted_successes BETWEEN 0 AND successes),
+  adjusted_completed bigint NOT NULL CHECK (adjusted_completed BETWEEN adjusted_successes AND completed),
+  missing bigint NOT NULL CHECK (missing>=0),
+  PRIMARY KEY(monitor_id,bucket)
+);
+CREATE INDEX IF NOT EXISTS status_hourly_aggregates_age_idx ON public.status_hourly_aggregates(bucket);
+CREATE TABLE IF NOT EXISTS public.status_daily_aggregates (
+  monitor_id uuid NOT NULL REFERENCES public.status_monitors(id) ON DELETE CASCADE,
+  bucket timestamptz NOT NULL,
+  successes bigint NOT NULL CHECK (successes>=0),
+  completed bigint NOT NULL CHECK (completed>=successes),
+  adjusted_successes bigint NOT NULL CHECK (adjusted_successes BETWEEN 0 AND successes),
+  adjusted_completed bigint NOT NULL CHECK (adjusted_completed BETWEEN adjusted_successes AND completed),
+  missing bigint NOT NULL CHECK (missing>=0),
+  PRIMARY KEY(monitor_id,bucket)
+);
+CREATE INDEX IF NOT EXISTS status_daily_aggregates_age_idx ON public.status_daily_aggregates(bucket);
+DO $access$
+DECLARE tab text;
+BEGIN
+  FOREACH tab IN ARRAY ARRAY['status_hourly_aggregates','status_daily_aggregates'] LOOP
+    EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY',tab);
+    EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC, anon, authenticated, service_role, wp_status_worker',tab);
+    EXECUTE format('GRANT SELECT ON public.%I TO service_role',tab);
+    EXECUTE format('DROP POLICY IF EXISTS api_read ON public.%I',tab);
+    EXECUTE format('CREATE POLICY api_read ON public.%I FOR SELECT TO service_role USING (true)',tab);
+  END LOOP;
+END;
+$access$;
+
+-- The unique accepted slot is the idempotency key. Both counters and the
+-- retention marker commit or roll back with the check, including split gaps.
+ALTER TABLE public.status_checks ADD COLUMN IF NOT EXISTS aggregated boolean NOT NULL DEFAULT false;
+CREATE OR REPLACE FUNCTION wp_status.rollup()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE
+  step integer := NEW.interval_seconds;
+  part timestamptz := NEW.scheduled_at;
+  remaining integer := NEW.slots;
+  n integer;
+  good integer := (NEW.outcome='ok')::integer;
+  total integer := (NEW.outcome IN ('ok','unexpected_code','connection','tls','timeout','oversize'))::integer;
+  adj_good integer := CASE WHEN NEW.maintenance THEN 0 ELSE good END;
+  adj_total integer := CASE WHEN NEW.maintenance THEN 0 ELSE total END;
+BEGIN
+  WHILE remaining>0 LOOP
+    n := least(remaining,ceil(extract(epoch FROM date_trunc('hour',part,'UTC')+interval '1 hour'-part)/step)::integer);
+    INSERT INTO public.status_hourly_aggregates AS a
+      VALUES(NEW.monitor_id,date_trunc('hour',part,'UTC'),good,total,adj_good,adj_total,n-total)
+    ON CONFLICT (monitor_id,bucket) DO UPDATE SET
+      successes=a.successes+excluded.successes,completed=a.completed+excluded.completed,
+      adjusted_successes=a.adjusted_successes+excluded.adjusted_successes,
+      adjusted_completed=a.adjusted_completed+excluded.adjusted_completed, missing=a.missing+excluded.missing;
+    INSERT INTO public.status_daily_aggregates AS a
+      VALUES(NEW.monitor_id,date_trunc('day',part,'UTC'),good,total,adj_good,adj_total,n-total)
+    ON CONFLICT (monitor_id,bucket) DO UPDATE SET
+      successes=a.successes+excluded.successes,completed=a.completed+excluded.completed,
+      adjusted_successes=a.adjusted_successes+excluded.adjusted_successes,
+      adjusted_completed=a.adjusted_completed+excluded.adjusted_completed, missing=a.missing+excluded.missing;
+    remaining := remaining-n;
+    part := part+make_interval(secs=>n*step);
+  END LOOP;
+  UPDATE public.status_checks SET aggregated=true WHERE id=NEW.id;
+  RETURN NULL;
+END;
+$$;
+CREATE OR REPLACE TRIGGER status_rollup AFTER INSERT ON public.status_checks
+  FOR EACH ROW EXECUTE FUNCTION wp_status.rollup();
+
+CREATE OR REPLACE FUNCTION wp_status.cleanup()
+RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE
+  removed integer;
+  boundary timestamptz := date_trunc('day',now(),'UTC')-interval '2184 hours';
+BEGIN
+  IF NOT pg_try_advisory_xact_lock(82119,3) THEN RETURN 0; END IF;
+  DELETE FROM public.status_checks WHERE id IN (
+    SELECT id FROM public.status_checks WHERE scheduled_at<now()-interval '720 hours' AND aggregated
+    ORDER BY scheduled_at LIMIT 500 FOR UPDATE SKIP LOCKED
+  );
+  GET DIAGNOSTICS removed = ROW_COUNT;
+  DELETE FROM public.status_hourly_aggregates WHERE (monitor_id,bucket) IN (
+    SELECT monitor_id,bucket FROM public.status_hourly_aggregates WHERE bucket<boundary ORDER BY bucket LIMIT 500
+  );
+  DELETE FROM public.status_daily_aggregates WHERE (monitor_id,bucket) IN (
+    SELECT monitor_id,bucket FROM public.status_daily_aggregates WHERE bucket<boundary ORDER BY bucket LIMIT 500
+  );
+  RETURN removed;
+END;
+$$;
+REVOKE ALL ON ALL FUNCTIONS IN SCHEMA wp_status FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION wp_status.cleanup() TO wp_status_worker;
+
+-- Reuse the published-only gate and incident precedence in the same snapshot.
+CREATE OR REPLACE FUNCTION public.status_snapshot(p_slug text,p_section text,p_limit integer,p_cursor uuid)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path='' AS $$
+DECLARE
+  result jsonb := public.status_public_api(p_slug,p_section,p_limit,p_cursor);
+  page uuid;
+  history jsonb;
+  latest timestamptz;
+  healthy boolean;
+BEGIN
+  IF p_section NOT IN ('summary','history') THEN RETURN result; END IF;
+  SELECT id INTO STRICT page FROM public.status_pages WHERE slug=p_slug AND published AND archived_at IS NULL;
+  IF p_section='summary' THEN
+    SELECT max(r.observed_at) FILTER (WHERE r.outcome IN ('ok','unexpected_code','connection','tls','timeout','oversize')),
+      bool_and(coalesce(r.outcome='ok' AND m.enabled AND m.verified_until>now()
+        AND r.scheduled_at BETWEEN now()-make_interval(secs=>2*m.interval_seconds) AND now(),false))
+      INTO latest,healthy
+    FROM public.status_components c LEFT JOIN public.status_monitors m ON m.component_id=c.id
+    LEFT JOIN LATERAL (
+      SELECT observed_at,scheduled_at,outcome FROM public.status_checks
+        WHERE monitor_id=m.id AND monitor_version=m.version ORDER BY scheduled_at DESC LIMIT 1
+    ) r ON true WHERE c.visible AND c.page_id=page;
+    IF healthy AND result->>'status'='unknown' THEN result:=result||'{"status":"operational"}'::jsonb; END IF;
+    RETURN result||jsonb_build_object('last_observation_at',latest);
+  END IF;
+  SELECT coalesce(jsonb_agg(jsonb_build_object(
+      'date',(bucket AT TIME ZONE 'UTC')::date,
+      'successes',good,'completed',total,'missing',missing,
+      'adjusted_successes',adjusted_good,'adjusted_completed',adjusted_total,
+      'raw_uptime',round(100.0*good/nullif(total,0),4),
+      'adjusted_uptime',round(100.0*adjusted_good/nullif(adjusted_total,0),4)
+    ) ORDER BY bucket DESC),'[]') INTO history FROM (
+    SELECT a.bucket,sum(a.successes) good,sum(a.completed) total,sum(a.missing) missing,
+      sum(a.adjusted_successes) adjusted_good,sum(a.adjusted_completed) adjusted_total
+    FROM public.status_daily_aggregates a JOIN public.status_monitors m ON m.id=a.monitor_id
+    JOIN public.status_components c ON c.id=m.component_id
+    WHERE c.page_id=page AND c.visible AND a.bucket>=date_trunc('day',now(),'UTC')-interval '2136 hours'
+      AND a.bucket<=now() GROUP BY a.bucket
+  ) days;
+  RETURN jsonb_build_object('items',history,'next_cursor',NULL);
+END;
+$$;
+REVOKE ALL ON FUNCTION public.status_snapshot(text,text,integer,uuid) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.status_snapshot(text,text,integer,uuid) TO service_role;

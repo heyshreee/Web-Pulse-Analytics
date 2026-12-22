@@ -39,6 +39,47 @@ export interface CaptureReconciliation {
 export interface Database {
   public: {
     Tables: {
+      status_hourly_aggregates: {
+        Row: {
+          monitor_id: string; bucket: string; successes: number; completed: number;
+          adjusted_successes: number; adjusted_completed: number; missing: number;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: GenericRelationship[];
+      };
+      status_daily_aggregates: {
+        Row: {
+          monitor_id: string; bucket: string; successes: number; completed: number;
+          adjusted_successes: number; adjusted_completed: number; missing: number;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: GenericRelationship[];
+      };
+      status_jobs: {
+        Row: {
+          id: string; monitor_id: string; version: number; organization_id: string; hostname: string;
+          scheduled_at: string; deadline: string; available_at: string; attempts: number;
+          lease_until: string | null; lease_token: string | null;
+          authorized: boolean;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: GenericRelationship[];
+      };
+      status_checks: {
+        Row: {
+          id: string; monitor_id: string; scheduled_at: string; observed_at: string;
+          monitor_version: number; interval_seconds: 30 | 60 | 300;
+          outcome: 'ok' | 'unexpected_code' | 'timeout' | 'connection' | 'tls' | 'oversize' | 'unverified' | 'blocked' | 'dns' | 'worker' | 'missed';
+          http_code: number | null; latency_ms: number | null; maintenance: boolean; slots: number;
+          aggregated: boolean;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: GenericRelationship[];
+      };
       status_pages: {
         Row: {
           id: string; organization_id: string; name: string; slug: string; color: string | null;
@@ -70,7 +111,9 @@ export interface Database {
         Row: {
           id: string; page_id: string; component_id: string; target_url: string;
           interval_seconds: 30 | 60 | 300; expected_code: number; timeout_ms: number; version: number;
-          challenge: string; challenge_expires_at: string; verified_until: string | null; enabled: false;
+          challenge: string; challenge_expires_at: string; verified_until: string | null; enabled: boolean;
+          next_due_at: string; failure_threshold: number; recovery_threshold: number;
+          failures: number; recoveries: number;
         };
         Insert: Pick<Database['public']['Tables']['status_monitors']['Row'], 'page_id' | 'component_id' | 'target_url' | 'interval_seconds'> & Partial<Database['public']['Tables']['status_monitors']['Row']>;
         Update: Partial<Database['public']['Tables']['status_monitors']['Row']>;
@@ -91,6 +134,7 @@ export interface Database {
           id: string; page_id: string; title: string; severity: 'minor' | 'major' | 'critical';
           state: 'investigating' | 'identified' | 'monitoring' | 'resolved'; visible: boolean;
           started_at: string; resolved_at: string | null;
+          automatic_monitor_id: string | null;
         };
         Insert: Pick<Database['public']['Tables']['status_incidents']['Row'], 'page_id' | 'title' | 'severity'> & Partial<Database['public']['Tables']['status_incidents']['Row']>;
         Update: Partial<Database['public']['Tables']['status_incidents']['Row']>;
@@ -118,6 +162,7 @@ export interface Database {
       status_maintenance: {
         Row: {
           id: string; page_id: string; title: string; starts_at: string; ends_at: string; visible: boolean;
+          declared_at: string;
         };
         Insert: Pick<Database['public']['Tables']['status_maintenance']['Row'], 'page_id' | 'title' | 'starts_at' | 'ends_at'> & Partial<Database['public']['Tables']['status_maintenance']['Row']>;
         Update: Partial<Database['public']['Tables']['status_maintenance']['Row']>;
@@ -149,8 +194,9 @@ export interface Database {
       status_maintenance_components: {
         Row: {
           page_id: string; maintenance_id: string; component_id: string;
+          declared_at: string;
         };
-        Insert: Database['public']['Tables']['status_maintenance_components']['Row'];
+        Insert: Omit<Database['public']['Tables']['status_maintenance_components']['Row'], 'declared_at'>;
         Update: Partial<Database['public']['Tables']['status_maintenance_components']['Row']>;
         Relationships: [{
           foreignKeyName: 'status_maintenance_components_page_id_maintenance_id_fkey';
@@ -1980,12 +2026,21 @@ export interface Database {
         Args: { p_incident: string | null; p_maintenance: string | null };
         Returns: boolean;
       };
+      status_snapshot: Database['public']['Functions']['status_public_api'];
       status_public_api: {
         Args: { p_slug: string; p_section: 'summary' | 'components' | 'history' | 'incidents' | 'maintenance';
           p_limit: number; p_cursor: string | null };
         Returns: Json;
       };
       status_pages_api: {
+        Args: { p_actor: string; p_action: string; p_id: string | null; p_data: Json };
+        Returns: Json;
+      };
+      status_checks_api: {
+        Args: { p_actor: string; p_action: 'monitor.checks'; p_id: string; p_data: Json };
+        Returns: Json;
+      };
+      status_configure_api: {
         Args: { p_actor: string; p_action: string; p_id: string | null; p_data: Json };
         Returns: Json;
       };

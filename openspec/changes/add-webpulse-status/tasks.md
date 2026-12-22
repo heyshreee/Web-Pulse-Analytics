@@ -1,6 +1,6 @@
 # Tasks
 
-Phases 0 and 1 are complete locally. See the [Phase 1 verification report](../../../docs/status/PHASE_1.md). Treat each later phase as a separate implementation and review milestone. Record changed files, checks, failures, untested flows and remaining work at each exit. Stop on unresolved security or data-integrity defects. The [architecture](../../../docs/status/ARCHITECTURE.md) contains the proposed contracts and approval gates.
+Phases 0 through 2 are complete locally. See the [Phase 1 verification report](../../../docs/status/PHASE_1.md) and [Phase 2 results and worker runbook](../../../docs/status/PHASE_2.md). Treat each later phase as a separate implementation and review milestone. Record changed files, checks, failures, untested flows and remaining work at each exit. Stop on unresolved security or data-integrity defects. The [architecture](../../../docs/status/ARCHITECTURE.md) contains the proposed contracts and approval gates.
 
 ## 0. Repository audit and architecture
 
@@ -22,14 +22,14 @@ Phases 0 and 1 are complete locally. See the [Phase 1 verification report](../..
 
 ## 2. Independent monitoring and incident automation
 
-- [ ] 2.1 Register the worker workspace, scripts, lockfile, explicit workspace checks and CI coverage. Verify isolated startup, health, graceful shutdown and both existing API runtime tests.
-- [ ] 2.2 Add jobs, checks and restricted worker operations with matching bootstrap, grants, RLS and types. Prove a worker cannot modify page ownership or read subscribers in disposable PostgreSQL.
-- [ ] 2.3 Implement durable scheduling, bounded concurrency, lease recovery, version checks and retry deadlines. Simulate competing workers, duplicate results, clock drift, lost leases and a restart.
-- [ ] 2.4 Verify DNS ownership, suspend invalidated targets and implement pinned HTTP(S) connections within isolated egress controls. Test mixed addresses, reserved ranges, metadata denial, rebinding, redirects, TLS verification and credential rejection using local fixtures.
-- [ ] 2.5 Persist expected-code results, latency and sanitized failures. Test healthy, unreachable, slow and oversized responses and check history pagination without retaining bodies.
-- [ ] 2.6 Implement incident thresholds, deduplication, maintenance suppression and verified recovery. Test transient errors, sustained failures, gaps, late completions and preservation of manual incidents.
-- [ ] 2.7 Add hourly and daily rollups, raw and adjusted history, grants, types and bounded retention. Reconcile fixtures before and after cleanup including overlapping windows, partial days and empty coverage.
-- [ ] 2.8 Measure backlog, throughput, storage and connection pressure at the three candidate intervals. Document observed limits, worker alerts, safe restart and replay procedures before assigning quotas.
+- [x] 2.1 Register the worker workspace, scripts, lockfile, explicit workspace checks and CI coverage. Verify isolated startup, health, graceful shutdown and both existing API runtime tests.
+- [x] 2.2 Add jobs, checks and restricted worker operations with matching bootstrap, grants, RLS and types. Prove a worker cannot modify page ownership or read subscribers in disposable PostgreSQL.
+- [x] 2.3 Implement durable scheduling, bounded concurrency, lease recovery, version checks and retry deadlines. Simulate competing workers, duplicate results, clock drift, lost leases and a restart.
+- [x] 2.4 Verify DNS ownership, suspend invalidated targets and implement pinned HTTP(S) connections within isolated egress controls. Test mixed addresses, reserved ranges, metadata denial, rebinding, redirects, TLS verification and credential rejection using local fixtures.
+- [x] 2.5 Persist expected-code results, latency and sanitized failures. Test healthy, unreachable, slow and oversized responses and check history pagination without retaining bodies.
+- [x] 2.6 Implement incident thresholds, deduplication, maintenance suppression and verified recovery. Test transient errors, sustained failures, gaps, late completions and preservation of manual incidents.
+- [x] 2.7 Add hourly and daily rollups, raw and adjusted history, grants, types and bounded retention. Reconcile fixtures before and after cleanup including overlapping windows, partial days and empty coverage.
+- [x] 2.8 Measure backlog, throughput, storage and connection pressure at the three candidate intervals. Document observed limits, worker alerts, safe restart and replay procedures before assigning quotas.
 
 ## 3. Customer pages and public website
 

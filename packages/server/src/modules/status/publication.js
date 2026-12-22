@@ -14,7 +14,7 @@ export const publicRead = (section) =>
     if (!slug(req.params.slug)) throw AppError.notFound('Status resource unavailable');
     check(req.body === undefined);
     fields(req.query, section === 'summary' || section === 'history' ? {} : pagination);
-    const data = await call('status_public_api', {
+    const data = await call('status_snapshot', {
       p_slug: req.params.slug,
       p_section: section,
       p_limit: Number(req.query.limit ?? 25),

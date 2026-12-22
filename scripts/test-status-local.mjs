@@ -134,7 +134,14 @@ test('Status API through local PostgREST', async (t) => {
   assert.equal((await request('GET', path + '/monitors')).length, 1);
   await request('GET', monitorPath, undefined, 403, viewer);
   await request('GET', monitorPath, undefined, 404, outside);
-  const moved = await request('PATCH', monitorPath, { targetUrl: 'https://second.example.test/health' });
+  await request('PATCH', monitorPath, { failureThreshold: 1 }, 400);
+  const moved = await request('PATCH', monitorPath, {
+    targetUrl: 'https://second.example.test/health',
+    failureThreshold: 4,
+    recoveryThreshold: 3,
+  });
+  assert.equal(moved.failure_threshold, 4);
+  assert.equal(moved.recovery_threshold, 3);
   assert.notEqual(moved.challenge, monitor.challenge);
   await db.query("update status_monitors set challenge_expires_at=now()-interval '1 second' where id=$1", [
     monitor.id,
@@ -143,6 +150,44 @@ test('Status API through local PostgREST', async (t) => {
   const renewed = await request('POST', monitorPath + '/verify');
   assert.equal(renewed.verification, 'pending');
   assert.ok(renewed.challenge && renewed.challenge !== moved.challenge);
+  const checks = monitorPath + '/checks';
+  await request('GET', checks, undefined, 403, viewer);
+  await request('GET', checks, undefined, 404, outside);
+  await request('GET', checks + '?limit=101', undefined, 400);
+  assert.deepEqual(await request('GET', checks), { items: [], next_cursor: null });
+  for (const code of [503, renewed.expected_code]) {
+    await db.query('update status_monitors set next_due_at=clock_timestamp() where id=$1', [monitor.id]);
+    await db.query('select wp_status.schedule()');
+    const {
+      rows: [{ job }],
+    } = await db.query('select wp_status.claim() job');
+    await db.query('select wp_status.authorize($1,$2)', [job.id, job.token]);
+    const outcome = code === job.expected ? 'ok' : 'unexpected_code';
+    const {
+      rows: [{ ok }],
+    } = await db.query('select wp_status.complete($1,$2,$3,$4,27) ok', [job.id, job.token, outcome, code]);
+    assert.equal(ok, true);
+  }
+  assert.equal((await request('GET', monitorPath)).verification, 'verified');
+  const latest = await request('GET', checks + '?limit=1');
+  assert.equal(latest.items[0].outcome, 'ok');
+  assert.equal(latest.items[0].latency_ms, 27);
+  assert.equal(latest.next_cursor, latest.items[0].id);
+  const previous = await request('GET', checks + '?cursor=' + latest.next_cursor);
+  assert.equal(previous.items[0].http_code, 503);
+  assert.equal(previous.items[0].outcome, 'unexpected_code');
+  assert.equal(previous.next_cursor, null);
+  assert.doesNotMatch(JSON.stringify(previous), /body|target|challenge|token/);
+  await request('POST', path + '/publish');
+  const snapshot = async () => (await db.query("select status_snapshot('example','summary',25,null) v")).rows[0].v;
+  assert.equal((await snapshot()).status, 'operational');
+  await request('PATCH', monitorPath, { targetUrl: 'https://third.example.test/' });
+  await db.query('select wp_status.schedule()');
+  const pending = (await db.query('select wp_status.claim() job')).rows[0].job;
+  await db.query('select wp_status.authorize($1,$2)', [pending.id, pending.token]);
+  assert.equal((await snapshot()).status, 'unknown');
+  assert.equal((await snapshot()).last_observation_at, null);
+  await request('POST', path + '/unpublish');
   await request('DELETE', monitorPath);
   await request('GET', monitorPath, undefined, 404);
   const other = await request('POST', 'pages', { ...draft, slug: 'other' }, 201);

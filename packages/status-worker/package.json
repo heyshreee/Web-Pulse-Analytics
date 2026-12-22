@@ -1,0 +1,26 @@
+{
+  "name": "@webpulse/status-worker",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "start": "node src/main.js",
+    "lint": "eslint src tests",
+    "typecheck": "tsc --noEmit",
+    "build": "node ../../scripts/check-syntax.mjs src && node -e \"import('./src/main.js')\"",
+    "test": "node --test --test-concurrency=1 tests/*.test.js"
+  },
+  "dependencies": {
+    "ipaddr.js": "2.2.0",
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.1",
+    "@types/node": "^24.0.0",
+    "@types/pg": "^8.15.5",
+    "eslint": "^9.39.1",
+    "globals": "^16.5.0",
+    "typescript": "5.9.3"
+  }
+}
