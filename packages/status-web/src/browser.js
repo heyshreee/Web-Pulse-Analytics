@@ -28,6 +28,24 @@ if (range) {
   range.onchange = showRange;
   showRange();
 }
+function showDayDetail(target) {
+  const bar = target && target.closest ? target.closest('.day-bar') : null;
+  if (!bar) return;
+  const article = bar.closest('[data-daily-service]');
+  const output = article ? article.querySelector('.day-detail') : null;
+  if (output) output.textContent = bar.dataset.detail || '';
+}
+document.addEventListener('click', (event) => showDayDetail(event.target));
+document.addEventListener('focusin', (event) => showDayDetail(event.target));
+document.addEventListener('pointerover', (event) => showDayDetail(event.target));
+// Keep the most recent days visible by default when strips scroll horizontally on narrow screens.
+function alignDailyStrips() {
+  document.querySelectorAll('.daily-strip').forEach((strip) => {
+    if (strip.scrollWidth > strip.clientWidth) strip.scrollLeft = strip.scrollWidth;
+  });
+}
+alignDailyStrips();
+window.addEventListener('resize', alignDailyStrips);
 window.addEventListener('pageshow', (event) => {
   if (event.persisted) location.reload();
 });

@@ -39,6 +39,104 @@ export interface CaptureReconciliation {
 export interface Database {
   public: {
     Tables: {
+      platform_daily_config: {
+        Row: {
+          id: number;
+          enabled: boolean;
+          max_monthly_runs: number;
+          max_daily_emails: number;
+          max_monthly_emails: number;
+          pause_reason: string | null;
+          updated_at: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: GenericRelationship[];
+      };
+      platform_daily_services: {
+        Row: {
+          id: string;
+          name: string;
+          enabled: boolean;
+          enrolled_date: string | null;
+          created_at: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: GenericRelationship[];
+      };
+      platform_daily_runs: {
+        Row: {
+          check_date: string;
+          scheduled_at: string;
+          state: 'running' | 'completed' | 'failed' | 'overdue' | 'skipped';
+          lease_token: string | null;
+          lease_until: string | null;
+          attempts: number;
+          started_at: string;
+          finished_at: string | null;
+          summary_code: string | null;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: GenericRelationship[];
+      };
+      platform_daily_checks: {
+        Row: {
+          service_id: string;
+          check_date: string;
+          scheduled_at: string;
+          observed_at: string;
+          outcome: 'operational' | 'failed' | 'unknown' | 'maintenance';
+          reason_code: string | null;
+          http_code: number | null;
+          latency_ms: number | null;
+          attempt_count: number;
+          maintenance: boolean;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: GenericRelationship[];
+      };
+      platform_alert_state: {
+        Row: {
+          service_id: string;
+          last_state: 'unknown' | 'operational' | 'failed';
+          alert_open: boolean;
+          opened_date: string | null;
+          opened_at: string | null;
+          last_observed_date: string | null;
+          last_observed_at: string | null;
+          updated_at: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: GenericRelationship[];
+      };
+      platform_alert_outbox: {
+        Row: {
+          id: string;
+          service_id: string;
+          check_date: string;
+          transition: 'failure' | 'recovery';
+          channel: 'email';
+          recipient: 'alerts@webpulseanalytics.tech';
+          observed_at: string;
+          reason_code: string | null;
+          state: 'pending' | 'sending' | 'retry' | 'delivered' | 'failed' | 'review';
+          attempts: number;
+          last_attempt_at: string | null;
+          next_attempt: string;
+          lease_token: string | null;
+          lease_until: string | null;
+          outcome: 'accepted' | 'temporary' | 'rejected' | 'uncertain' | null;
+          provider_message_id: string | null;
+          created_at: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: GenericRelationship[];
+      };
       status_domains: {
         Row: { page_id: string; hostname: string; challenge: string; challenge_until: string; verified_until: string | null };
         Insert: never;
