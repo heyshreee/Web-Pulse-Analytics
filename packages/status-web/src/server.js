@@ -40,14 +40,19 @@ async function boundedJson(response) {
 
 // Every document, including a conditional read, requires a fresh authorized snapshot.
 // The browser has no API credentials or cross-origin dependency.
-export function gateway({ api = undefined, site, platform = undefined, custom = false, limit = 90 }) {
+export function gateway(options) {
+  return createServer({ maxHeaderSize: 8192, requestTimeout: 10000 }, handler(options));
+}
+
+export function handler({ api = undefined, site, platform = undefined, custom = false, limit = 90,
+  clientAddress = (req) => req.socket.remoteAddress }) {
   const upstream = api || !platform ? origin(api) : null,
     local = origin(site);
   if (custom && (local.protocol !== 'https:' || platform || !upstream || local.port))
     throw Error('Dedicated HTTPS origin required');
   const clients = new Map();
   let reset = 0;
-  return createServer({ maxHeaderSize: 8192, requestTimeout: 10000 }, async (req, res) => {
+  return async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader(
       'Content-Security-Policy',
@@ -76,7 +81,7 @@ export function gateway({ api = undefined, site, platform = undefined, custom = 
       req.url.length > 256
     )
       return fail(400);
-    const ip = req.socket.remoteAddress;
+    const ip = clientAddress(req);
     if (Date.now() >= reset) {
       clients.clear();
       reset = Date.now() + 60000;
@@ -145,7 +150,7 @@ export function gateway({ api = undefined, site, platform = undefined, custom = 
     };
     if (platform && (req.url === '/' || req.url === '/api/v1/platform/status')) {
       try {
-        const data = platform();
+        const data = await platform();
         if (req.url === '/') return document(data, '/');
         res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
         return res.end(JSON.stringify({ success: true, data }));
@@ -181,7 +186,7 @@ export function gateway({ api = undefined, site, platform = undefined, custom = 
     } catch {
       fail(503);
     }
-  });
+  };
 }
 if (import.meta.main) {
   const port = Number(process.env.PORT || 5180);

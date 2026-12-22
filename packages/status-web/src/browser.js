@@ -24,8 +24,10 @@ function showRange() {
     item.hidden = item.dataset.range !== range.value;
   });
 }
-range.onchange = showRange;
-showRange();
+if (range) {
+  range.onchange = showRange;
+  showRange();
+}
 window.addEventListener('pageshow', (event) => {
   if (event.persisted) location.reload();
 });

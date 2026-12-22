@@ -152,15 +152,15 @@ export function render(
 <main id="content"><section class="hero"><small>Service status</small><h1>${health(summary)}</h1>
 ${summary.stale ? '<p role="status">Stale observations · Current health is unconfirmed.</p>' : ''}
 <p>${summary.last_observation_at ? 'Last observed ' : ''}${time(summary.last_observation_at)}</p>
-<nav><a tabindex="0" href="#components">Services</a><a tabindex="0" href="#history">Uptime</a><a tabindex="0" href="#incidents">Incidents</a><a tabindex="0" href="#maintenance">Maintenance</a></nav></section>
+${summary.snapshotOnly ? '' : '<nav><a tabindex="0" href="#components">Services</a><a tabindex="0" href="#history">Uptime</a><a tabindex="0" href="#incidents">Incidents</a><a tabindex="0" href="#maintenance">Maintenance</a></nav>'}</section>
 ${subscriptions ? '<details class="signup"><summary>Subscribe to updates</summary><form id="subscription" data-slug="' + escape(summary.slug) + '"><label>Email address <input required maxlength="254" type="email" name="email" autocomplete="email"></label><p>Receive incident openings and recoveries after confirming by email. Unsubscribe at any time.</p><label><input type="checkbox" name="updates" checked> Progress updates and incident reviews</label><label><input type="checkbox" name="maintenance" checked> Maintenance announcements</label><button>Email me a confirmation link</button><p role="status"></p></form><script defer src="/consent.js"></script></details>' : ''}
 ${current.length ? '<section><h2>Active incidents</h2>' + entries(current) + '</section>' : ''}
 <section id="components"><h2>Services</h2>${components.items.map((c) => '<div class="service"><div><h3>' + escape(c.name) + '</h3><p>' + (c.stale ? 'Stale · ' : '') + time(c.last_observation_at) + '</p></div>' + health(c) + '</div>').join('') || '<p>No public services yet.</p>'}${next('components', components)}
 ${summary.coverage ? '<p>' + escape(summary.coverage) + '</p>' : ''}</section>
-<section id="history"><div class="row"><h2>Uptime</h2><select aria-label="History range" id="days"><option value="30">30 days</option><option value="60">60 days</option><option selected value="90">90 days</option></select></div>
+${summary.snapshotOnly ? '' : `<section id="history"><div class="row"><h2>Uptime</h2><select aria-label="History range" id="days"><option value="30">30 days</option><option value="60">60 days</option><option selected value="90">90 days</option></select></div>
 ${[30, 60, 90].map((days) => availability(history, days)).join('')}
 <div class="legend"><span>Available</span><span>Failures</span><span>No data</span></div></section>
 <section id="incidents"><h2>Incident history</h2>${entries(past) || '<p>No resolved incidents in this period.</p>'}${next('incidents', incidents)}</section>
-<section id="maintenance"><h2>Maintenance</h2>${entries(maintenance.items) || '<p>No published maintenance windows.</p>'}${next('maintenance', maintenance)}</section></main>
+<section id="maintenance"><h2>Maintenance</h2>${entries(maintenance.items) || '<p>No published maintenance windows.</p>'}${next('maintenance', maintenance)}</section>`}</main>
 <footer>Powered by WebPulse Status <a tabindex="0" href="#content">Back to top ↑</a></footer></body></html>`;
 }
