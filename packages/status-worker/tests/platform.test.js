@@ -11,7 +11,7 @@ import { journal, Invalid } from '../src/platform/journal.js';
 import { control, heartbeat } from '../src/platform/control.js';
 import { names, observe } from '../src/platform/observer.js';
 import { post } from '../src/platform/transport.js';
-import { platformReader } from '../../status-web/src/platform.js';
+import { hostedReader, platformReader } from '../../status-web/src/platform.js';
 
 const observer = 'a'.repeat(40),
   operator = 'b'.repeat(40);
@@ -30,11 +30,55 @@ const configure = (t) => {
     store.close();
     rmSync(dir, { recursive: true, force: true });
   });
-  return { settings, read, store };
+  return { settings, read, store, publicKey };
 };
 const sample = (observedAt, updates = {}) => ({
   observedAt,
   checks: { ...Object.fromEntries(Object.keys(names).map((k) => [k, 'operational'])), ...updates },
+});
+test('independent HTTPS publication retains signed incidents through replay, tampering and feed loss', async (t) => {
+  const { store, settings, publicKey } = configure(t);
+  const origin = 'https://snapshot.example.test';
+  assert.throws(() => hostedReader('http://snapshot.example.test', publicKey));
+  assert.throws(() => hostedReader(origin + '/other', publicKey));
+  assert.throws(() => hostedReader(origin, undefined));
+  assert.throws(() => hostedReader(origin, settings.privateKey));
+  let now = Date.now();
+  store.write('observer', sample(now), now);
+  const old = readFileSync(settings.snapshot, 'utf8');
+  store.write('alice', {
+    revision: 1, reason: 'Confirmed by operator', action: 'open', components: ['api'],
+    title: 'Service interrupted', severity: 'major_outage',
+  }, now);
+  const outage = readFileSync(settings.snapshot, 'utf8');
+  let body = outage;
+  const calls = [];
+  const get = async (url, options) => {
+    calls.push({ url: url.href, options });
+    if (!body) throw Error('offline');
+    return new Response(body, { headers: { 'Content-Type': 'application/json' } });
+  };
+  const read = hostedReader(origin, publicKey, get, () => now);
+  const [first, second] = await Promise.all([read(), read()]);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, origin + '/snapshot.json');
+  assert.equal(calls[0].options.redirect, 'error');
+  assert.equal(calls[0].options.credentials, 'omit');
+  assert.equal(first.summary.status, 'major_outage');
+  assert.equal(second.incidents.items[0].title, 'Service interrupted');
+  const forged = JSON.parse(outage);
+  forged.value = JSON.stringify({ ...JSON.parse(forged.value), revision: 3, incidents: [] });
+  for (body of [old, JSON.stringify(forged), 'x'.repeat(1048577), '']) {
+    now += 60000;
+    const view = await read();
+    assert.equal(view.revision, 2);
+    assert.equal(view.summary.status, 'major_outage');
+    assert.equal(view.incidents.items[0].title, 'Service interrupted');
+  }
+  assert.equal(calls.length, 5);
+  assert.equal((await read()).summary.stale, true);
+  const cold = hostedReader(origin, publicKey, get, () => now);
+  assert.equal((await cold()).summary.status, 'unknown');
 });
 test('manual incidents affect only their components and preserve stronger observations', (t) => {
   const { store, read } = configure(t);
