@@ -4301,3 +4301,537 @@ REVOKE ALL ON FUNCTION public.list_organizations(uuid),
   public.manage_organization(uuid,text,uuid,text,text,text,uuid,uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.list_organizations(uuid),
   public.manage_organization(uuid,text,uuid,text,text,text,uuid,uuid) TO service_role;
+
+-- WebPulse Status foundation
+
+-- 20261222060000_status_pages.sql
+-- Cloud only. Parent ownership is immutable. Archived slugs remain reserved.
+CREATE TABLE IF NOT EXISTS public.status_pages (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  organization_id uuid NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
+  name text NOT NULL CHECK (char_length(btrim(name)) BETWEEN 1 AND 100),
+  slug text NOT NULL UNIQUE CHECK (slug ~ '^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$'
+    AND slug NOT IN ('webpulse','platform','api','status','admin','www','app','beta','cdn','docs','p')),
+  color text CHECK (color ~ '^#[a-fA-F0-9]{6}$'),
+  published boolean NOT NULL DEFAULT false,
+  revision bigint NOT NULL DEFAULT 1,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  archived_at timestamptz,
+  CHECK (archived_at IS NULL OR NOT published)
+);
+CREATE INDEX IF NOT EXISTS status_pages_org_idx ON public.status_pages(organization_id, created_at, id)
+  WHERE archived_at IS NULL;
+
+CREATE TABLE IF NOT EXISTS public.status_components (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  page_id uuid NOT NULL REFERENCES public.status_pages(id) ON DELETE CASCADE,
+  name text NOT NULL CHECK (char_length(btrim(name)) BETWEEN 1 AND 100),
+  position integer NOT NULL DEFAULT 0 CHECK (position BETWEEN 0 AND 10000),
+  visible boolean NOT NULL DEFAULT false,
+  UNIQUE (page_id, id)
+);
+CREATE INDEX IF NOT EXISTS status_components_order_idx ON public.status_components(page_id,position,id);
+
+-- Use the same lock as manage_organization, then re-read membership in a new
+-- statement. Resolve child requests from their stored parent, never a body ID.
+CREATE OR REPLACE FUNCTION public.status_access(p_actor uuid, p_org uuid, p_page uuid, p_manager boolean)
+RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $$
+DECLARE
+  org uuid := p_org;
+  owner_user uuid;
+  actor_role text;
+  policy jsonb;
+BEGIN
+  IF p_page IS NOT NULL THEN
+    SELECT organization_id INTO org FROM public.status_pages WHERE id=p_page;
+  END IF;
+  SELECT owner_id INTO owner_user FROM public.organizations WHERE id=org FOR UPDATE;
+  IF NOT FOUND THEN RAISE SQLSTATE 'PT404'; END IF;
+  SELECT role INTO actor_role FROM public.organization_members
+    WHERE organization_id=org AND user_id=p_actor AND status='active';
+  IF NOT FOUND OR (actor_role='owner' AND owner_user<>p_actor) THEN RAISE SQLSTATE 'PT404'; END IF;
+  IF p_page IS NOT NULL THEN
+    PERFORM 1 FROM public.status_pages WHERE id=p_page AND organization_id=org AND archived_at IS NULL FOR UPDATE;
+    IF NOT FOUND THEN RAISE SQLSTATE 'PT404'; END IF;
+  END IF;
+  IF p_manager AND actor_role NOT IN ('owner','admin') THEN RAISE SQLSTATE 'PT403'; END IF;
+  SELECT custom_limits INTO policy FROM public.users WHERE id=owner_user;
+  IF policy #> '{features,status_pages}' IS DISTINCT FROM 'true'::jsonb THEN RAISE SQLSTATE 'PT403'; END IF;
+  RETURN policy->'status';
+END;
+$$;
+
+-- Audit only server-derived IDs and fixed action names. No request metadata.
+CREATE OR REPLACE FUNCTION public.status_record(p_actor uuid,p_page uuid,p_action text,p_target uuid)
+RETURNS void LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $$
+BEGIN
+  UPDATE public.status_pages SET revision=revision+1 WHERE id=p_page;
+  INSERT INTO public.audit_logs(user_id,action,target,metadata)
+    VALUES (p_actor,'status.'||p_action,p_target::text,jsonb_build_object('page_id',p_page));
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.status_pages_api(p_actor uuid,p_action text,p_id uuid,p_data jsonb)
+RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $$
+DECLARE
+  org uuid;
+  page uuid;
+  policy jsonb;
+  result jsonb;
+  target uuid;
+BEGIN
+  IF p_action IN ('page.list','page.create') THEN
+    org := (p_data->>'organizationId')::uuid;
+  ELSIF p_action IN ('component.get','component.edit','component.delete') THEN
+    SELECT page_id INTO page FROM public.status_components WHERE id=p_id;
+  ELSE
+    page := p_id;
+  END IF;
+  policy := public.status_access(p_actor,org,page,p_action NOT IN ('page.list','page.get','component.list','component.get'));
+  CASE p_action
+    WHEN 'page.list' THEN
+      RETURN (SELECT coalesce(jsonb_agg(to_jsonb(p) ORDER BY created_at,id),'[]')
+        FROM public.status_pages p WHERE organization_id=org AND archived_at IS NULL);
+    WHEN 'page.get' THEN
+      RETURN (SELECT to_jsonb(p) FROM public.status_pages p WHERE id=page);
+    WHEN 'page.create' THEN
+      IF jsonb_typeof(policy->'pages') IS DISTINCT FROM 'number'
+        OR (SELECT count(*) FROM public.status_pages WHERE organization_id=org AND archived_at IS NULL)
+          >= (policy->>'pages')::integer THEN RAISE SQLSTATE 'PT409'; END IF;
+      INSERT INTO public.status_pages(organization_id,name,slug,color)
+        VALUES(org,p_data->>'name',p_data->>'slug',p_data->>'color') RETURNING id INTO page;
+    WHEN 'page.edit' THEN
+      UPDATE public.status_pages SET name=coalesce(p_data->>'name',name),
+        slug=coalesce(p_data->>'slug',slug),color=coalesce(p_data->>'color',color) WHERE id=page;
+    WHEN 'page.publish','page.unpublish','page.archive' THEN
+      UPDATE public.status_pages SET published=p_action='page.publish',
+        archived_at=CASE WHEN p_action='page.archive' THEN now() END WHERE id=page;
+    WHEN 'component.list' THEN
+      RETURN (SELECT coalesce(jsonb_agg(to_jsonb(c) ORDER BY position,id),'[]')
+        FROM public.status_components c WHERE page_id=page);
+    WHEN 'component.get' THEN
+      SELECT to_jsonb(c) INTO result FROM public.status_components c WHERE id=p_id AND page_id=page;
+      IF NOT FOUND THEN RAISE SQLSTATE 'PT404'; END IF;
+      RETURN result;
+    WHEN 'component.create' THEN
+      INSERT INTO public.status_components AS c(page_id,name,position,visible)
+        VALUES(page,p_data->>'name',coalesce((p_data->>'position')::integer,0),
+          coalesce((p_data->>'visible')::boolean,false)) RETURNING id,to_jsonb(c) INTO target,result;
+    WHEN 'component.edit' THEN
+      UPDATE public.status_components AS c SET name=coalesce(p_data->>'name',name),
+        position=coalesce((p_data->>'position')::integer,position),visible=coalesce((p_data->>'visible')::boolean,visible)
+        WHERE id=p_id AND page_id=page RETURNING id,to_jsonb(c) INTO target,result;
+      IF NOT FOUND THEN RAISE SQLSTATE 'PT404'; END IF;
+    WHEN 'component.delete' THEN
+      DELETE FROM public.status_components WHERE id=p_id AND page_id=page RETURNING id INTO target;
+      IF NOT FOUND THEN RAISE SQLSTATE 'PT404'; END IF;
+      result := jsonb_build_object('id',target);
+    ELSE RAISE SQLSTATE 'PT400';
+  END CASE;
+  PERFORM public.status_record(p_actor,page,p_action,coalesce(target,page));
+  RETURN coalesce(result,(SELECT to_jsonb(p) FROM public.status_pages p WHERE id=page));
+END;
+$$;
+
+DO $policies$
+DECLARE tab text;
+BEGIN
+  FOREACH tab IN ARRAY ARRAY['status_pages','status_components'] LOOP
+    EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY',tab);
+    EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC, anon, authenticated, service_role',tab);
+    EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO service_role',tab);
+    EXECUTE format('DROP POLICY IF EXISTS api_only ON public.%I',tab);
+    EXECUTE format('CREATE POLICY api_only ON public.%I FOR ALL TO service_role USING (true) WITH CHECK (true)',tab);
+  END LOOP;
+END;
+$policies$;
+
+REVOKE ALL ON FUNCTION public.status_access(uuid,uuid,uuid,boolean),
+  public.status_record(uuid,uuid,text,uuid),
+  public.status_pages_api(uuid,text,uuid,jsonb) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.status_access(uuid,uuid,uuid,boolean),
+  public.status_record(uuid,uuid,text,uuid),
+  public.status_pages_api(uuid,text,uuid,jsonb) TO service_role;
+
+-- 20261222060100_status_monitors.sql
+-- Configuration only. No client can set verification or enable a probe.
+CREATE TABLE IF NOT EXISTS public.status_monitors (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  page_id uuid NOT NULL REFERENCES public.status_pages(id) ON DELETE CASCADE,
+  component_id uuid NOT NULL,
+  FOREIGN KEY (page_id,component_id) REFERENCES public.status_components(page_id,id) DEFERRABLE INITIALLY DEFERRED,
+  target_url text NOT NULL CHECK (length(target_url) <= 2048 AND target_url ~ '^https?://[a-z0-9.-]+/[^?#]*$'),
+  interval_seconds integer NOT NULL CHECK (interval_seconds IN (30,60,300)),
+  expected_code integer NOT NULL DEFAULT 200 CHECK (expected_code BETWEEN 100 AND 599),
+  timeout_ms integer NOT NULL DEFAULT 5000 CHECK (timeout_ms BETWEEN 500 AND 10000),
+  version integer NOT NULL DEFAULT 1,
+  challenge uuid NOT NULL DEFAULT gen_random_uuid(),
+  challenge_expires_at timestamptz NOT NULL DEFAULT now()+interval '1 hour',
+  verified_until timestamptz,
+  enabled boolean NOT NULL DEFAULT false CHECK (NOT enabled)
+);
+CREATE INDEX IF NOT EXISTS status_monitors_component_idx ON public.status_monitors(page_id,component_id);
+
+CREATE OR REPLACE FUNCTION public.status_monitors_api(p_actor uuid,p_action text,p_id uuid,p_data jsonb)
+RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $$
+DECLARE
+  page uuid;
+  component uuid;
+  org uuid;
+  policy jsonb;
+  monitor public.status_monitors;
+  changed boolean;
+  cadence integer;
+BEGIN
+  IF p_action='monitor.list' THEN
+    page := p_id;
+  ELSIF p_action='monitor.create' THEN
+    component := (p_data->>'componentId')::uuid;
+    SELECT page_id INTO page FROM public.status_components WHERE id=component;
+  ELSE
+    SELECT page_id INTO page FROM public.status_monitors WHERE id=p_id;
+  END IF;
+  policy := public.status_access(p_actor,NULL,page,true);
+  SELECT organization_id INTO org FROM public.status_pages WHERE id=page;
+  IF p_action='monitor.list' THEN
+    RETURN (SELECT coalesce(jsonb_agg(to_jsonb(m) ORDER BY id),'[]') FROM public.status_monitors m WHERE page_id=page);
+  END IF;
+  IF p_action<>'monitor.create' THEN
+    SELECT * INTO monitor FROM public.status_monitors WHERE page_id=page AND id=p_id;
+    IF NOT FOUND THEN RAISE SQLSTATE 'PT404'; END IF;
+  END IF;
+  IF p_action IN ('monitor.create','monitor.edit') THEN
+    cadence := coalesce((p_data->>'intervalSeconds')::integer,monitor.interval_seconds);
+    IF jsonb_typeof(policy->'minInterval') IS DISTINCT FROM 'number'
+       OR (policy->>'minInterval')::integer NOT IN (30,60,300)
+       OR cadence < (policy->>'minInterval')::integer THEN RAISE SQLSTATE 'PT403'; END IF;
+  END IF;
+  CASE p_action
+    WHEN 'monitor.get' THEN RETURN to_jsonb(monitor);
+    WHEN 'monitor.create' THEN
+      PERFORM 1 FROM public.status_components WHERE id=component AND page_id=page;
+      IF NOT FOUND THEN RAISE SQLSTATE 'PT404'; END IF;
+      IF jsonb_typeof(policy->'monitors') IS DISTINCT FROM 'number'
+        OR (SELECT count(*) FROM public.status_monitors m JOIN public.status_pages p ON p.id=m.page_id
+          WHERE p.organization_id=org AND p.archived_at IS NULL) >= (policy->>'monitors')::integer
+        THEN RAISE SQLSTATE 'PT409'; END IF;
+      INSERT INTO public.status_monitors(page_id,component_id,target_url,interval_seconds,expected_code,timeout_ms)
+        VALUES(page,component,p_data->>'targetUrl',cadence,coalesce((p_data->>'expectedCode')::integer,200),
+          coalesce((p_data->>'timeoutMs')::integer,5000)) RETURNING * INTO monitor;
+    WHEN 'monitor.edit','monitor.challenge' THEN
+      changed := p_action='monitor.challenge' OR
+        (p_data ? 'targetUrl' AND p_data->>'targetUrl'<>monitor.target_url);
+      UPDATE public.status_monitors SET
+        target_url=coalesce(p_data->>'targetUrl',target_url),
+        interval_seconds=coalesce(cadence,interval_seconds),
+        expected_code=coalesce((p_data->>'expectedCode')::integer,expected_code),
+        timeout_ms=coalesce((p_data->>'timeoutMs')::integer,timeout_ms),
+        version=version+1, enabled=false,
+        challenge=CASE WHEN changed THEN gen_random_uuid() ELSE challenge END,
+        challenge_expires_at=CASE WHEN changed THEN now()+interval '1 hour' ELSE challenge_expires_at END,
+        verified_until=CASE WHEN changed THEN NULL ELSE verified_until END
+        WHERE id=p_id RETURNING * INTO monitor;
+    WHEN 'monitor.delete' THEN DELETE FROM public.status_monitors WHERE id=p_id;
+    ELSE RAISE SQLSTATE 'PT400';
+  END CASE;
+  PERFORM public.status_record(p_actor,page,p_action,monitor.id);
+  IF p_action='monitor.delete' THEN RETURN jsonb_build_object('id',monitor.id); END IF;
+  RETURN to_jsonb(monitor);
+END;
+$$;
+
+DO $policies$
+DECLARE tab text;
+BEGIN
+  FOREACH tab IN ARRAY ARRAY['status_monitors'] LOOP
+    EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY',tab);
+    EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC, anon, authenticated, service_role',tab);
+    EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO service_role',tab);
+    EXECUTE format('DROP POLICY IF EXISTS api_only ON public.%I',tab);
+    EXECUTE format('CREATE POLICY api_only ON public.%I FOR ALL TO service_role USING (true) WITH CHECK (true)',tab);
+  END LOOP;
+END;
+$policies$;
+
+REVOKE ALL ON FUNCTION public.status_monitors_api(uuid,text,uuid,jsonb) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.status_monitors_api(uuid,text,uuid,jsonb) TO service_role;
+
+-- 20261222060200_status_operations.sql
+CREATE TABLE IF NOT EXISTS public.status_incidents (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  page_id uuid NOT NULL REFERENCES public.status_pages(id) ON DELETE CASCADE,
+  title text NOT NULL CHECK (length(btrim(title)) BETWEEN 1 AND 160),
+  severity text NOT NULL CHECK (severity IN ('minor','major','critical')),
+  state text NOT NULL DEFAULT 'investigating' CHECK (state IN ('investigating','identified','monitoring','resolved')),
+  visible boolean NOT NULL DEFAULT false,
+  started_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  resolved_at timestamptz,
+  CHECK ((state='resolved') = (resolved_at IS NOT NULL) AND (resolved_at IS NULL OR resolved_at>=started_at)),
+  UNIQUE(page_id,id)
+);
+CREATE INDEX IF NOT EXISTS status_incidents_timeline_idx ON public.status_incidents(page_id,started_at,id);
+CREATE INDEX IF NOT EXISTS status_incidents_state_idx ON public.status_incidents(page_id,state);
+
+CREATE TABLE IF NOT EXISTS public.status_incident_updates (
+  incident_id uuid NOT NULL REFERENCES public.status_incidents(id) ON DELETE CASCADE,
+  sequence integer NOT NULL CHECK (sequence>0),
+  message text CHECK (length(btrim(message)) BETWEEN 1 AND 2000),
+  internal_note text CHECK (length(btrim(internal_note)) BETWEEN 1 AND 2000),
+  visible boolean NOT NULL DEFAULT false,
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  CHECK (message IS NOT NULL OR (NOT visible AND internal_note IS NOT NULL)),
+  PRIMARY KEY(incident_id,sequence)
+);
+
+CREATE TABLE IF NOT EXISTS public.status_maintenance (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  page_id uuid NOT NULL REFERENCES public.status_pages(id) ON DELETE CASCADE,
+  title text NOT NULL CHECK (length(btrim(title)) BETWEEN 1 AND 160),
+  starts_at timestamptz NOT NULL,
+  ends_at timestamptz NOT NULL,
+  visible boolean NOT NULL DEFAULT false,
+  CHECK (ends_at>starts_at),
+  UNIQUE(page_id,id)
+);
+CREATE INDEX IF NOT EXISTS status_maintenance_timeline_idx ON public.status_maintenance(page_id,starts_at,id);
+
+-- A referenced component cannot be removed to accidentally disclose a hidden event.
+CREATE TABLE IF NOT EXISTS public.status_incident_components (
+  page_id uuid NOT NULL,
+  incident_id uuid NOT NULL,
+  component_id uuid NOT NULL,
+  PRIMARY KEY(incident_id,component_id),
+  FOREIGN KEY(page_id,incident_id) REFERENCES public.status_incidents(page_id,id) ON DELETE CASCADE,
+  FOREIGN KEY(page_id,component_id) REFERENCES public.status_components(page_id,id) DEFERRABLE INITIALLY DEFERRED
+);
+CREATE TABLE IF NOT EXISTS public.status_maintenance_components (
+  page_id uuid NOT NULL,
+  maintenance_id uuid NOT NULL,
+  component_id uuid NOT NULL,
+  PRIMARY KEY(maintenance_id,component_id),
+  FOREIGN KEY(page_id,maintenance_id) REFERENCES public.status_maintenance(page_id,id) ON DELETE CASCADE,
+  FOREIGN KEY(page_id,component_id) REFERENCES public.status_components(page_id,id) DEFERRABLE INITIALLY DEFERRED
+);
+CREATE INDEX IF NOT EXISTS status_incident_component_idx ON public.status_incident_components(page_id,component_id);
+CREATE INDEX IF NOT EXISTS status_maintenance_component_idx ON public.status_maintenance_components(page_id,component_id);
+
+CREATE OR REPLACE FUNCTION public.status_operations_api(p_actor uuid,p_action text,p_id uuid,p_data jsonb)
+RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $$
+DECLARE
+  page uuid;
+  target uuid := p_id;
+  incident public.status_incidents;
+  maintenance public.status_maintenance;
+  entry public.status_incident_updates;
+  components uuid[];
+  next_state text := p_data->>'state';
+  states text[] := ARRAY['investigating','identified','monitoring','resolved'];
+  result jsonb;
+BEGIN
+  IF p_action='incident.create' THEN
+    page := (p_data->>'pageId')::uuid;
+  ELSIF p_action IN ('incident.list','maintenance.list','maintenance.create') THEN
+    page := p_id;
+  ELSIF p_action IN ('maintenance.edit','maintenance.delete') THEN
+    SELECT page_id INTO page FROM public.status_maintenance WHERE id=p_id;
+  ELSE
+    SELECT page_id INTO page FROM public.status_incidents WHERE id=p_id;
+  END IF;
+  PERFORM public.status_access(p_actor,NULL,page,true);
+  IF p_data ? 'componentIds' THEN
+    components := ARRAY(SELECT jsonb_array_elements_text(p_data->'componentIds')::uuid);
+    IF cardinality(components) NOT BETWEEN 1 AND 50 OR cardinality(components) <>
+      (SELECT count(*) FROM public.status_components WHERE page_id=page AND id=ANY(components))
+      THEN RAISE SQLSTATE 'PT400'; END IF;
+  END IF;
+
+  CASE p_action
+    WHEN 'incident.list' THEN
+      RETURN (SELECT coalesce(jsonb_agg(to_jsonb(i) ORDER BY started_at DESC,id DESC),'[]')
+        FROM public.status_incidents i WHERE page_id=page);
+    WHEN 'incident.create' THEN
+      INSERT INTO public.status_incidents(page_id,title,severity,visible)
+        VALUES(page,p_data->>'title',p_data->>'severity',coalesce((p_data->>'visible')::boolean,false))
+        RETURNING * INTO incident;
+      target := incident.id;
+    WHEN 'incident.get','incident.edit','update.create' THEN
+      SELECT * INTO incident FROM public.status_incidents WHERE id=p_id AND page_id=page;
+      IF NOT FOUND THEN RAISE SQLSTATE 'PT404'; END IF;
+      IF p_action='incident.edit' THEN
+        IF next_state IS NOT NULL AND array_position(states,next_state)
+          IS DISTINCT FROM array_position(states,incident.state)+1 THEN RAISE SQLSTATE 'PT409'; END IF;
+        UPDATE public.status_incidents SET
+          title=coalesce(p_data->>'title',title), severity=coalesce(p_data->>'severity',severity),
+          visible=coalesce((p_data->>'visible')::boolean,visible), state=coalesce(next_state,state),
+          resolved_at=CASE WHEN next_state='resolved' THEN clock_timestamp() ELSE resolved_at END
+          WHERE id=p_id RETURNING * INTO incident;
+      ELSIF p_action='update.create' THEN
+        INSERT INTO public.status_incident_updates(incident_id,sequence,message,internal_note,visible)
+          SELECT p_id,coalesce(max(sequence),0)+1,p_data->>'message',p_data->>'internalNote',
+            coalesce((p_data->>'visible')::boolean,false)
+          FROM public.status_incident_updates WHERE incident_id=p_id RETURNING * INTO entry;
+        result := to_jsonb(entry);
+      END IF;
+    WHEN 'maintenance.list' THEN
+      RETURN (SELECT coalesce(jsonb_agg(to_jsonb(m) || jsonb_build_object('component_ids',
+        ARRAY(SELECT component_id FROM public.status_maintenance_components WHERE maintenance_id=m.id ORDER BY component_id))
+        ORDER BY starts_at DESC,id DESC),'[]') FROM public.status_maintenance m WHERE page_id=page);
+    WHEN 'maintenance.create' THEN
+      INSERT INTO public.status_maintenance(page_id,title,starts_at,ends_at,visible)
+        VALUES(page,p_data->>'title',(p_data->>'startsAt')::timestamptz,(p_data->>'endsAt')::timestamptz,
+          coalesce((p_data->>'visible')::boolean,false)) RETURNING * INTO maintenance;
+      target := maintenance.id;
+    WHEN 'maintenance.edit' THEN
+      UPDATE public.status_maintenance SET title=coalesce(p_data->>'title',title),
+        starts_at=coalesce((p_data->>'startsAt')::timestamptz,starts_at),
+        ends_at=coalesce((p_data->>'endsAt')::timestamptz,ends_at),
+        visible=coalesce((p_data->>'visible')::boolean,visible)
+        WHERE id=p_id AND page_id=page RETURNING * INTO maintenance;
+      IF NOT FOUND THEN RAISE SQLSTATE 'PT404'; END IF;
+    WHEN 'maintenance.delete' THEN
+      DELETE FROM public.status_maintenance WHERE id=p_id AND page_id=page;
+      IF NOT FOUND THEN RAISE SQLSTATE 'PT404'; END IF;
+      result := jsonb_build_object('id',target);
+    ELSE RAISE SQLSTATE 'PT400';
+  END CASE;
+  IF p_action IN ('incident.create','maintenance.create') AND components IS NULL THEN RAISE SQLSTATE 'PT400'; END IF;
+  IF result IS NULL AND incident.id IS NOT NULL THEN
+    IF components IS NOT NULL THEN
+      DELETE FROM public.status_incident_components WHERE incident_id=target;
+      INSERT INTO public.status_incident_components SELECT page,target,unnest(components);
+    END IF;
+    result := to_jsonb(incident) || jsonb_build_object('component_ids',
+      ARRAY(SELECT component_id FROM public.status_incident_components WHERE incident_id=target ORDER BY component_id),
+      'updates',(SELECT coalesce(jsonb_agg(to_jsonb(u) ORDER BY sequence),'[]')
+        FROM public.status_incident_updates u WHERE incident_id=target));
+  ELSIF result IS NULL THEN
+    IF components IS NOT NULL THEN
+      DELETE FROM public.status_maintenance_components WHERE maintenance_id=target;
+      INSERT INTO public.status_maintenance_components SELECT page,target,unnest(components);
+    END IF;
+    result := to_jsonb(maintenance) || jsonb_build_object('component_ids',
+      ARRAY(SELECT component_id FROM public.status_maintenance_components WHERE maintenance_id=target ORDER BY component_id));
+  END IF;
+  IF p_action<>'incident.get' THEN PERFORM public.status_record(p_actor,page,p_action,target); END IF;
+  RETURN result;
+END;
+$$;
+
+DO $policies$
+DECLARE tab text;
+BEGIN
+  FOREACH tab IN ARRAY ARRAY['status_incidents','status_incident_updates','status_maintenance','status_incident_components','status_maintenance_components'] LOOP
+    EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY',tab);
+    EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC, anon, authenticated, service_role',tab);
+    EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO service_role',tab);
+    EXECUTE format('DROP POLICY IF EXISTS api_only ON public.%I',tab);
+    EXECUTE format('CREATE POLICY api_only ON public.%I FOR ALL TO service_role USING (true) WITH CHECK (true)',tab);
+  END LOOP;
+END;
+$policies$;
+
+REVOKE ALL ON FUNCTION public.status_operations_api(uuid,text,uuid,jsonb) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.status_operations_api(uuid,text,uuid,jsonb) TO service_role;
+
+-- 20261222060300_status_publication.sql
+CREATE OR REPLACE FUNCTION public.status_event_visible(p_incident uuid,p_maintenance uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY INVOKER SET search_path = '' AS $$
+  SELECT coalesce(bool_and(c.visible),false) FROM public.status_components c
+    JOIN (
+      SELECT component_id FROM public.status_incident_components WHERE incident_id=p_incident
+      UNION ALL
+      SELECT component_id FROM public.status_maintenance_components WHERE maintenance_id=p_maintenance
+    ) links ON c.id=links.component_id;
+$$;
+
+-- Read one statement snapshot. Never return raw rows or the private revision:
+-- changes to hidden components and notes must not alter the public ETag.
+CREATE OR REPLACE FUNCTION public.status_public_api(p_slug text,p_section text,p_limit integer,p_cursor uuid)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path = '' AS $$
+DECLARE
+  page public.status_pages;
+  items jsonb;
+  anchor_time timestamptz;
+  anchor_position integer;
+  overall text;
+BEGIN
+  SELECT p.* INTO page FROM public.status_pages p
+    JOIN public.organizations o ON o.id=p.organization_id JOIN public.users u ON u.id=o.owner_id
+    WHERE p.slug=p_slug AND p.published AND p.archived_at IS NULL
+      AND u.custom_limits #> '{features,status_pages}'='true'::jsonb;
+  IF NOT FOUND THEN RAISE SQLSTATE 'PT404'; END IF;
+  IF p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 100 THEN RAISE SQLSTATE 'PT400'; END IF;
+
+  IF p_section='summary' THEN
+    SELECT CASE max(level)
+      WHEN 4 THEN 'major_outage' WHEN 3 THEN 'partial_outage' WHEN 2 THEN 'degraded'
+      WHEN 1 THEN 'maintenance' ELSE 'unknown' END INTO overall
+    FROM (
+      SELECT CASE i.severity WHEN 'critical' THEN 4 WHEN 'major' THEN 3 ELSE 2 END AS level
+        FROM public.status_incidents i WHERE i.page_id=page.id AND i.visible AND i.state<>'resolved'
+          AND public.status_event_visible(i.id,NULL)
+      UNION ALL
+      SELECT 1 FROM public.status_maintenance m WHERE m.page_id=page.id AND m.visible
+        AND m.starts_at<=now() AND now()<m.ends_at AND public.status_event_visible(NULL,m.id)
+    ) events;
+    RETURN jsonb_build_object('name',page.name,'slug',page.slug,'color',page.color,
+      'status',overall,'last_observation_at',NULL);
+  ELSIF p_section='history' THEN
+    RETURN jsonb_build_object('items','[]'::jsonb,'next_cursor',NULL);
+  ELSIF p_section='components' THEN
+    IF p_cursor IS NOT NULL THEN
+      SELECT position INTO anchor_position FROM public.status_components WHERE page_id=page.id AND id=p_cursor AND visible;
+      IF NOT FOUND THEN RAISE SQLSTATE 'PT400'; END IF;
+    END IF;
+    SELECT jsonb_agg(jsonb_build_object('id',c.id,'name',c.name) ORDER BY c.position,c.id) INTO items FROM (
+      SELECT id,name,position FROM public.status_components WHERE page_id=page.id AND visible
+        AND (p_cursor IS NULL OR (position,id)>(anchor_position,p_cursor))
+        ORDER BY position,id LIMIT p_limit+1
+    ) c;
+  ELSIF p_section='incidents' THEN
+    IF p_cursor IS NOT NULL THEN
+      SELECT started_at INTO anchor_time FROM public.status_incidents
+        WHERE id=p_cursor AND page_id=page.id AND visible AND public.status_event_visible(id,NULL)
+          AND (resolved_at IS NULL OR resolved_at >= now()-interval '90 days');
+      IF NOT FOUND THEN RAISE SQLSTATE 'PT400'; END IF;
+    END IF;
+    SELECT jsonb_agg(to_jsonb(event) ORDER BY started_at DESC,id DESC) INTO items FROM (
+      SELECT i.id,i.title,i.state,i.severity,i.started_at,i.resolved_at,
+        ARRAY(SELECT component_id FROM public.status_incident_components WHERE incident_id=i.id ORDER BY component_id) component_ids,
+        (SELECT coalesce(jsonb_agg(jsonb_build_object('message',u.message,'created_at',u.created_at) ORDER BY u.sequence),'[]')
+          FROM (SELECT sequence,message,created_at FROM public.status_incident_updates
+            WHERE incident_id=i.id AND visible ORDER BY sequence DESC LIMIT 100) u) updates
+      FROM public.status_incidents i WHERE i.page_id=page.id AND i.visible
+        AND (i.resolved_at IS NULL OR i.resolved_at >= now()-interval '90 days')
+        AND (p_cursor IS NULL OR (i.started_at,i.id)<(anchor_time,p_cursor))
+        AND public.status_event_visible(i.id,NULL)
+      ORDER BY i.started_at DESC,i.id DESC LIMIT p_limit+1
+    ) event;
+  ELSIF p_section='maintenance' THEN
+    IF p_cursor IS NOT NULL THEN
+      SELECT starts_at INTO anchor_time FROM public.status_maintenance
+        WHERE id=p_cursor AND page_id=page.id AND visible AND public.status_event_visible(NULL,id)
+          AND ends_at >= now()-interval '90 days' AND starts_at <= now()+interval '90 days';
+      IF NOT FOUND THEN RAISE SQLSTATE 'PT400'; END IF;
+    END IF;
+    SELECT jsonb_agg(to_jsonb(event) ORDER BY starts_at DESC,id DESC) INTO items FROM (
+      SELECT m.id,m.title,m.starts_at,m.ends_at,
+        ARRAY(SELECT component_id FROM public.status_maintenance_components WHERE maintenance_id=m.id ORDER BY component_id) component_ids
+      FROM public.status_maintenance m WHERE m.page_id=page.id AND m.visible
+        AND m.ends_at >= now()-interval '90 days' AND m.starts_at <= now()+interval '90 days'
+        AND (p_cursor IS NULL OR (m.starts_at,m.id)<(anchor_time,p_cursor))
+        AND public.status_event_visible(NULL,m.id)
+      ORDER BY m.starts_at DESC,m.id DESC LIMIT p_limit+1
+    ) event;
+  ELSE RAISE SQLSTATE 'PT400';
+  END IF;
+  items := coalesce(items,'[]');
+  RETURN jsonb_build_object('items',items-p_limit,
+    'next_cursor',CASE WHEN jsonb_array_length(items)>p_limit THEN items->(p_limit-1)->>'id' END);
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.status_event_visible(uuid,uuid),
+  public.status_public_api(text,text,integer,uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.status_event_visible(uuid,uuid),
+  public.status_public_api(text,text,integer,uuid) TO service_role;

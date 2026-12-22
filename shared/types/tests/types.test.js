@@ -85,6 +85,17 @@ test('index.d.ts exports domain and API types plus Database re-exports', () => {
   assert.match(indexDts, /export\s+type\s+\{[\s\S]*\bDatabase\b[\s\S]*\}\s+from\s+'\.\/database\.js'/);
 });
 
+test('Cloud status contracts match runtime table names and SQL operations', () => {
+  const declarations = readFileSync(resolve(pkgRoot, 'src/database.d.ts'), 'utf8');
+  const index = readFileSync(resolve(pkgRoot, 'src/index.d.ts'), 'utf8');
+  const names = SUPABASE_TABLE_NAMES.filter(table => table.startsWith('status_'));
+  assert.equal(names.length, 8);
+  for (const name of names) assert.ok(index.includes("'" + name + "'"));
+  for (const name of ['pages_api','monitors_api','operations_api','public_api','access','record','event_visible']) {
+    assert.ok(declarations.includes('status_' + name + ': {'), name);
+  }
+});
+
 test('tsconfig.json and check-types script validate cleanly', async () => {
   const tsconfig = JSON.parse(readFileSync(resolve(pkgRoot, 'tsconfig.json'), 'utf8'));
   assert.equal(tsconfig.compilerOptions.strict, true);

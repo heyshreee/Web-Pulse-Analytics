@@ -10,6 +10,16 @@ DECLARE
   op text;
 BEGIN
   IF to_regclass('public.payment_orders') IS NOT NULL THEN
+    tables := tables || ARRAY['organizations','organization_members','organization_projects'];
+    functions := functions || ARRAY['list_organizations','manage_organization'];
+    tables := tables || ARRAY['status_pages','status_components'];
+    functions := functions || ARRAY['status_access','status_record','status_pages_api'];
+    tables := tables || ARRAY['status_monitors'];
+    functions := functions || ARRAY['status_monitors_api'];
+    tables := tables || ARRAY['status_incidents','status_incident_updates','status_maintenance',
+      'status_incident_components','status_maintenance_components'];
+    functions := functions || ARRAY['status_operations_api'];
+    functions := functions || ARRAY['status_event_visible','status_public_api'];
     tables := tables || ARRAY['payments','payment_orders','capture_reconciliation','admin_offers','coupons','coupon_redemptions'];
     functions := functions || ARRAY['quote_checkout','coupon_has_capacity','apply_captured_payment_v2',
       'reconcile_capture','confirm_capture_refund','manage_promotion'];
