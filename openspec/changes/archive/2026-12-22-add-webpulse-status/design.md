@@ -2,7 +2,7 @@
 
 ## Context
 
-See the [audit](../../../docs/status/IMPLEMENTATION_AUDIT.md) for baseline evidence and the [architecture](../../../docs/status/ARCHITECTURE.md) for endpoints, permissions, data layout and release checks. The Cloud organization RPCs, privileged database client and separate API runtimes constrain this design. Existing process health cannot establish dependency health.
+See the [audit](../../../../docs/status/IMPLEMENTATION_AUDIT.md) for baseline evidence and the [architecture](../../../../docs/status/ARCHITECTURE.md) for endpoints, permissions, data layout and release checks. The Cloud organization RPCs, privileged database client and separate API runtimes constrain this design. Existing process health cannot establish dependency health.
 
 ## Goals / Non-Goals
 
@@ -37,7 +37,7 @@ No Community tenant model, shared dashboard code, auth or billing redesign, new 
 
 Phase 0 creates documentation only. Phase 1 first extends the disposable upgrade fixture through Cloud organizations, then adds page, monitor and operational records with policies and tests. Phase 2 adds leases, checks and aggregates. Phase 3 introduces each gated UI separately. Phase 4 provisions an independent reporting path only after infrastructure approval. Phase 5 adds consent and outbox storage before enabling delivery.
 
-Each phase requires its own review and recorded results. Rehearse both fresh and upgraded databases. For rollback, stop the affected writers, hide features and restore known-good versions while retaining additive data. Follow the [separate preview, production and rollback gates](../../../docs/status/ARCHITECTURE.md#verification-and-release-gates).
+Each phase requires its own review and recorded results. Rehearse both fresh and upgraded databases. For rollback, stop the affected writers, hide features and restore known-good versions while retaining additive data. Follow the [separate preview, production and rollback gates](../../../../docs/status/ARCHITECTURE.md#verification-and-release-gates).
 
 ## Open Questions
 

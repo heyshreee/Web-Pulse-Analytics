@@ -1,6 +1,12 @@
 # WebPulse platform status and outage runbook
 
-Phase 4 is implemented and tested locally. The proposed public origin is `https://status.webpulseanalytics.tech`. No hostname, hosting account, production credential, database grant or deployment has been provisioned. The [architecture](ARCHITECTURE.md) and [OpenSpec change](../../openspec/changes/add-webpulse-status/design.md) retain the infrastructure approval gates.
+Phase 4 is implemented and tested locally. The [architecture](ARCHITECTURE.md) and [OpenSpec change](../../openspec/changes/archive/2026-12-22-add-webpulse-status/design.md) retain the infrastructure approval gates.
+
+## Public hosting
+
+The `webpulse-status` Vercel project serves `https://status.webpulseanalytics.tech` from `packages/status-web`. Keep it disconnected from automatic Git deployments. Its CNAME is managed in Namify. Verify the recommended target in Vercel before any DNS change.
+
+The Functions entry point checks four fixed public endpoints on demand and reuses observations for at most one minute per instance. It omits historical metrics and incident claims. Check the root, assets and `/api/v1/platform/status` over HTTPS after promotion. Customer routes default off and require separate API and database activation. Keep the persistent observer, signed journal, operator controls and alerts on independent infrastructure. The local drill below tests that full path separately.
 
 ## Reproduce the local drill
 

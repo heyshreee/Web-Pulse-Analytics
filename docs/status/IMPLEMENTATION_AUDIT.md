@@ -2,7 +2,7 @@
 
 **22 December 2026 · Local baseline · No feature code or SQL applied**
 
-The repository has a usable Cloud organization model and separate API runtimes. Two gaps determine the design. The current health handlers cannot establish dependency readiness, and the primary database cannot be the sole store for a page reporting its own failure. See the [proposed architecture](ARCHITECTURE.md) for the two reporting paths and [OpenSpec roadmap](../../openspec/changes/add-webpulse-status/tasks.md) for phase boundaries.
+The repository has a usable Cloud organization model and separate API runtimes. Two gaps determine the design. The current health handlers cannot establish dependency readiness, and the primary database cannot be the sole store for a page reporting its own failure. See the [proposed architecture](ARCHITECTURE.md) for the two reporting paths and [OpenSpec roadmap](../../openspec/changes/archive/2026-12-22-add-webpulse-status/tasks.md) for phase boundaries.
 
 ## Evidence and scope
 

@@ -6,8 +6,8 @@ Visitor traffic cannot tell a customer whether their API works. WebPulse also ne
 
 ## What Changes
 
-- **Phase 0** records the [repository audit](../../../docs/status/IMPLEMENTATION_AUDIT.md), [architecture and release gates](../../../docs/status/ARCHITECTURE.md) and a local regression baseline.
-- **Phase 1** adds default-off Cloud organization management, publication controls, incident and maintenance APIs and a restricted public read model. All persistence changes are additive. See the [local implementation report](../../../docs/status/PHASE_1.md).
+- **Phase 0** records the [repository audit](../../../../docs/status/IMPLEMENTATION_AUDIT.md), [architecture and release gates](../../../../docs/status/ARCHITECTURE.md) and a local regression baseline.
+- **Phase 1** adds default-off Cloud organization management, publication controls, incident and maintenance APIs and a restricted public read model. All persistence changes are additive. See the [local implementation report](../../../../docs/status/PHASE_1.md).
 - **Phase 2** introduces durable scheduling, authorized HTTP(S) checks, incident detection and historical availability in a separate worker.
 - **Phase 3** adds opt-in management in separately maintained dashboard surfaces and a standalone accessible public site for customer pages.
 - **Phase 4** serves WebPulse infrastructure health from independent observations and storage, with operator overrides and an independent alert path.

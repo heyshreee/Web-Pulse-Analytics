@@ -1,6 +1,6 @@
 # WebPulse Status • Proposed architecture
 
-**Phase 0 design for review** · [Audit and local baseline](IMPLEMENTATION_AUDIT.md) · [OpenSpec proposal](../../openspec/changes/add-webpulse-status/proposal.md)
+**Phase 0 design for review** · [Audit and local baseline](IMPLEMENTATION_AUDIT.md) · [OpenSpec proposal](../../openspec/changes/archive/2026-12-22-add-webpulse-status/proposal.md)
 
 WebPulse and its customers can share probe logic, state transitions and the public page renderer. They need independent operational paths. A first-time visitor must be able to read a new WebPulse outage update while the API, the primary database and the customer worker are offline.
 

@@ -1,10 +1,10 @@
 # Tasks
 
-Phases 0 through 5 are implemented locally. Distributed acceptance and release gates remain open. See the [Phase 1 verification report](../../../docs/status/PHASE_1.md), [worker runbook](../../../docs/status/PHASE_2.md), [customer pages verification guide](../../../docs/status/PHASE_3.md), [platform outage runbook](../../../docs/status/PHASE_4.md) and [delivery verification guide](../../../docs/status/PHASE_5.md). Record changed files, checks, failures, untested flows and remaining work at each exit. Stop on unresolved security or data-integrity defects. The [architecture](../../../docs/status/ARCHITECTURE.md) contains the proposed contracts and approval gates.
+Phases 0 through 5 are implemented locally. [Phases 6 through 10](../../../../docs/status/PHASES_6_10.md) record the distributed checks and isolated release rehearsals. See the [Phase 1 verification report](../../../../docs/status/PHASE_1.md), [worker runbook](../../../../docs/status/PHASE_2.md), [customer pages verification guide](../../../../docs/status/PHASE_3.md), [platform outage runbook](../../../../docs/status/PHASE_4.md) and [delivery verification guide](../../../../docs/status/PHASE_5.md). Record changed files, checks, failures, untested flows and remaining work at each exit. Stop on unresolved security or data-integrity defects. The [architecture](../../../../docs/status/ARCHITECTURE.md) contains the proposed contracts and approval gates.
 
 ## 0. Repository audit and architecture
 
-- [x] 0.1 Read repository instructions, check branch ancestry against remote heads and create a dedicated branch. Record verified SHAs and starting conditions in [the audit](../../../docs/status/IMPLEMENTATION_AUDIT.md).
+- [x] 0.1 Read repository instructions, check branch ancestry against remote heads and create a dedicated branch. Record verified SHAs and starting conditions in [the audit](../../../../docs/status/IMPLEMENTATION_AUDIT.md).
 - [x] 0.2 Trace Cloud organization roles, project access, sessions, RLS, migrations, API runtimes, dashboard contracts and release workflows. Verify findings against source paths cited in the audit.
 - [x] 0.3 Establish the clean development baseline. Record local lint, type checks, tests, builds, browser smoke results, limitations and warnings in the audit.
 - [x] 0.4 Design the API, migration sequence, safe monitoring, independent outage path and release controls. Verify the architecture covers both products and lists separate preview, production and rollback gates.
