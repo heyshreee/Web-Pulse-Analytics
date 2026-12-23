@@ -30,6 +30,7 @@ test('daily history caches reads, sanitizes output, and falls back gracefully on
         next_scheduled_at: '2027-01-01T18:30:00Z',
         internal_secret: 'must-strip',
         services: [
+          { id: 'v2', name: 'Beta dashboard', days: [{ status: 'failed' }] },
           {
             id: 'api',
             name: 'API',
@@ -57,6 +58,7 @@ test('daily history caches reads, sanitizes output, and falls back gracefully on
   assert.equal(calls, 1);
   assert.equal(first, cached);
   assert.equal(first.available, true);
+  assert.deepEqual(first.services.map(service => service.id), ['api']);
   assert.equal(first.stale, false);
   assert.doesNotMatch(JSON.stringify(first), /must-strip|nope|"body"/);
 

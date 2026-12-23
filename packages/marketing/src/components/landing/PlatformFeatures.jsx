@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import ReportGallery from './ReportGallery';
 
 const MANIFESTO_TOKENS = [
   { text: 'Most', accent: false },
@@ -53,7 +52,7 @@ export default function PlatformFeatures() {
   return (
     <section id="features" className="py-20 sm:py-28 bg-[#050505]">
       <div className="mkt-container">
-        <div ref={manifestoRef} className="pb-16 lg:pb-20">
+        <div ref={manifestoRef}>
           <p className="max-w-3xl text-2xl font-medium leading-[1.35] tracking-[-0.02em] lg:text-[2rem]">
             {MANIFESTO_TOKENS.map((tok, i) => {
               const lit = i < litCount;
@@ -70,8 +69,6 @@ export default function PlatformFeatures() {
             })}
           </p>
         </div>
-
-        <ReportGallery />
       </div>
     </section>
   );

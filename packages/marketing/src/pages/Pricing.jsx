@@ -56,7 +56,6 @@ const comparisonGroups = [
     label: 'Platform access',
     rows: [
       featureRow('V1 Stable access', 'yes'),
-      featureRow('V2 Beta access', 'no', 'no', 'yes', 'yes', 'Configurable'),
       featureRow('Alpha access', 'no', 'no', 'no', 'Invitation', 'Explicitly granted'),
       featureRow('Custom dashboards', 'no', 'no', 'Basic', 'yes', 'yes'),
     ],
@@ -339,8 +338,8 @@ export default function Pricing() {
                           icon: Users,
                         },
                         {
-                          title: 'Configurable Beta & Alpha access',
-                          desc: 'Early access to V2 Beta capabilities and opted-in experimental pipelines.',
+                          title: 'Configurable Alpha access',
+                          desc: 'Opt in to experimental Alpha features.',
                           icon: Shield,
                         },
                         {

@@ -27,7 +27,6 @@ function healthyFixture(url) {
     'www.webpulseanalytics.tech': 'WebPulse Analytics - Understand your traffic, not your users',
     'www.docs.webpulseanalytics.tech': 'WebPulse Analytics - Understand your traffic, not your users',
     'app.webpulseanalytics.tech': 'WebPulse — Real-time web analytics',
-    'beta.webpulseanalytics.tech': 'WebPulse (Beta) — Real-time web analytics',
   };
   return new Response(`<title>${titleMap[new URL(url).hostname]}</title><div id="root"></div>`, {
     headers: { 'content-type': 'text/html; charset=utf-8' },
@@ -35,7 +34,8 @@ function healthyFixture(url) {
 }
 
 test('target registry uses canonical URLs and avoids bare docs redirect', () => {
-  assert.equal(PUBLIC_TARGETS.length, 6);
+  assert.deepEqual(PUBLIC_TARGETS.map(t => t.id), ['marketing', 'v1', 'api', 'cdn', 'docs']);
+  assert.ok(PUBLIC_TARGETS.every(t => !t.url.includes('beta.webpulseanalytics.tech')));
   assert.equal(DIAGNOSTIC_TARGETS.length, 2);
   const docs = PUBLIC_TARGETS.find((t) => t.id === 'docs');
   assert.equal(docs.url, 'https://www.docs.webpulseanalytics.tech/');
@@ -93,7 +93,7 @@ test('expected content, redirects, bad TLS, byte cap and concurrency limit <= 4'
     },
   });
   assert.ok(maxActive <= LIMITS.concurrency, `maxActive=${maxActive} exceeded ${LIMITS.concurrency}`);
-  assert.equal(results.length, 6);
+  assert.equal(results.length, 5);
   assert.ok(results.every((r) => r.outcome === 'operational' && r.attemptCount === 1));
 
   // Redirect rejected as failed
@@ -284,7 +284,7 @@ test('Edge Function separates apikey from monitor JWT, calls prune_expired, and 
   const okRes = await handleDailyMonitorRequest(makeReq(), env);
   assert.equal(okRes.status, 200);
   const okBody = await okRes.json();
-  assert.equal(okBody.data.recorded, 6);
+  assert.equal(okBody.data.recorded, 5);
   assert.ok(rpcCalls.some((c) => c.name === 'prune_expired'));
 
   rpcCalls.length = 0;

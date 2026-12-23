@@ -30,8 +30,8 @@ const messages = new Map([
     ["Install on a private machine.", "在自己的机器上安装。"],
     ["Start with Cloud", "开始使用 Cloud"],
     [
-        "Sign in to the hosted dashboard, create a project and verify your website origin. Copy the project’s installation snippet into your site. Open a page and check the dashboard for a visit. Your plan determines your quotas and Beta access.",
-        "登录托管控制面板，创建项目并验证网站来源。将项目的安装代码粘贴到网站中。打开一个页面，确认控制面板中出现此次访问。用量限额和 Beta 版访问权限取决于套餐。",
+        "Sign in to the hosted dashboard, create a project and verify your website origin. Copy the project’s installation snippet into your site. Open a page and check the dashboard for a visit. Your plan determines your quotas.",
+        "登录托管控制面板，创建项目并验证网站来源。将项目的安装代码粘贴到网站中。打开一个页面，确认控制面板中出现此次访问。用量限额取决于套餐。",
     ],
     ["Install the tracker", "安装跟踪脚本"],
     ["Set up your first project.", "设置第一个项目。"],
@@ -39,8 +39,8 @@ const messages = new Map([
     ["Review Cloud limits and features.", "查看 Cloud 的限额和功能。"],
     ["Run Community locally", "在本地运行 Community"],
     [
-        "Install Docker Compose v2. Use the GitHub repository link in the footer to get a WebPulse checkout containing docker-compose.self-host.yml. Reserve local ports 3000, 5173–5175 and 8080. The stack includes PostgreSQL 17, PostgREST and a private gateway.",
-        "安装 Docker Compose v2。通过页脚的 GitHub 仓库链接获取包含 docker-compose.self-host.yml 的 WebPulse 源码。预留本地端口 3000、5173 至 5175 和 8080。此环境包含 PostgreSQL 17、PostgREST 和私有网关。",
+        "Install Docker Compose v2. Use the GitHub repository link in the footer to get a WebPulse checkout containing docker-compose.self-host.yml. Reserve local ports 3000, 5173–5174 and 8080. The stack includes PostgreSQL 17, PostgREST and a private gateway.",
+        "安装 Docker Compose v2。通过页脚的 GitHub 仓库链接获取包含 docker-compose.self-host.yml 的 WebPulse 源码。预留本地端口 3000、5173 至 5174 和 8080。此环境包含 PostgreSQL 17、PostgREST 和私有网关。",
     ],
     [
         "Create an owner-only `.env` file at the repository root. Set `CLOUD_MODE=false`, `WP_MANAGED=false`, `BILLING_ENABLED=false` and `BILLING_HOLD=true`.",
@@ -78,8 +78,8 @@ const messages = new Map([
     ["What to check", "检查内容"],
     ["Cloud on localhost", "本地 Cloud"],
     [
-        "Run the disposable API with EDITION=cloud. Expect cloudMode=true. Sign in with a local account and compare the plan and limits in V1 with Beta access.",
-        "以 EDITION=cloud 启动临时测试 API，确认 cloudMode=true。使用本地账号登录，核对 V1 中的套餐和限额是否与 Beta 版访问权限相符。",
+        "Run the disposable API with EDITION=cloud. Expect cloudMode=true. Sign in with a local account and verify the plan and limits in the dashboard.",
+        "以 EDITION=cloud 启动临时测试 API，确认 cloudMode=true。使用本地账号登录，在控制面板中核对套餐和限额。",
     ],
     ["Community on localhost", "本地 Community"],
     [

@@ -24,6 +24,18 @@ function makeJob(overrides = {}) {
   };
 }
 
+test('queued Beta failures and recoveries never reach the mail provider', async () => {
+  for (const transition of ['failure', 'recovery']) {
+    let sent = false;
+    const result = await sendOperatorAlert(makeJob({ service_id: 'v2', transition }), {
+      resendApiKey: 'fixture',
+      fetcher: async () => { sent = true; return Response.json({ id: 'unexpected' }); },
+    });
+    assert.equal(sent, false);
+    assert.equal(result.outcome, 'rejected');
+  }
+});
+
 test('origin and recipient allowlists block unauthorized targets without calling network', async () => {
   assert.equal(isAllowedMailOrigin('https://api.resend.com'), true);
   assert.equal(isAllowedMailOrigin('http://127.0.0.1:4567'), true);

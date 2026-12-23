@@ -21,7 +21,7 @@ const PIPELINE_STAGES = [
     route: 'Socket.IO + REST /v1',
     summary:
       'Validated events emit room-scoped visitor_update broadcasts to active workspaces alongside authenticated REST query routes.',
-    notes: 'V1 stable · V2 beta',
+    notes: 'V1 dashboard',
   },
   {
     stage: 'Postgres Storage',

@@ -7,7 +7,7 @@ const MAX_RESPONSE_BYTES = 262_144;
 const TIMEOUT_MS = 3000;
 
 function sanitizeService(raw) {
-  if (!raw || typeof raw !== 'object' || typeof raw.id !== 'string' || !Array.isArray(raw.days)) return null;
+  if (!raw || typeof raw !== 'object' || typeof raw.id !== 'string' || raw.id === 'v2' || !Array.isArray(raw.days)) return null;
   return {
     id: raw.id,
     name: typeof raw.name === 'string' ? raw.name : raw.id,

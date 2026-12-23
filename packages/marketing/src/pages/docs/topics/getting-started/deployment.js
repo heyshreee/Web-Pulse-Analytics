@@ -33,7 +33,7 @@ export default {
             blocks: [
                 {
                     type: 'p',
-                    text: 'Sign in to the hosted dashboard, create a project and verify your website origin. Copy the project’s installation snippet into your site. Open a page and check the dashboard for a visit. Your plan determines your quotas and Beta access.'
+                    text: 'Sign in to the hosted dashboard, create a project and verify your website origin. Copy the project’s installation snippet into your site. Open a page and check the dashboard for a visit. Your plan determines your quotas.'
                 },
                 {
                     type: 'links',
@@ -50,7 +50,7 @@ export default {
             blocks: [
                 {
                     type: 'p',
-                    text: 'Install Docker Compose v2. Use the GitHub repository link in the footer to get a WebPulse checkout containing docker-compose.self-host.yml. Reserve local ports 3000, 5173–5175 and 8080. The stack includes PostgreSQL 17, PostgREST and a private gateway.'
+                    text: 'Install Docker Compose v2. Use the GitHub repository link in the footer to get a WebPulse checkout containing docker-compose.self-host.yml. Reserve local ports 3000, 5173–5174 and 8080. The stack includes PostgreSQL 17, PostgREST and a private gateway.'
                 },
                 {
                     type: 'ul',
@@ -108,7 +108,7 @@ curl -fsS http://localhost:3000/api/v1/meta`
                     type: 'table',
                     headers: ['Environment', 'What to check'],
                     rows: [
-                        ['Cloud on localhost', 'Run the disposable API with EDITION=cloud. Expect cloudMode=true. Sign in with a local account and compare the plan and limits in V1 with Beta access.'],
+                        ['Cloud on localhost', 'Run the disposable API with EDITION=cloud. Expect cloudMode=true. Sign in with a local account and verify the plan and limits in the dashboard.'],
                         ['Community on localhost', 'Start the private stack above after freeing the local ports. Expect cloudMode=false and billingEnabled=false. Check instance settings and confirm a project survives a restart with the same volume.'],
                         ['Hosted Cloud', 'Use an existing account. Open a project and compare usage and access with your plan. Leave checkout and project settings unchanged.'],
                         ['Your Community host', 'Use your own HTTPS dashboard and API. Verify the tracker sends events only to your API. Check recovery from a backup on an isolated machine.']

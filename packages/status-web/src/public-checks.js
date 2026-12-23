@@ -3,7 +3,6 @@
 const targets = [
   ['marketing', 'Website', 'https://www.webpulseanalytics.tech/', 'WebPulse Analytics - Understand your traffic, not your users'],
   ['v1', 'Dashboard', 'https://app.webpulseanalytics.tech/', 'WebPulse — Real-time web analytics'],
-  ['v2', 'Beta dashboard', 'https://beta.webpulseanalytics.tech/', 'WebPulse (Beta) — Real-time web analytics'],
   ['api', 'API health endpoint', 'https://api.webpulseanalytics.tech/health'],
   ['cdn', 'Tracker CDN', 'https://cdn.webpulseanalytics.tech/tracker.js'],
 ];

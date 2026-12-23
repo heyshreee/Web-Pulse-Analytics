@@ -3,12 +3,12 @@ import { createRequire } from 'node:module';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-export function accessibilityAudit(directory, cloud) {
+export function accessibilityAudit(directory, cloud, includeBeta = true) {
   const require = createRequire(import.meta.url);
   const path = require.resolve('axe-core/axe.min.js');
   const evidence = { version: require('axe-core/package.json').version, pages: [], passed: false };
   const required = new Set();
-  const labels = ['marketing', 'docs', 'register', 'login', 'beta', 'dashboard', 'analytics'];
+  const labels = ['marketing', 'docs', 'register', 'login', ...(includeBeta ? ['beta'] : []), 'dashboard', 'analytics'];
   if (cloud) labels.push('billing');
   for (const label of labels)
     for (const theme of ['dark', 'light'])

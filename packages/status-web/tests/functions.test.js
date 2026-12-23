@@ -14,7 +14,6 @@ function fixture(url) {
   const title = {
     'www.webpulseanalytics.tech': 'WebPulse Analytics - Understand your traffic, not your users',
     'app.webpulseanalytics.tech': 'WebPulse — Real-time web analytics',
-    'beta.webpulseanalytics.tech': 'WebPulse (Beta) — Real-time web analytics',
   }[new URL(url).hostname];
   return new Response('<title>' + title + '</title><div id="root"></div>');
 }
@@ -32,7 +31,8 @@ test('public observations coalesce and expire, fail closed and never follow redi
   }, () => now);
   const [a,b] = await Promise.all([read(), read()]);
   assert.equal(a, b);
-  assert.equal(calls, 5);
+  assert.equal(calls, 4);
+  assert.deepEqual(a.components.items.map(item => item.id), ['marketing', 'v1', 'api', 'cdn']);
   assert.equal(a.summary.status, 'operational');
   assert.deepEqual(a.history, []);
   assert.doesNotMatch(JSON.stringify(a), /sensitive/);
@@ -40,7 +40,7 @@ test('public observations coalesce and expire, fail closed and never follow redi
   assert.equal((await read()).summary.status, 'partial_outage');
   now += 60000;
   assert.equal((await read()).summary.status, 'unknown');
-  assert.equal(calls, 15);
+  assert.equal(calls, 12);
 });
 
 test('invalid tracker delivery affects the CDN component and overall snapshot', async () => {
@@ -75,14 +75,14 @@ test('Functions serve the public page, data and assets without a listener on imp
   assert.match(page.body, /On-demand checks/);
   assert.match(page.body, /All checked services operational/);
   assert.match(page.body, /Last checked/);
-  assert.equal(page.body.match(/class="component-title"/g).length, 5);
+  assert.equal(page.body.match(/class="component-title"/g).length, 4);
   assert.match(page.body, /Tracker CDN/);
   assert.ok(page.body.includes('cdn.webpulseanalytics.tech/tracker.js'));
   assert.equal((await get('/network.svg')).code, 200);
   assert.equal((await get('/mark.png')).code, 200);
   assert.doesNotMatch(page.body, /No resolved incidents|No published maintenance|id="history"/);
   const { items } = JSON.parse((await get('/api/v1/platform/status')).body).data.components;
-  assert.equal(items.length, 5);
+  assert.equal(items.length, 4);
   assert.deepEqual(items.filter(i => i.id === 'cdn').map(i => i.status), ['operational']);
   assert.equal((await get('/style.css')).code, 200);
   assert.equal((await get('/', 'other.example')).code, 403);
