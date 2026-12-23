@@ -2,19 +2,18 @@ import { documentationUrl } from '@webpulse/utilities';
 import DeployMenu from './DeployMenu';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { ArrowUpRight, Menu, X } from 'lucide-react';
+import { Menu, X } from 'lucide-react';
 import Logo from '../Logo';
 import { MARKETING_LINKS } from '../../data/marketingNav';
 import { getCanonicalAppUrl } from '../../utils/urls';
 
 /**
  * Primary Editorial Noir top navigation bar.
- * Sticky, keyboard-accessible, preserves V1 login/register and V2 Beta links.
+ * Sticky, keyboard-accessible, preserves V1 login/register links.
  */
 export default function MarketingNav() {
   const { pathname } = useLocation();
   const v1Url = getCanonicalAppUrl('v1');
-  const v2Url = getCanonicalAppUrl('v2');
   const [openPath, setOpenPath] = useState(null);
   const menuButton = useRef(null);
   const open = openPath === pathname;
@@ -64,15 +63,6 @@ export default function MarketingNav() {
         </nav>
 
         <div className="hidden items-center gap-3 lg:flex">
-          <a
-            href={`${v2Url}/login`}
-            className="inline-flex items-center gap-1 px-2.5 py-2 text-sm text-[#B3B3AF] hover:text-[#FFFFFF] transition-colors"
-            title="Open WebPulse V2 Beta console"
-          >
-            V2 Beta
-            <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-          </a>
-          <span className="h-4 w-px bg-white/15" aria-hidden="true" />
           <a href={`${v1Url}/login`} className="mkt-btn mkt-btn-ghost mkt-btn-sm">
             Log in
           </a>
@@ -123,18 +113,12 @@ export default function MarketingNav() {
               >
                 Start tracking
               </a>
-              <div className="grid grid-cols-2 gap-2.5">
+              <div className="grid">
                 <a
                   href={`${v1Url}/login`}
                   className="mkt-btn mkt-btn-secondary mkt-btn-md text-center"
                 >
-                  Log in (V1)
-                </a>
-                <a
-                  href={`${v2Url}/login`}
-                  className="mkt-btn mkt-btn-secondary mkt-btn-md text-center"
-                >
-                  V2 Beta
+                  Log in
                 </a>
               </div>
             </div>

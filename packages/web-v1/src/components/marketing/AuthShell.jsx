@@ -1,6 +1,6 @@
 import { documentationUrl } from '@webpulse/utilities';
 import { Link, useLocation } from 'react-router-dom';
-import { ArrowLeft, ArrowUpRight } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import Logo from '../Logo';
 import PageTransition from '../PageTransition';
 import EditorialGlobe from './EditorialGlobe';
@@ -49,7 +49,6 @@ export function AuthTabs({ active }) {
 
 export default function AuthShell({ children, legal = true, showGlobe = false }) {
   const marketingUrl = getCanonicalAppUrl('marketing');
-  const v2Url = getCanonicalAppUrl('v2');
   const year = new Date().getFullYear();
 
   return (
@@ -71,14 +70,6 @@ export default function AuthShell({ children, legal = true, showGlobe = false })
           />
 
           <div className="flex items-center gap-5">
-            <a
-              href={`${v2Url}/login`}
-              className="hidden items-center gap-1 font-mono text-xs text-[#969690] transition-colors hover:text-[#FFFFFF] sm:inline-flex"
-            >
-              V2 Beta
-              <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
-            </a>
-
             <a
               href={marketingUrl}
               className="inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-[2px] border border-white/[0.14] bg-[#0A0A0A] px-3 py-1.5 font-mono text-xs text-[#C8C8C4] transition-colors hover:border-white/30 hover:text-[#FFFFFF]"

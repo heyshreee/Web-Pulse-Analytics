@@ -34,8 +34,8 @@ const messages = new Map([
     ["Install on a private machine.", "Installez le service sur une machine privée."],
     ["Start with Cloud", "Démarrer avec Cloud"],
     [
-        "Sign in to the hosted dashboard, create a project and verify your website origin. Copy the project’s installation snippet into your site. Open a page and check the dashboard for a visit. Your plan determines your quotas and Beta access.",
-        "Connectez-vous au tableau de bord hébergé, créez un projet et vérifiez l’origine de votre site. Copiez l’extrait de code d’installation du projet sur le site. Ouvrez une page et vérifiez que la visite apparaît dans le tableau de bord. Votre forfait détermine vos quotas et votre accès à la version bêta.",
+        "Sign in to the hosted dashboard, create a project and verify your website origin. Copy the project’s installation snippet into your site. Open a page and check the dashboard for a visit. Your plan determines your quotas.",
+        "Connectez-vous au tableau de bord hébergé, créez un projet et vérifiez l’origine de votre site. Copiez l’extrait de code d’installation du projet sur le site. Ouvrez une page et vérifiez que la visite apparaît dans le tableau de bord. Votre forfait détermine vos quotas.",
     ],
     ["Install the tracker", "Installer le script de suivi"],
     ["Set up your first project.", "Configurez votre premier projet."],
@@ -43,8 +43,8 @@ const messages = new Map([
     ["Review Cloud limits and features.", "Consultez les limites et les fonctionnalités de Cloud."],
     ["Run Community locally", "Exécuter Community en local"],
     [
-        "Install Docker Compose v2. Use the GitHub repository link in the footer to get a WebPulse checkout containing docker-compose.self-host.yml. Reserve local ports 3000, 5173–5175 and 8080. The stack includes PostgreSQL 17, PostgREST and a private gateway.",
-        "Installez Docker Compose v2. Suivez le lien GitHub en pied de page pour récupérer une copie du dépôt WebPulse contenant docker-compose.self-host.yml. Réservez les ports locaux 3000, 5173 à 5175 et 8080. L’installation comprend PostgreSQL 17, PostgREST et une passerelle privée.",
+        "Install Docker Compose v2. Use the GitHub repository link in the footer to get a WebPulse checkout containing docker-compose.self-host.yml. Reserve local ports 3000, 5173–5174 and 8080. The stack includes PostgreSQL 17, PostgREST and a private gateway.",
+        "Installez Docker Compose v2. Suivez le lien GitHub en pied de page pour récupérer une copie du dépôt WebPulse contenant docker-compose.self-host.yml. Réservez les ports locaux 3000, 5173 à 5174 et 8080. L’installation comprend PostgreSQL 17, PostgREST et une passerelle privée.",
     ],
     [
         "Create an owner-only `.env` file at the repository root. Set `CLOUD_MODE=false`, `WP_MANAGED=false`, `BILLING_ENABLED=false` and `BILLING_HOLD=true`.",
@@ -82,8 +82,8 @@ const messages = new Map([
     ["What to check", "Points à vérifier"],
     ["Cloud on localhost", "Cloud sur localhost"],
     [
-        "Run the disposable API with EDITION=cloud. Expect cloudMode=true. Sign in with a local account and compare the plan and limits in V1 with Beta access.",
-        "Exécutez l’API temporaire de test avec EDITION=cloud. Vérifiez que vous obtenez cloudMode=true. Connectez-vous avec un compte local et comparez le forfait et les limites de la V1 avec l’accès à la bêta.",
+        "Run the disposable API with EDITION=cloud. Expect cloudMode=true. Sign in with a local account and verify the plan and limits in the dashboard.",
+        "Exécutez l’API temporaire de test avec EDITION=cloud. Vérifiez que vous obtenez cloudMode=true. Connectez-vous avec un compte local et vérifiez le forfait et les limites dans le tableau de bord.",
     ],
     ["Community on localhost", "Community sur localhost"],
     [

@@ -36,8 +36,8 @@ const messages = new Map([
     ["Install on a private machine.", "Установите на своём компьютере."],
     ["Start with Cloud", "Начало работы с Cloud"],
     [
-        "Sign in to the hosted dashboard, create a project and verify your website origin. Copy the project’s installation snippet into your site. Open a page and check the dashboard for a visit. Your plan determines your quotas and Beta access.",
-        "Войдите в облачную консоль, создайте проект и подтвердите источник сайта. Вставьте на сайт код установки из проекта. Откройте страницу и проверьте, появился ли визит в консоли. Квоты и доступ к бета-версии зависят от тарифа.",
+        "Sign in to the hosted dashboard, create a project and verify your website origin. Copy the project’s installation snippet into your site. Open a page and check the dashboard for a visit. Your plan determines your quotas.",
+        "Войдите в облачную консоль, создайте проект и подтвердите источник сайта. Вставьте на сайт код установки из проекта. Откройте страницу и проверьте, появился ли визит в консоли. Квоты зависят от тарифа.",
     ],
     ["Install the tracker", "Установить трекер"],
     ["Set up your first project.", "Настройте первый проект."],
@@ -45,8 +45,8 @@ const messages = new Map([
     ["Review Cloud limits and features.", "Посмотрите лимиты и функции Cloud."],
     ["Run Community locally", "Локальный запуск Community"],
     [
-        "Install Docker Compose v2. Use the GitHub repository link in the footer to get a WebPulse checkout containing docker-compose.self-host.yml. Reserve local ports 3000, 5173–5175 and 8080. The stack includes PostgreSQL 17, PostgREST and a private gateway.",
-        "Установите Docker Compose v2. По ссылке на GitHub внизу страницы скачайте репозиторий WebPulse с файлом docker-compose.self-host.yml. Освободите локальные порты 3000, 5173–5175 и 8080. В комплект входят PostgreSQL 17, PostgREST и частный шлюз.",
+        "Install Docker Compose v2. Use the GitHub repository link in the footer to get a WebPulse checkout containing docker-compose.self-host.yml. Reserve local ports 3000, 5173–5174 and 8080. The stack includes PostgreSQL 17, PostgREST and a private gateway.",
+        "Установите Docker Compose v2. По ссылке на GitHub внизу страницы скачайте репозиторий WebPulse с файлом docker-compose.self-host.yml. Освободите локальные порты 3000, 5173–5174 и 8080. В комплект входят PostgreSQL 17, PostgREST и частный шлюз.",
     ],
     [
         "Create an owner-only `.env` file at the repository root. Set `CLOUD_MODE=false`, `WP_MANAGED=false`, `BILLING_ENABLED=false` and `BILLING_HOLD=true`.",
@@ -84,8 +84,8 @@ const messages = new Map([
     ["What to check", "Что проверить"],
     ["Cloud on localhost", "Cloud на localhost"],
     [
-        "Run the disposable API with EDITION=cloud. Expect cloudMode=true. Sign in with a local account and compare the plan and limits in V1 with Beta access.",
-        "Запустите временный API с EDITION=cloud. Ожидается cloudMode=true. Войдите с локальной учётной записью и сопоставьте тариф и лимиты V1 с доступом к бета-версии.",
+        "Run the disposable API with EDITION=cloud. Expect cloudMode=true. Sign in with a local account and verify the plan and limits in the dashboard.",
+        "Запустите временный API с EDITION=cloud. Ожидается cloudMode=true. Войдите с локальной учётной записью и проверьте тариф и лимиты в консоли.",
     ],
     ["Community on localhost", "Community на localhost"],
     [

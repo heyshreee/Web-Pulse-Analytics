@@ -35,7 +35,9 @@ function observe(state, input, now, notify) {
       observedAt <= now + 5000 &&
       now - observedAt <= 30000 &&
       checks &&
-      Object.keys(checks).length === 8,
+      // During a rolling update, ignore the old observer's extra Beta result.
+      Object.keys(checks).every((id) => id === 'v2' || Object.hasOwn(names, id)) &&
+      Object.keys(names).every((id) => Object.hasOwn(checks, id)),
   );
   const date = iso(observedAt).slice(0, 10);
   let totals = state.history.find((row) => row.date === date);
@@ -254,7 +256,7 @@ export function journal({ file, snapshot, privateKey }) {
     return { revision: read().revision, id: result };
   }
   async function flush(deliver) {
-    for (const row of db.prepare('SELECT * FROM alerts ORDER BY id LIMIT 32').all()) {
+    for (const row of db.prepare("SELECT * FROM alerts WHERE json_extract(value, '$.component') IS NOT 'v2' ORDER BY id LIMIT 32").all()) {
       await deliver({ id: row.id, ...JSON.parse(String(row.value)) });
       db.prepare('DELETE FROM alerts WHERE id=?').run(row.id);
     }

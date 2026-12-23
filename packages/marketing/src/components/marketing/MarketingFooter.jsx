@@ -8,7 +8,6 @@ export const REPO_URL = 'https://github.com/heyshreee/Web-Pulse-Analytics';
 
 export default function MarketingFooter() {
   const v1Url = getCanonicalAppUrl('v1');
-  const v2Url = getCanonicalAppUrl('v2');
   const year = new Date().getFullYear();
 
   const columns = [
@@ -33,11 +32,10 @@ export default function MarketingFooter() {
       ],
     },
     {
-      heading: 'Consoles',
+      heading: 'Console',
       links: [
         { to: `${v1Url}/login`, label: 'V1 Console login', externalSameTab: true },
         { to: `${v1Url}/register`, label: 'Create V1 account', externalSameTab: true },
-        { to: `${v2Url}/login`, label: 'V2 Beta entry', externalSameTab: true },
         { to: '/security', label: 'Security disclosure' },
       ],
     },

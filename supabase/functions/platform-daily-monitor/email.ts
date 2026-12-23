@@ -69,7 +69,8 @@ export async function sendOperatorAlert(
   job: OperatorAlertJob,
   config: { resendApiKey: string; resendOrigin?: string; allowLoopback?: boolean; fetcher?: typeof fetch },
 ): Promise<SendResult> {
-  if (job.recipient !== ALLOWED_TO) {
+  // Reject previously queued Beta transitions before contacting the provider.
+  if (job.service_id === 'v2' || job.recipient !== ALLOWED_TO) {
     return { outcome: 'rejected', providerMessageId: null };
   }
   const origin = config.resendOrigin ?? 'https://api.resend.com';

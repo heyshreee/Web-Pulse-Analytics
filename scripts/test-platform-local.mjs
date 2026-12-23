@@ -38,7 +38,6 @@ const dir = mkdtempSync(join(tmpdir(), 'wp-platform-'));
 const config = {
   marketing: await origin(),
   v1: await origin(),
-  v2: await origin(),
   api: await origin(),
   token: token(),
   sink: join(dir, 'probe.db'),
@@ -113,7 +112,7 @@ try {
   const { default: createApp } = await import('../packages/server/src/app.js');
   const api = await listen(config.api, createServer(createApp()));
   let broken = false;
-  for (const [key, folder] of Object.entries({ marketing: 'marketing', v1: 'web-v1', v2: 'web-v2' })) {
+  for (const [key, folder] of Object.entries({ marketing: 'marketing', v1: 'web-v1' })) {
     const html = readFileSync('packages/' + folder + '/index.html');
     await listen(
       config[key],
@@ -140,7 +139,7 @@ try {
   broken = false;
   assert.deepEqual(await contents(), before);
   console.log(
-    'Eight platform checks, shell mismatch, unknown diagnostics, reserved slugs and isolated receipt passed. All ' +
+    'Seven platform checks, shell mismatch, unknown diagnostics, reserved slugs and isolated receipt passed. All ' +
       before.length +
       ' public tables unchanged.',
   );
@@ -221,7 +220,6 @@ try {
     const child = launch([cli, 'observe'], {
       WP_MARKETING_ORIGIN: config.marketing,
       WP_V1_ORIGIN: config.v1,
-      WP_V2_ORIGIN: config.v2,
       WP_API_ORIGIN: config.api,
       WP_CONTROL_ORIGIN: control,
       WP_OBSERVER_TOKEN: observerToken,
@@ -303,7 +301,9 @@ try {
     assert.equal(response.headers()['set-cookie'], undefined);
     assert.equal(await page.locator('h1').innerText(), 'Major outage');
     await page.getByText('Our team is restoring API access.').waitFor();
-    assert.equal(await page.locator('.service').count(), 8);
+    const titles = await page.locator('#components .component-title h3').allTextContents();
+    assert.deepEqual(titles.sort(), Object.values(names).sort());
+    assert.equal(titles.length, 7);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await page.screenshot({ path: join(tmpdir(), 'wp-status-platform-' + width + '.png') });
     await page.evaluate(axe.source);
@@ -345,12 +345,12 @@ try {
   assert.ok(recovery.incidents.items.length >= 3 && recovery.incidents.items.every((i) => i.resolved_at));
   assert.equal(
     recovery.history.reduce((n, d) => n + d.completed + d.missing, 0),
-    32,
+    4 * Object.keys(names).length,
   );
   await until(() => deliveries.some((d) => d.component === 'api' && d.status === 'operational'));
   const recovered = await browser.newPage();
   await recovered.goto(site);
-  assert.equal(await recovered.locator('h1').innerText(), 'Operational');
+  assert.equal(await recovered.locator('h1').innerText(), 'All systems operational');
   await recovered.locator('#incidents').getByText('Our team is restoring API access.').waitFor();
   console.log(
     'Website recovery during total outage, heartbeat alert after simulated feed expiry, API recovery, history and recovery alert passed.',

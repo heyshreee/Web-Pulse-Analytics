@@ -2,8 +2,19 @@ import { createPublicKey, verify } from 'node:crypto';
 import { readFileSync, statSync } from 'node:fs';
 
 const priority = ['major_outage', 'partial_outage', 'degraded', 'maintenance', 'unknown', 'operational'];
+// Project older signed snapshots without changing the underlying incident history.
+function activeEvents(events) {
+  return events.flatMap((event) => {
+    const component_ids = event.component_ids.filter((id) => id !== 'v2');
+    return component_ids.length ? [{ ...event, component_ids }] : [];
+  });
+}
+
 function project(state, now) {
-  const { revision, observedAt, override, components, history, incidents, maintenance } = state;
+  const { revision, observedAt, override, history } = state;
+  const components = state.components.filter((item) => item.id !== 'v2');
+  const incidents = activeEvents(state.incidents);
+  const maintenance = activeEvents(state.maintenance);
   const last_observation_at = observedAt ? new Date(observedAt).toISOString() : null;
   const stale = Boolean(observedAt && (now - observedAt >= 180000 || observedAt > now + 5000));
   const active = maintenance.filter((m) => Date.parse(m.starts_at) <= now && now < Date.parse(m.ends_at));

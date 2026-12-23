@@ -5,6 +5,8 @@ import { spawnSync } from 'node:child_process';
 const moduleUrl = new URL('./verdict.mjs', import.meta.url);
 for (const [name, mutation] of Object.entries({
   clean: '',
+  activeOnly: 's.includeBeta=false;s.steps=s.steps.filter(step=>step.name!=="beta")',
+  missingBeta: 's.includeBeta=true;s.steps=s.steps.filter(step=>step.name!=="beta")',
   mandatory: 's.steps[0].ok=false',
   server: 's.networkFailures.push({status:500})',
   unexpectedClientError: 's.networkFailures.push({status:429})',
@@ -29,7 +31,7 @@ for (const [name, mutation] of Object.entries({
         '-e',
         `
       import {required,finish,checkRoute} from '${moduleUrl}';
-      const s={steps:required.map(name=>({name,ok:true})),networkFailures:[],
+      const s={steps:[...required,'beta'].map(name=>({name,ok:true})),networkFailures:[],
         consoleErrors:[],pageErrors:[],overflows:[],blockedProductionAttempts:[]};
       try { ${mutation} } catch(e) { s.failure=e.name; }
       console.log(JSON.stringify(finish(s)));
@@ -37,7 +39,7 @@ for (const [name, mutation] of Object.entries({
       ],
       { encoding: 'utf8' },
     );
-    assert.equal(result.status, name === 'clean' ? 0 : 1, result.stderr);
-    assert.equal(JSON.parse(result.stdout).passed, name === 'clean');
+    assert.equal(result.status, ['clean', 'activeOnly'].includes(name) ? 0 : 1, result.stderr);
+    assert.equal(JSON.parse(result.stdout).passed, ['clean', 'activeOnly'].includes(name));
   });
 }

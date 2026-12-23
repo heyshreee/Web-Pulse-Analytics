@@ -15,8 +15,7 @@ import {
     Activity,
     BarChart2,
     Key,
-    Zap,
-    Sparkles
+    Zap
 } from 'lucide-react';
 import { apiRequest, getSocketUrl, isSocketEnabled } from '../utils/api';
 import {
@@ -26,8 +25,7 @@ import {
     markLoggedOut,
     wasJustLoggedOut,
     setLoggingOut,
-    SESSION_FLAG,
-    getCanonicalAppUrl
+    SESSION_FLAG
 } from '../utils/auth';
 import { io } from 'socket.io-client';
 import Notifications from './Notifications';
@@ -367,7 +365,6 @@ export default function Layout() {
     };
 
     const isSidebarBusy = sidebarLoading || isPageLoading;
-    const v2AppUrl = getCanonicalAppUrl('v2');
 
     return (
         <div className={`wp-shell font-sans text-[var(--wp-text-primary)] ${isSettingsPage ? 'wp-shell-full' : ''}`}>
@@ -404,18 +401,6 @@ export default function Layout() {
                 </div>
 
                 <div className="flex items-center gap-2">
-                    <a
-                        href={v2AppUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="wp-btn wp-btn-secondary h-7 text-xs px-2.5 gap-1.5 hidden sm:inline-flex"
-                    >
-                        <Sparkles className="h-3 w-3" />
-                        <span>V2 Beta</span>
-                    </a>
-
-                    <div className="h-4 w-px bg-[var(--wp-border-subtle)] hidden sm:block" />
-
                     <ThemeToggle />
 
                     <Notifications />

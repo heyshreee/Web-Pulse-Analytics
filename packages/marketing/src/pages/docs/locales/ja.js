@@ -30,8 +30,8 @@ const messages = new Map([
     ["Install on a private machine.", "自分のマシンにインストールします。"],
     ["Start with Cloud", "Cloud を始める"],
     [
-        "Sign in to the hosted dashboard, create a project and verify your website origin. Copy the project’s installation snippet into your site. Open a page and check the dashboard for a visit. Your plan determines your quotas and Beta access.",
-        "Cloud のダッシュボードにログインし、プロジェクトを作成してサイトのオリジンを検証します。プロジェクトの設置コードをサイトに貼り付け、ページを開いて訪問がダッシュボードに表示されることを確認します。利用上限やベータ版へのアクセスはプランによって決まります。",
+        "Sign in to the hosted dashboard, create a project and verify your website origin. Copy the project’s installation snippet into your site. Open a page and check the dashboard for a visit. Your plan determines your quotas.",
+        "Cloud のダッシュボードにログインし、プロジェクトを作成してサイトのオリジンを検証します。プロジェクトの設置コードをサイトに貼り付け、ページを開いて訪問がダッシュボードに表示されることを確認します。利用上限はプランによって決まります。",
     ],
     ["Install the tracker", "トラッカーを設置する"],
     ["Set up your first project.", "最初のプロジェクトを設定します。"],
@@ -39,8 +39,8 @@ const messages = new Map([
     ["Review Cloud limits and features.", "Cloud の利用上限と機能を確認します。"],
     ["Run Community locally", "Community をローカルで起動する"],
     [
-        "Install Docker Compose v2. Use the GitHub repository link in the footer to get a WebPulse checkout containing docker-compose.self-host.yml. Reserve local ports 3000, 5173–5175 and 8080. The stack includes PostgreSQL 17, PostgREST and a private gateway.",
-        "Docker Compose v2 をインストールします。フッターの GitHub リンクから docker-compose.self-host.yml を含む WebPulse リポジトリを取得します。ローカルのポート 3000、5173～5175、8080 を空けておきます。この構成には PostgreSQL 17、PostgREST、専用ゲートウェイが含まれます。",
+        "Install Docker Compose v2. Use the GitHub repository link in the footer to get a WebPulse checkout containing docker-compose.self-host.yml. Reserve local ports 3000, 5173–5174 and 8080. The stack includes PostgreSQL 17, PostgREST and a private gateway.",
+        "Docker Compose v2 をインストールします。フッターの GitHub リンクから docker-compose.self-host.yml を含む WebPulse リポジトリを取得します。ローカルのポート 3000、5173～5174、8080 を空けておきます。この構成には PostgreSQL 17、PostgREST、専用ゲートウェイが含まれます。",
     ],
     [
         "Create an owner-only `.env` file at the repository root. Set `CLOUD_MODE=false`, `WP_MANAGED=false`, `BILLING_ENABLED=false` and `BILLING_HOLD=true`.",
@@ -78,8 +78,8 @@ const messages = new Map([
     ["What to check", "確認項目"],
     ["Cloud on localhost", "ローカルの Cloud"],
     [
-        "Run the disposable API with EDITION=cloud. Expect cloudMode=true. Sign in with a local account and compare the plan and limits in V1 with Beta access.",
-        "テスト用の一時 API を EDITION=cloud で起動し、cloudMode=true を確認します。ローカルアカウントでログインし、V1 のプランと上限をベータ版のアクセス権と照らし合わせます。",
+        "Run the disposable API with EDITION=cloud. Expect cloudMode=true. Sign in with a local account and verify the plan and limits in the dashboard.",
+        "テスト用の一時 API を EDITION=cloud で起動し、cloudMode=true を確認します。ローカルアカウントでログインし、ダッシュボードでプランと上限を確認します。",
     ],
     ["Community on localhost", "ローカルの Community"],
     [

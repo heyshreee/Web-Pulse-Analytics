@@ -49,9 +49,8 @@ async function checkPage(page, width) {
     await page.getByLabel('Mobile', { exact: true }).waitFor();
     await page.keyboard.press('Escape');
   }
-  for (const host of ['v1-app', 'v2-app']) {
-    assert.ok(await page.locator('a[href="https://' + host + '.example.test/login"]').count());
-  }
+  assert.ok(await page.locator('a[href="https://v1-app.example.test/login"]').count());
+  assert.equal(await page.locator('a[href*="v2-app.example.test"]').count(), 0);
   if ([390, 1280].includes(width)) {
     for (const state of [null, { cloudMode: true, billingEnabled: false, promotionsEnabled: true },
       { cloudMode: true, billingEnabled: true, promotionsEnabled: true }]) {

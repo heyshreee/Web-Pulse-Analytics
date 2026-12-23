@@ -11,7 +11,6 @@ export const required = [
   'tracking',
   'routes',
   'responsive',
-  'beta',
   'team',
   'password',
   'logout',
@@ -26,6 +25,7 @@ export function checkRoute(actual, expected, heading, content) {
 
 export function finish(summary) {
   const phases = [...required];
+  if (summary.includeBeta !== false) phases.push('beta');
   if (summary.audit) phases.push('accessibility');
   if (summary.edition === 'community') phases.push('Community null plan (no commercial quotas)');
   if (summary.edition === 'cloud') phases.push('Cloud default Nano plan', 'Nano restricted');

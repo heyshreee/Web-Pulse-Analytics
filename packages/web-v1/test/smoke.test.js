@@ -25,6 +25,8 @@ describe('V1 Dashboard Smoke Tests', () => {
 
   it('derives V1 plan catalog and legacy aliases from @webpulse/constants', () => {
     expect(plans).toHaveLength(5);
+    expect(JSON.stringify(plans)).not.toMatch(/\bBeta\b/i);
+    expect(getPlanById('max').features).toContain('Alpha access');
     expect(getPlanById('free')?.id).toBe('nano');
     expect(getPlanById('basic')?.id).toBe('lite');
     expect(getPlanById('business')?.id).toBe('max');

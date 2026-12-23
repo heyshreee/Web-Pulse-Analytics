@@ -1,9 +1,8 @@
-import { ArrowRight, ArrowUpRight } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { getCanonicalAppUrl } from '../../utils/urls';
 
 export default function FinalCta() {
   const v1Url = getCanonicalAppUrl('v1');
-  const v2Url = getCanonicalAppUrl('v2');
 
   return (
     <section className="py-20 sm:py-24 bg-[#050505]">
@@ -29,19 +28,12 @@ export default function FinalCta() {
               Create free account
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </a>
-            <div className="grid w-full grid-cols-2 gap-3">
+            <div className="grid w-full">
               <a
                 href="#preview"
                 className="mkt-btn mkt-btn-secondary mkt-btn-md text-center"
               >
                 View live demo
-              </a>
-              <a
-                href={`${v2Url}/login`}
-                className="mkt-btn mkt-btn-secondary mkt-btn-md text-center"
-              >
-                V2 Beta
-                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
               </a>
             </div>
           </div>

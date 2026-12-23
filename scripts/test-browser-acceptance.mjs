@@ -33,6 +33,7 @@ const offset = process.argv.includes('--alternate-ports') ? 200 : 0;
 const API_PORT = 3000 + offset;
 const V1_PORT = 5173 + offset;
 const MKT_PORT = 5174 + offset;
+const includeBeta = process.argv.includes('--include-beta');
 const V2_PORT = 5175 + offset;
 const API_URL = `http://${HOST}:${API_PORT}`;
 const V1_URL = `http://${HOST}:${V1_PORT}`;
@@ -136,7 +137,7 @@ async function run() {
   let viteV2 = null;
 
   const summary = report;
-  const audit = report.audit ? accessibilityAudit(EVIDENCE_DIR, IS_CLOUD) : null;
+  const audit = report.audit ? accessibilityAudit(EVIDENCE_DIR, IS_CLOUD, includeBeta) : null;
   const record = (name, ok, detail = '') => {
     summary.steps.push({ name, ok, detail });
     persist();
@@ -145,7 +146,7 @@ async function run() {
 
   try {
     // Fail before creating fixtures if any fixed port belongs to an existing service.
-    for (const port of [API_PORT, V1_PORT, MKT_PORT, V2_PORT]) {
+    for (const port of [API_PORT, V1_PORT, MKT_PORT, ...(includeBeta ? [V2_PORT] : [])]) {
       await new Promise((resolve, reject) => {
         const probe = createServer();
         probe.once('error', reject);
@@ -606,25 +607,10 @@ async function run() {
     await preview.getByRole('button', { name: 'Activity', exact: true }).click();
     await preview.getByRole('button', { name: /docs\/getting-started/ }).click();
     await preview.getByText(/Berlin · Desktop/).waitFor();
-    await preview.getByRole('button', { name: 'V2 Beta', exact: true }).click();
-    await preview.getByRole('button', { name: 'Sessions', exact: true }).click();
-    await preview.getByRole('checkbox', { name: 'Compare to previous period' }).check();
-    await preview.getByRole('button', { name: '7d', exact: true }).click();
-    await preview.getByRole('button', { name: /Thu, 2430 sessions, 1823 previously/ }).click();
-    await preview.getByText(/1,823 previously/).waitFor();
-    await preview.getByRole('button', { name: 'V1 Stable' }).click();
-    await preview.getByText('Traffic momentum', { exact: true }).waitFor();
-    const reports = page.getByRole('region', { name: 'Dashboard reports' });
-    for (const [position, id] of ['live', 'sources', 'pages', 'audience', 'events'].entries()) {
-      await reports.locator('.report-choice').nth(position).click();
-      const image = reports.locator('#report-preview img');
-      assert.equal(await image.getAttribute('src'), '/dashboard-reports/' + id + '.png');
-      await image.evaluate(img => img.decode());
-    }
-    await reports.getByRole('button', { name: 'Enlarge Custom events' }).click();
-    await reports.getByRole('dialog').waitFor();
-    await page.keyboard.press('Escape');
-    await reports.getByRole('dialog').waitFor({ state: 'hidden' });
+    assert.equal(await preview.getByRole('group', { name: 'Dashboard version' }).count(), 0);
+    assert.equal(await page.getByRole('region', { name: 'Dashboard reports' }).count(), 0);
+    assert.equal(await page.locator('a[href*=":5175"], a[href*="beta.webpulseanalytics.tech"]').count(), 0);
+    assert.doesNotMatch(await page.locator('body').innerText(), /\bBeta\b/i);
     record('Marketing homepage', true, await page.title());
 
     await page.goto(`${MKT_URL}/pricing`, { waitUntil: 'networkidle' });
@@ -635,7 +621,11 @@ async function run() {
       await page.getByRole('heading', { name: /Simple, transparent/i }).isVisible(),
       await page.getByText('Managed Cloud', { exact: true }).first().isVisible(),
     );
+    assert.doesNotMatch(await page.locator('body').innerText(), /\bBeta\b/i);
     record('Marketing pricing', true);
+    await page.goto(MKT_URL + '/beta/login', { waitUntil: 'networkidle' });
+    await page.getByRole('heading', { name: 'Page not found' }).waitFor();
+    assert.equal(page.url(), MKT_URL + '/beta/login');
 
     await page.goto(`${MKT_URL}/docs`, { waitUntil: 'networkidle' });
     await responsive('docs', false);
@@ -672,6 +662,7 @@ async function run() {
     viteMkt = null;
     viteV1 = await startVite('packages/web-v1', V1_PORT, tempDir);
     await page.goto(`${V1_URL}/register`, { waitUntil: 'networkidle' });
+    assert.equal(await page.locator('a[href^="' + V2_URL + '"]').count(), 0);
     await responsive('register', false);
     await page.fill('input[name="name"], input[placeholder*="name" i], input[type="text"]', 'Browser Tester');
     await page.fill('input[type="email"]', email);
@@ -869,20 +860,22 @@ async function run() {
     const memberEmail = 'member-' + EDITION + '@example.test';
     const invitation = { email: memberEmail, role: 'viewer' };
     const members = path + '/members';
-    viteV2 = await startVite('packages/web-v2', V2_PORT, tempDir);
-    record('Vite frontends startup', true, `${V1_PORT} (v1), ${MKT_PORT} (marketing), ${V2_PORT} (v2)`);
+    if (includeBeta) viteV2 = await startVite('packages/web-v2', V2_PORT, tempDir);
+    record('Vite frontends startup', true, `${V1_PORT} (v1), ${MKT_PORT} (marketing)`);
     const beta = V2_URL + '/dashboard';
     if (IS_CLOUD) {
       assert.equal((await api(members, 403, invitation)).code, 'TEAM_LIMIT_REACHED');
-      await go(beta);
-      await snap('nano');
-      checkRoute(
-        page.url(),
-        beta,
-        await page.getByRole('heading', { name: 'V2 Beta access is restricted' }).isVisible(),
-        await page.getByText('Open V1 Stable').isVisible(),
-      );
-      assert.doesNotMatch(await page.locator('body').innerText(), /browser-one/i);
+      if (includeBeta) {
+        await go(beta);
+        await snap('nano');
+        checkRoute(
+          page.url(),
+          beta,
+          await page.getByRole('heading', { name: 'V2 Beta access is restricted' }).isVisible(),
+          await page.getByText('Open V1 Stable').isVisible(),
+        );
+        assert.doesNotMatch(await page.locator('body').innerText(), /browser-one/i);
+      }
       const denied = await fetch(API_URL + '/api/v1/projects', {
         headers: { Authorization: 'Bearer ' + userToken, 'X-WebPulse-App': 'v2_beta' },
       });
@@ -929,23 +922,25 @@ async function run() {
       assert.equal((await api('/auth/session')).user.plan, 'pro');
     } else await api('/payment/downgrade', 503, { planId: 'nano' });
     record('billing', true, IS_CLOUD ? 'Pro fixture only' : 'Disabled');
-    await go(beta);
-    await snap('11-beta');
-    checkRoute(
-      page.url(),
-      beta,
-      await page.getByRole('heading', { name: 'Dashboard', exact: true }).isVisible(),
-      await page.locator('.nav-item.is-active').getByText('Dashboard').isVisible(),
-    );
-    await page.locator('#project-switch').click();
-    await page.getByText('browser-one', { exact: true }).first().click();
-    await page.locator('.project-switch-name', { hasText: 'browser-one' }).waitFor();
-    await page.waitForFunction(
-      () =>
-        /Events\s+1\b/i.test(document.body.innerText) && /Page views\s+2\b/i.test(document.body.innerText),
-    );
-    record('beta', true, 'Selected browser-one, 2 pageviews and 1 event');
-    await responsive('beta');
+    if (includeBeta) {
+      await go(beta);
+      await snap('11-beta');
+      checkRoute(
+        page.url(),
+        beta,
+        await page.getByRole('heading', { name: 'Dashboard', exact: true }).isVisible(),
+        await page.locator('.nav-item.is-active').getByText('Dashboard').isVisible(),
+      );
+      await page.locator('#project-switch').click();
+      await page.getByText('browser-one', { exact: true }).first().click();
+      await page.locator('.project-switch-name', { hasText: 'browser-one' }).waitFor();
+      await page.waitForFunction(
+        () =>
+          /Events\s+1\b/i.test(document.body.innerText) && /Page views\s+2\b/i.test(document.body.innerText),
+      );
+      record('beta', true, 'Selected browser-one, 2 pageviews and 1 event');
+      await responsive('beta');
+    }
     const routes = [
       ['/dashboard', 'Global Insights', /Traffic momentum|Live geography|Total events/i],
       ['/dashboard/projects', 'Your Projects', /browser-one/i],
@@ -967,6 +962,8 @@ async function run() {
       }
       const validate = async () => {
         if (route === '/dashboard') await total(3);
+        assert.equal(await page.locator('a[href^="' + V2_URL + '"]').count(), 0);
+        if (route === '/dashboard/billing') assert.doesNotMatch(await page.locator('body').innerText(), /\bBeta\b/i);
         checkRoute(
           page.url(),
           V1_URL + route,
@@ -1109,7 +1106,7 @@ async function run() {
         'register',
         'otp',
         'login',
-        'beta',
+        ...(includeBeta ? ['beta'] : []),
         'dashboard',
         'projects',
         'browser-one',
@@ -1159,6 +1156,7 @@ async function run() {
 }
 
 const report = {
+  includeBeta,
   audit: process.argv.includes('--audit'),
   hosted: IS_CLOUD && Boolean(process.env.WP_TEST_CHECKOUT_FILE),
   edition: EDITION,
