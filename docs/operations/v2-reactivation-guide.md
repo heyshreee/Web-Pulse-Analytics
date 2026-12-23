@@ -4,7 +4,9 @@ The 2026-12-23 snapshot predates the freeze. Keep the archive offline and immuta
 
 ## Production baseline as of 23 December 2026
 
-The freeze reached `development` and `main`. Marketing, V1, status and daily monitoring were deployed from `2cd8c59`. Use the [freeze report](v2-freeze-report.md) for serving IDs and the [active architecture](../architecture/v1-active-architecture.md) for holds. Recheck them before any approved change. The archive predates the rollout and is for isolated recovery. Restoring the whole snapshot to production would also restore obsolete workflows and monitoring targets.
+The 28-branch audit found neither `packages/web-v2` nor legacy `apps/v2` after the final removal at `e46919f`. Three branches were subsequently retired, leaving 25. The removal reached development at `34e89cc` and main at `7afe9d6`. Marketing, V1 and the status site run `7afe9d6`. The shared API and daily function retained their previous deployments. Check the [freeze report](v2-freeze-report.md) for serving IDs and the [active architecture](../architecture/v1-active-architecture.md) for holds.
+
+Recover from the verified local archive in an isolated directory. Checking out a current remote branch or running npm install cannot restore the missing source. All 134 GitHub Actions `v2-dist` artifacts were deleted. Historical Git commits and protected deployments remain. The snapshot contains older automation and monitoring targets. Never publish the archive or restore its entire tree over the active repository.
 
 Both Beta projects require Vercel Authentication and have Git disconnected. The daily monitor v3 omits Beta and blocks its emails. The production registry retains `id = 'v2'` with `enabled = false`. Keep it disabled during private testing.
 
@@ -40,7 +42,15 @@ git switch -c review/v2-recovery
 
 If Git recovery fails, stop and preserve the evidence. The source directory contains a separate tracked snapshot including the lockfile. The legacy deployment used apps/v2 at 6b995c35352ef14fa7313bcd5abdcf3e388ea94d. Inspect that revision separately if needed. Never overwrite main or force-push a mirror.
 
-## 2. Validate locally
+### Legacy source and retired branch tips
+
+The original bundle includes `018141a`, the PostHog setup commit before the 159-file legacy removal. Inspect it from the reconstructed mirror with `git -C $m ls-tree -r 018141a -- apps/v2`. This legacy tree differs from the 173-file dashboard snapshot used above.
+
+A separate verified bundle at `F:\WebPulse-Archive\Branch-recovery-20261223-08fc733\branches.bundle` preserves the final three retired branch tips under `refs/remotes/origin/`. Use `git bundle list-heads` to inspect it. The final tips exclude V2. Recover into an isolated repository and keep the original archive intact.
+
+## 2. Validate the recovered snapshot locally
+
+Run these commands only inside the recovered checkout from step 1. They depend on its original workspace manifest and lockfile.
 
 Use Node 24 and npm 10 or newer. Review dependency advisories and install scripts first. Restore names from environment-reference and the two project inventories in deployment-config. Retrieve values from authorized stores only. Never put server keys into Vite. Check VITE_API_URL, VITE_MARKETING_URL and VITE_V1_APP_URL plus the deployment guard's VITE_V2_APP_URL and VITE_CDN_URL. Match VITE_APP_URL, VITE_SOCKET_URL, VITE_ENABLE_SOCKET and VITE_GOOGLE_CLIENT_ID to the isolated environment. Use BACKEND_URL for the local proxy. Do not assume legacy Razorpay settings still apply.
 
@@ -56,12 +66,12 @@ npm --workspace=webpulse-v2 run build
 npm --workspace=webpulse-v2 run dev -- --host 127.0.0.1 --port 5175
 ```
 
-Use disposable PostgreSQL and PostgREST with the isolated API. Check /health, /api/v1/meta, session revocation, CSRF, CORS, v2_beta entitlement denial and paid fixture access, project isolation, analytics, SDK ingestion and realtime fallback. Test redirects, sign-out, dashboard selection and mobile layouts. Run the browser acceptance script with --include-beta on the freeze tooling. Keep payment tests local. Do not replay migrations or seed hosted data.
+Use disposable PostgreSQL and PostgREST with the isolated API. Check /health, /api/v1/meta, session revocation, CSRF, CORS, v2_beta entitlement denial and paid fixture access, project isolation, analytics, SDK ingestion and realtime fallback. Test redirects, sign-out, dashboard selection and mobile layouts. Use the browser acceptance tooling paired with the recovered source. The current suite rejects `--include-beta`. Keep payment tests local. Do not replay migrations or seed hosted data.
 
 ## 3. Review integration and deploy privately
 
-1. With reactivation approval, branch from current development. Compare the reviewed V2 package against the archived tree. Reconcile API, shared types, plans, lockfile and origins. Review each freeze change individually. Keep V1 builds independent.
-2. Replace the pinned tree check with reviewed V2 lint, typecheck, test, build, bundle and browser checks. Keep the aggregate CI dependency. Restore `.github/frozen/deploy-v2.yml.disabled` to the active workflow directory only after removing the generic project ID fallback and requiring an isolated environment. Review Compose, Dockerfile, root commands and acceptance hooks individually. Leave release packaging and global deployment holds unchanged unless explicitly approved.
+1. With reactivation approval, branch from current development. Import only the verified `packages/web-v2` tree from the isolated checkout. For approved reactivation, remove only its root ignore rule and verify the staged file list against the manifest. Keep the legacy path and backup bundle ignored. Reconcile its dependencies with the active lockfile and review the generated lockfile diff. Restore workspace and environment checks, Docker inputs, Compose service and browser acceptance coverage where needed. Check shared API contracts, plans and origins. Keep V1 builds independent.
+2. Replace the CI absence check with V2 lint, typecheck, test, build, bundle and browser checks in the same change. Preserve the aggregate CI dependency. Restore `.github/frozen/deploy-v2.yml.disabled` to the active workflow directory only after removing the generic project ID fallback and requiring an isolated environment. Leave release packaging and global holds unchanged unless explicitly approved.
 3. Obtain separate push, merge and deployment approvals. Verify CI, security and CodeQL on the exact revision. Review GitHub environment permissions. Re-enable only the reviewed workflow by its current ID. Start with a dry run. Do not reuse an old workflow run.
 4. Use an approved isolated Beta project with Vercel Authentication for all deployments. Verify project ID, packages/web-v2 root, Vite, supported Node version, root npm ci, npm run build, dist, SPA fallback and COOP. Compare the scoped variable names with the saved inventory. Deploy a protected preview only after approval. Check anonymous denial and authorized behavior using test accounts. Never point the preview to production data.
 5. The pre-freeze webpulse-beta Git link was heyshreee/Web-Pulse-Analytics, main production branch, ignored build command exit 0. Restore this link only with approval and the hold intact. Legacy web-pulse-analytics-beta was already disconnected. Recheck aliases and deployments before and after every operation.
@@ -84,3 +94,5 @@ Keep Beta monitoring disabled while anonymous requests redirect to Vercel sign-i
 ## 6. Roll back
 
 On failure, require Vercel Authentication on all Beta URLs, disconnect Beta Git integration and disable any reactivated Beta deployment workflow. Verify anonymous requests cannot reach the Beta shell after restoring the protected aliases. If monitoring was reactivated, disable only the existing `v2` registry row and restore the reviewed probe exclusions, display filters and delivery guards. Keep history and schedules intact. Verify four on-demand targets, five daily targets and no new Beta alert. Restore only approved Beta aliases. Stop if V1 is affected. Preserve deployments, secrets, database records and DNS.
+
+If source restoration reached a shared branch, prepare a reviewed revert of the reactivation changes. Restore the ignore rule. Verify both V2 paths and the workspace lockfile entries are absent again and the CI absence check passes. Preserve the local archive and Git history.

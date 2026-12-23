@@ -1,17 +1,25 @@
-# WebPulse V2 freeze report
+# WebPulse V2 removal and production freeze report
 
-**23 December 2026 — V2 Beta is frozen in production.** Marketing, V1 and uptime monitoring run the freeze from [main at 2cd8c59](https://github.com/heyshreee/Web-Pulse-Analytics/commit/2cd8c59cda13d17ef108c4c56304efdf26fcc7d8). The shared API and both protected Beta deployments stayed in place.
+**23 December 2026 — V2 source was removed from all 28 GitHub branch tips before three branches were retired.** The 25 remaining tips exclude both `packages/web-v2` and `apps/v2`. Marketing, V1 and the status site run [main at 7afe9d6](https://github.com/heyshreee/Web-Pulse-Analytics/commit/7afe9d6ed69d960c3bda59c2642d5d516029c923). The local archive is verified. All 134 GitHub Actions artifacts named `v2-dist` were deleted. Historical Git revisions and protected deployments still contain V2.
 
 ## Production rollout
 
-[PR #184](https://github.com/heyshreee/Web-Pulse-Analytics/pull/184) merged into development at `72dc745`. [PR #185](https://github.com/heyshreee/Web-Pulse-Analytics/pull/185) merged into main at `2cd8c59`. All 13 checks passed on each merge commit, including CI, Security and CodeQL. Neither merge deployed production. The separately approved rollout changed only these targets.
+[PR #184](https://github.com/heyshreee/Web-Pulse-Analytics/pull/184) and [PR #185](https://github.com/heyshreee/Web-Pulse-Analytics/pull/185) first froze Beta at `2cd8c59`. The initial rollout removed public navigation and probes. The signed-in dashboard and billing checks took place during that rollout.
+
+[PR #186](https://github.com/heyshreee/Web-Pulse-Analytics/pull/186) updated the freeze documentation. Removal commits reached 25 feature branches. [PR #187](https://github.com/heyshreee/Web-Pulse-Analytics/pull/187) removed the workspace from development at `34e89cc`. [PR #188](https://github.com/heyshreee/Web-Pulse-Analytics/pull/188) removed it from main at `7afe9d6`. The remaining branch used an older directory layout.
+
+[Commit e46919f](https://github.com/heyshreee/Web-Pulse-Analytics/commit/e46919fb608e543a8854db34b9c94270f06cc46a) removed 159 tracked files under `apps/v2` from `posthog/wizard-01a23115f207` and retired its V2 build, artifact, deployment and dependency jobs. Both remaining frontend builds and 63 tests passed on that branch. This cleanup did not deploy anything. A scan of all 28 branch tips found neither source path nor a package named `webpulse-v2`.
+
+After a verified local backup, three GitHub branches were deleted. Their final commits were `08fc733` (codex/drain-postgres-tests), `109dcf3` (feat/dual-deployment-phase1-config) and `e46919f` (posthog/wizard-01a23115f207). All 25 other tips stayed unchanged.
+
+The main release removed 173 tracked files from `packages/web-v2`. All 13 checks on the main merge passed, including [CI](https://github.com/heyshreee/Web-Pulse-Analytics/actions/runs/51276306140), [Security](https://github.com/heyshreee/Web-Pulse-Analytics/actions/runs/51276306328) and [CodeQL](https://github.com/heyshreee/Web-Pulse-Analytics/actions/runs/51276306243). Automatic deployment holds remained active during manual promotion of the three sites.
 
 | Target | Serving revision | Production verification |
 | --- | --- | --- |
-| Marketing, docs and CDN | `dpl_5psHGDjDsRohRSAPbzaNSugQ7eBM` | Desktop and mobile showed the V1 tour only. Legacy Beta routes rendered the not-found page. The tracker matched its previous SHA-256 digest. |
-| V1 | `dpl_5i2r7hce4s46AATU7kbKcnKWeDqb` | Authenticated dashboard and billing loaded four KPI panels and plan options respectively. Neither page showed Beta links or made Beta requests. No payment was attempted. |
-| Status site | `dpl_3AZ4781xLQe8SqNqyoWf8VtN9cEy` | Four live checks were operational. The daily history section listed five services and excluded Beta. |
-| Supabase `platform-daily-monitor` | Version 3 | Downloaded source matched main. A read-only test of the five public probes returned operational for each. |
+| Marketing, docs and CDN | `dpl_Aco9DF4VFeZGXSPSQ5R7fvNtPEtW` | Desktop and mobile showed only the V1 tour. The legacy Beta login route rendered the not-found page. Tracker bytes were unchanged. |
+| V1 | `dpl_3GtoxRKZ8MA8m3fWwGo7QdnrdBAq` | Login and registration rendered without Beta links or requests. Authenticated pages were last checked on the initial freeze release. |
+| Status site | `dpl_EoH7oTApLgmgCNJDRg2SNNNrC5Tv` | All four on-demand checks were operational after promotion. |
+| Supabase `platform-daily-monitor` | Version 3 from the initial freeze | Unchanged during removal. All five daily targets passed an earlier read-only probe test. |
 
 ## Evidence and acceptance
 
@@ -19,27 +27,27 @@
 | --- | --- | --- |
 | Recoverable source | Verified | F:\WebPulse-Archive\V2-Beta contains a 1,037-file tracked snapshot, the all-refs bundle, inventories and instructions. All 173 tracked Beta files matched SHA-256 across the working tree, archive and temporary clone. |
 | Original branches and commits | Verified at capture | All 57 original ref entries plus HEAD were reproduced in a fresh bare repository before the merges. |
-| Development defaults | Applied on both branches | Root tasks, CSS checks and full Compose exclude V2. Browser acceptance requires `--include-beta` to start it. |
+| Workspace removal | Verified | Nine active workspaces remain. The V2 manifest, lockfile entries, Docker inputs and Compose definition are gone. The browser suite rejects `--include-beta`. |
 | GitHub deployment | Held | The V2 workflow (421793842) was disabled and archived outside active workflows. Deploy Orchestrator (421792628) remains manually disabled. |
 | Vercel automatic deployments | Git disconnected | Both projects report no Git link and no observed deploy hooks. The existing exit 0 hold remains on webpulse-beta. Direct API or CLI deployments by authorized users remain possible. |
 | Anonymous application access | Restricted | Both projects report ssoProtection.deploymentType = all. All 77 deployment URLs and 22 aliases were retested after the change. No listed root returned application HTML anonymously. |
 | DNS and aliases | Verified | Only marketing, V1 and status aliases moved. The API stayed on `dpl_4L38q8z4ebQT28uhrodX65BrFyQY`. Beta DNS and serving deployments stayed unchanged. |
 | Shared infrastructure | Preserved | No backend release, migration, billing change or private worker deployment. The monitoring function and one monitoring registry flag changed. |
-| Public source confidentiality | Open | Public GitHub repository with one reported fork. Existing refs, history, release sources and external copies remain accessible. No visibility change or historical rewrite authorized. |
-| Remote CI and tag packaging | Frozen | CI checks the pinned V2 tree. The release workflow omits the V2 build and archive. |
+| Remote retention | Copies remain | Branch-tip deletion preserves older Git objects. See the inventory below. |
+| CI and release | Verified | CI requires the V2 path and both workspace lockfile entries to be absent. Release packaging excludes V2. |
 | Recovery | Verified Git restore | See the [reactivation guide](v2-reactivation-guide.md). V2 remains protected and inactive. |
 
 ## Recovery identity at archive capture, before the merges
 
 - Origin https://github.com/heyshreee/Web-Pulse-Analytics. No local or advertised tags at capture. All 27 remote branch tips matched their tracking refs.
 - main dc5f36729843fa29ee53bbd25b65402f49dcae5f and development 3606abc285ad0937b7559ed7c26978c538e64fe0 had identical file trees. Latest main commit touching packages/web-v2 was 26fd5aa9232fe8aba93b05f8f0d35c5fa1abc320. V2 Git tree 6dff4655ccb3ec0b366d0adfa8df559f0db3c58b.
-- codex/beta-preview d314207263ef1c41a24b89e46a5cc47c06e6b37f and codex/beta-project-selection e574ce3a765cedf40814fadf699e5d255b1d09ee remain intact.
+- The archive records `codex/beta-preview` at `d314207` and `codex/beta-project-selection` at `e574ce3`. Both branches subsequently received removal commits.
 - git-backup/webpulse-v2-backup.bundle SHA-256 `5818FEA554244EB77761A264591266D634CA510E37FA1E97CDCA5E2F76F16AD7`. git bundle verify reported complete history. A normal clone restored main and passed fsck with two dangling commits. Fetching all refs into a second bare repository reproduced the full ref manifest and passed fsck.
 - The archive includes package-lock.json, manifests, templates and historical Git contents. Ignored live env files, dependency installations, build caches, generated output and logs were excluded. No credential values were exported from providers. Treat Git history as sensitive. This is a same-disk backup with no verified off-device redundancy.
 
 ## External configuration
 
-Both projects use packages/web-v2, Vite, Node 26.x and no project command overrides. The checked-in configuration runs cd ../.. && npm ci followed by npm run build and serves dist with SPA fallback and COOP. Before the change, Standard Protection excluded production domains. The approved change applied [Vercel Authentication for All Deployments](https://vercel.com/docs/deployment-protection#all-deployments) to each Beta project individually.
+Both disconnected Beta projects retain the legacy root setting `packages/web-v2`. Current branches cannot build that path. The existing deployments require [Vercel Authentication for All Deployments](https://vercel.com/docs/deployment-protection#all-deployments).
 
 | Project | Serving deployment and metadata commit | Git and environment |
 | --- | --- | --- |
@@ -54,9 +62,18 @@ The private archive contains documentation/audit.md, references.txt and v2-files
 
 ## Freeze boundaries
 
-V2 remains in npm workspaces for dependency resolution and explicit recovery commands. Compose keeps its definition outside active services. The frontend image retains only its manifest. The original workflow is preserved at `.github/frozen/deploy-v2.yml.disabled`. CI checks the V2 tree hash instead of compiling or uploading Beta. Shared API entitlement tests remain active.
+The recovery copy is under `F:\WebPulse-Archive\V2-Beta`. All 173 V2 files in its source snapshot matched the SHA-256 inventory on recheck. The bundle digest also matched.
+
+### Remote inventory on 23 December 2026
+
+- The public repository retains pre-removal commits and pull request refs, including #184 and #185. GitHub reports one fork. Its contents were not verified. No tags or releases were listed.
+- The GitHub Actions inventory went from 134 `v2-dist` artifacts to zero. The follow-up scan accounted for all 628 unrelated artifact IDs. Deleting compiled outputs preserved Git history.
+- The protected deployments above and the Beta DNS record remain. Access restrictions do not erase deployed copies.
+- The archived workflow in `.github/frozen/` and compatibility references remain in the repository. Removing a branch directory does not guarantee exclusive local custody.
 
 The [active architecture](../architecture/v1-active-architecture.md) describes shared services and deployment holds. Marketing and V1 hide Beta links, tours, plan copy and translated guidance. The five original gallery images remain in `packages/marketing/frozen/dashboard-reports` outside the public build. Shared domain constants and API entitlements remain available for recovery.
+
+The root `.gitignore` excludes both retired source paths and a root-level `webpulse-v2-backup.bundle` from ordinary staging. Ignore rules do not erase historical copies.
 
 ## Monitoring and alert evidence
 
