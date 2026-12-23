@@ -43,6 +43,25 @@ test('target registry uses canonical URLs and avoids bare docs redirect', () => 
   assert.equal(deriveIstDate('2026-12-31T18:30:00Z'), '2027-01-01');
 });
 
+test('daily tracker check rejects redirects, HTML fallbacks and unrelated JavaScript', async () => {
+  const targets = PUBLIC_TARGETS.filter(t => t.id === 'cdn');
+  assert.equal(targets.length, 1);
+  assert.equal(targets[0].url, 'https://cdn.webpulseanalytics.tech/tracker.js');
+  for (const [status, mime, body, expected] of [
+    [200, 'Text/JavaScript; charset=utf-8', 'window.tracker = {};', 'operational'],
+    [302, 'text/javascript', 'window.tracker = {};', 'failed'],
+    [200, 'text/html; note=javascript', 'tracker', 'failed'],
+    [200, 'application/javascript', '<html>tracker</html>', 'failed'],
+    [200, 'text/javascript', 'window.other = {};', 'failed'],
+  ]) {
+    const result = await probeWithRetries(targets[0], {
+      retryDelayMs: 0,
+      fetcher: async () => new Response(body, { status, headers: { 'content-type': mime } }),
+    });
+    assert.equal(result.outcome, expected, mime);
+  }
+});
+
 test('auth verification and user-supplied URL rejection', () => {
   assert.equal(verifyInvocationAuth(`Bearer ${VALID_TOKEN}`, VALID_TOKEN), true);
   assert.equal(verifyInvocationAuth(`Bearer ${'B'.repeat(40)}`, VALID_TOKEN), false);
