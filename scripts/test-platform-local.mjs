@@ -113,8 +113,10 @@ try {
   const { default: createApp } = await import('../packages/server/src/app.js');
   const api = await listen(config.api, createServer(createApp()));
   let broken = false;
-  for (const [key, folder] of Object.entries({ marketing: 'marketing', v1: 'web-v1', v2: 'web-v2' })) {
-    const html = readFileSync('packages/' + folder + '/index.html');
+  for (const [key, folder] of Object.entries({ marketing: 'marketing', v1: 'web-v1', v2: null })) {
+    const html = folder
+      ? readFileSync('packages/' + folder + '/index.html')
+      : '<title>WebPulse (Beta) — Real-time web analytics</title><div id="root"></div>';
     await listen(
       config[key],
       createServer((req, res) => {
