@@ -1,24 +1,35 @@
 # WebPulse V2 freeze report
 
-**23 December 2026 • Anonymous access restricted, archive verified, local workflow changes only.** Public GitHub source and remote builds remain. The owner requested no push or PR. The freeze is recorded in a local commit only. No merge, deployment, DNS change, billing change, migration or production data write was made.
+**23 December 2026 — V2 Beta is frozen in production.** Marketing, V1 and uptime monitoring run the freeze from [main at 2cd8c59](https://github.com/heyshreee/Web-Pulse-Analytics/commit/2cd8c59cda13d17ef108c4c56304efdf26fcc7d8). The shared API and both protected Beta deployments stayed in place.
+
+## Production rollout
+
+[PR #184](https://github.com/heyshreee/Web-Pulse-Analytics/pull/184) merged into development at `72dc745`. [PR #185](https://github.com/heyshreee/Web-Pulse-Analytics/pull/185) merged into main at `2cd8c59`. All 13 checks passed on each merge commit, including CI, Security and CodeQL. Neither merge deployed production. The separately approved rollout changed only these targets.
+
+| Target | Serving revision | Production verification |
+| --- | --- | --- |
+| Marketing, docs and CDN | `dpl_5psHGDjDsRohRSAPbzaNSugQ7eBM` | Desktop and mobile showed the V1 tour only. Legacy Beta routes rendered the not-found page. The tracker matched its previous SHA-256 digest. |
+| V1 | `dpl_5i2r7hce4s46AATU7kbKcnKWeDqb` | Authenticated dashboard and billing loaded four KPI panels and plan options respectively. Neither page showed Beta links or made Beta requests. No payment was attempted. |
+| Status site | `dpl_3AZ4781xLQe8SqNqyoWf8VtN9cEy` | Four live checks were operational. The daily history section listed five services and excluded Beta. |
+| Supabase `platform-daily-monitor` | Version 3 | Downloaded source matched main. A read-only test of the five public probes returned operational for each. |
 
 ## Evidence and acceptance
 
 | Requirement | Result | Evidence |
 | --- | --- | --- |
 | Recoverable source | Verified | F:\WebPulse-Archive\V2-Beta contains a 1,037-file tracked snapshot, the all-refs bundle, inventories and instructions. All 173 tracked Beta files matched SHA-256 across the working tree, archive and temporary clone. |
-| Original branches and commits | Verified | No dedicated V2 branch was found. main, development and both beta-related feature branches are unchanged. All 57 original ref entries plus HEAD were reproduced in a fresh bare repository. |
-| Local development | Applied locally | chore/freeze-v2-beta starts from development. Root shortcuts, default builds, tests, CSS checks and full Compose no longer launch or build the Beta app. The standalone browser suite requires --include-beta to start it. |
-| GitHub deployment | Disabled and read back | Deploy V2 Beta Dashboard (421793842) is disabled_manually. The orchestrator (421792628) remains disabled_manually. V1, backend, marketing and Release remain active. |
+| Original branches and commits | Verified at capture | All 57 original ref entries plus HEAD were reproduced in a fresh bare repository before the merges. |
+| Development defaults | Applied on both branches | Root tasks, CSS checks and full Compose exclude V2. Browser acceptance requires `--include-beta` to start it. |
+| GitHub deployment | Held | The V2 workflow (421793842) was disabled and archived outside active workflows. Deploy Orchestrator (421792628) remains manually disabled. |
 | Vercel automatic deployments | Git disconnected | Both projects report no Git link and no observed deploy hooks. The existing exit 0 hold remains on webpulse-beta. Direct API or CLI deployments by authorized users remain possible. |
 | Anonymous application access | Restricted | Both projects report ssoProtection.deploymentType = all. All 77 deployment URLs and 22 aliases were retested after the change. No listed root returned application HTML anonymously. |
-| DNS and aliases | Preserved | Same deployment IDs and alias mappings before and after. beta CNAME retained. No other domains changed. |
-| V1 and shared infrastructure | Partially verified | Public checks and disposable tests below. No change to packages, shared libraries, Supabase or production workers. |
+| DNS and aliases | Verified | Only marketing, V1 and status aliases moved. The API stayed on `dpl_4L38q8z4ebQT28uhrodX65BrFyQY`. Beta DNS and serving deployments stayed unchanged. |
+| Shared infrastructure | Preserved | No backend release, migration, billing change or private worker deployment. The monitoring function and one monitoring registry flag changed. |
 | Public source confidentiality | Open | Public GitHub repository with one reported fork. Existing refs, history, release sources and external copies remain accessible. No visibility change or historical rewrite authorized. |
-| Remote CI and tag packaging | Open | Remote CI still builds V2 and Release can package it on version tags. Keep tags on hold pending review. The local commit does not affect remote runs. |
-| Recovery | Verified Git restore | See the [reactivation guide](v2-reactivation-guide.md) for commands, environment checks, isolated release, domain restoration and rollback. No reactivation or deployment attempted. |
+| Remote CI and tag packaging | Frozen | CI checks the pinned V2 tree. The release workflow omits the V2 build and archive. |
+| Recovery | Verified Git restore | See the [reactivation guide](v2-reactivation-guide.md). V2 remains protected and inactive. |
 
-## Recovery identity
+## Recovery identity at archive capture, before the merges
 
 - Origin https://github.com/heyshreee/Web-Pulse-Analytics. No local or advertised tags at capture. All 27 remote branch tips matched their tracking refs.
 - main dc5f36729843fa29ee53bbd25b65402f49dcae5f and development 3606abc285ad0937b7559ed7c26978c538e64fe0 had identical file trees. Latest main commit touching packages/web-v2 was 26fd5aa9232fe8aba93b05f8f0d35c5fa1abc320. V2 Git tree 6dff4655ccb3ec0b366d0adfa8df559f0db3c58b.
@@ -41,24 +52,28 @@ The resolver reported beta CNAME 54bb95b48d89c672.vercel-dns-017.com with TTL 60
 
 The private archive contains documentation/audit.md, references.txt and v2-files.csv, deployment-config/verified-urls.csv and before/after JSON, plus environment-reference with names and scopes only. The project API target field can reference a canceled or failed attempt. Use alias mappings for the serving IDs.
 
-## Local scope and risks
+## Freeze boundaries
 
-The package remains in npm workspaces to preserve dependencies and the lockfile. Direct workspace commands can still run V2. No tracked IDE launcher was found. The Compose extension preserves the service definition outside services. The frontend Dockerfile retains only the V2 manifest. The deploy workflow was moved byte-for-byte to .github/frozen/deploy-v2.yml.disabled. The orchestrator and tag packaging exclude V2 locally. The existing CI job and aggregate dependency remain, with a pinned Git tree check replacing Beta compilation and artifact upload. Shared API entitlement tests remain active.
+V2 remains in npm workspaces for dependency resolution and explicit recovery commands. Compose keeps its definition outside active services. The frontend image retains only its manifest. The original workflow is preserved at `.github/frozen/deploy-v2.yml.disabled`. CI checks the V2 tree hash instead of compiling or uploading Beta. Shared API entitlement tests remain active.
 
-The [active architecture](../architecture/v1-active-architecture.md) lists service ownership. No exclusive Beta API, worker, database or storage bucket was established. Keep the shared tracker, API, Supabase RLS and migrations, sessions, Redis, billing hold and webhooks intact. Local marketing and V1 hide the Beta links, tour, gallery, plan copy and translated guidance. Legacy marketing /beta paths now use the normal not-found page. The five original gallery files are retained in packages/marketing/frozen/dashboard-reports, outside the public build. The deployed sites remain unchanged.
+The [active architecture](../architecture/v1-active-architecture.md) describes shared services and deployment holds. Marketing and V1 hide Beta links, tours, plan copy and translated guidance. The five original gallery images remain in `packages/marketing/frozen/dashboard-reports` outside the public build. Shared domain constants and API entitlements remain available for recovery.
 
-The local status site checks four public endpoints on demand. The daily function checks those four plus documentation. The private observer checks seven components. Beta is excluded from new observations, daily cards and signed snapshot presentation. Existing aggregate history stays intact. Previously queued Beta emails are rejected before delivery and the private alert dispatcher skips Beta entries. The shared database and hosted schedules were not changed. The deployed probes may still alert on authentication redirects. Unrelated OpenSpec edits were left intact.
+## Monitoring and alert evidence
 
-## Verification
+The daily function excludes V2 from its target list and rejects queued Beta transitions before email delivery. The status site filters older snapshots and daily cards. The private observer source excludes Beta and its dispatcher skips old Beta entries. This rollout did not verify a running private observer.
+
+A separate production update set only `public.platform_daily_services.enabled` to `false` for `id = 'v2'`. Readback confirmed the other five rows stayed enabled. The original enrollment date and one historical Beta observation remained. Checks, runs, alert state, outbox, global configuration and cron definitions matched their pre-update values.
+
+## Earlier checks before the production rollout
 
 - Root workspace and example environment checks, 103-file syntax check, 52 static migrations, tracker build, frontend CSS and diff checks passed. No SQL migration was run against production.
 - In the isolated clone, npm ci, lint, 293 tests and the active build passed. No V2 dist was generated. Initial status-worker typechecking exhausted memory. The full retry passed with a 768 MiB Node heap and one V8 pool thread. All 18 acceptance verdict tests passed.
-- Workflow and Compose YAML parsed. Both Compose service lists retain marketing and V1 and exclude V2. Docker was absent on Windows and WSL startup returned E_UNEXPECTED. Image builds and container acceptance remain unverified.
+- Both Compose profiles excluded Beta. Docker was unavailable locally. The subsequent GitHub CI runs passed container smoke tests and two-node Community and Cloud acceptance.
 - Before and after access changes, app root, /login, /dashboard and marketing returned 200. Anonymous Chrome checks at 390 and 1280 px rendered login and marketing without uncaught page errors or horizontal overflow. The dashboard redirected to login. Tracking and third-party requests were blocked during those checks. Local preview smoke checks rendered both widths. The standalone marketing preview logged connection refusals for /api/v1/meta without its API.
 - Production health and tracker-script checks returned 200 before (779 ms, 382 ms) and after (635 ms, 302 ms). These are single samples, with no cold/warm attribution or performance conclusion. CDN /tracker.js returned 200 application/javascript. Projects returned 401 without a session. /api/v1/meta reported billing disabled. The WebSocket handshake succeeded. Engine.IO polling returned 400 before and after, including with the app origin.
-- No real customer login, authenticated production analytics, ingestion, purchase, scheduled cleanup, runtime-log review or production database inspection. No claim of full production functionality.
+- The initial anonymous audit did not cover authenticated pages. The later signed-in checks are recorded above. No production purchase, test ingestion or manual scheduled run was performed.
 - The V1 production build graph contained 847 modules and zero from web-v2. All 17 disposable Cloud browser phases passed with Beta excluded, including registration, OTP, sign-in, dashboard, project creation, restart, tracking, analytics CSV export, Nano restrictions, Pro billing fixture, password change and logout. Two page views and one event persisted. The 224 layout samples covered seven widths in both themes with zero overflow, network failures or page errors. No hosted checkout ran.
 
-## Remaining decisions
+## Pending scheduled verification
 
-Keep the changes local per owner instruction. Until an approved review reaches the shared branches, remote CI, new version tags and older workflow revisions can still build Beta. Keep deployment holds and do not issue release tags from those definitions. A later approved integration must recheck CI, security, CodeQL and production aliases before any merge or deployment. Do not disable shared Release, monitoring, V1 or marketing workflows to compensate. Protecting Vercel does not make the source local-only.
+The audit found no open or queued alerts. The first scheduled run after the registry change is due at 00:00 IST on 24 December 2026 (18:30 UTC on 23 December). Its outcome is pending. Confirm a completed run with five expected observations, no V2 observation and no false alert in the outbox. The read-only probe test cannot establish the scheduled result.
