@@ -1,6 +1,6 @@
 # V1 active architecture
 
-As of 23 December 2026, V1 is the active production dashboard. Both `development` and `main` contain the freeze. Marketing, V1, the status site and the daily monitor were released from `main` at `2cd8c59`. The shared backend and protected V2 deployments were unchanged. The public repository retains both source trees.
+As of 23 December 2026, V1 is the sole dashboard workspace. The audit after branch restoration found no `packages/web-v2` or legacy `apps/v2` on any of the 28 GitHub branch tips, including `development` at `34e89cc` and `main` at `7afe9d6`. Marketing, V1 and the status site run `7afe9d6`. The shared API, daily monitor and protected legacy deployments were unchanged during this release.
 
 | Surface | Runtime and owner | Boundary |
 | --- | --- | --- |
@@ -10,7 +10,7 @@ As of 23 December 2026, V1 is the active production dashboard. Both `development
 | api.webpulseanalytics.tech | packages/server, webpulse-api, Express on 3000 locally | REST, sessions, project permissions, entitlements, telemetry, billing and webhooks. Persistent Node supports Socket.IO. Functions must not start listeners or timers. |
 | status.webpulseanalytics.tech | packages/status-web, webpulse-status | Vercel Functions serve on-demand checks and read daily history. Automatic Git deployment is disconnected. |
 | Daily uptime | Supabase project `brjltpxgthgjiaufycvc`, `platform-daily-monitor` v3 | Scheduled observations and operator alerts are separate from customer status pages. |
-| beta.webpulseanalytics.tech | packages/web-v2, webpulse-beta and legacy web-pulse-analytics-beta | Archived dashboard. Both projects require Vercel sign-in, with Git disconnected. Keep V2 code, dependencies and migration history recoverable. |
+| beta.webpulseanalytics.tech | webpulse-beta and legacy web-pulse-analytics-beta | Retained deployments require Vercel sign-in. Both projects are disconnected from Git. Their configured source path is absent from current branches. |
 
 ## Shared contracts
 
@@ -27,12 +27,16 @@ Keep PostgreSQL, RLS, sessions, project records, usage, analytics, billing and i
 
 ## Deployment holds
 
-The GitHub deployment orchestrator remains manually disabled. The V2 workflow is archived under `.github/frozen/`. CI verifies the pinned V2 tree, and release packaging excludes V2. The Vercel projects for marketing, V1 and the API retain their `exit 0` ignored-build commands. Both Beta projects remain disconnected from Git and require Vercel Authentication on all URLs.
+The GitHub deployment orchestrator remains manually disabled. The original V2 workflow is archived under `.github/frozen/`. The CI job retaining the Beta name now verifies that the package directory and lockfile entries are absent. Release packaging excludes V2. Marketing, V1 and the API retain their Vercel `exit 0` ignored-build commands. Both Beta projects require authentication on all URLs.
 
 ## Local workflow
 
 Use Node 24 with the root lockfile. Run npm ci and npm --workspace=@webpulse/tracker run build. Start npm run dev:isolated with local PostgreSQL and PostgREST, npm run dev:v1 and optionally npm run dev:marketing in separate terminals. Use npm run build:v1 for the V1 artifact. The root build, lint, test and typecheck commands select the nine active workspaces. Keep those selections aligned when adding a workspace.
 
-The full Compose profile runs the API, tracker CDN, V1 and marketing. The frozen extension is reference data. The frontend image copies the V2 manifest for dependency resolution and excludes V2 application source. Explicit npm --workspaces commands can still reach V2. The default browser acceptance run checks V1, marketing and shared backend behavior. The platform drill checks the marketing and V1 shells plus API, authentication, ingestion, database and billing diagnostics.
+The full Compose profile runs the API, tracker CDN, V1 and marketing. Neither Docker image copies the V2 manifest. The browser suite checks V1, marketing and shared backend behavior and rejects `--include-beta`. The platform drill checks the marketing and V1 shells plus API, authentication, ingestion, database and billing diagnostics.
+
+## Recovery boundary
+
+Use the verified local snapshot and Git bundle in `F:\WebPulse-Archive\V2-Beta` for recovery. All 134 `v2-dist` artifacts were deleted from GitHub Actions. Older commits, pull request references and protected deployments remain. The root `.gitignore` covers both retired paths and the recovery bundle filename.
 
 See the [freeze report](../operations/v2-freeze-report.md) and [recovery steps](../operations/v2-reactivation-guide.md).

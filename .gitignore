@@ -47,3 +47,8 @@ coverage/
 .env.*
 !.env.example
 !.env.*.example
+
+# Keep locally restored Beta workspaces and the recovery bundle out of Git.
+/packages/web-v2/
+/apps/v2/
+/webpulse-v2-backup.bundle
