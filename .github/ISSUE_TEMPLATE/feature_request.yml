@@ -17,7 +17,6 @@ body:
       label: Area
       options:
         - V1 dashboard (apps/v1)
-        - V2 dashboard (apps/v2)
         - Marketing / docs site
         - Backend API
         - Tracking script
@@ -33,10 +32,9 @@ body:
     id: release-line
     attributes:
       label: Target component
-      description: Keep V1 and V2 isolated; shared backend/tooling goes to development.
+      description: Shared backend/tooling goes to development.
       options:
         - V1 dashboard (apps/v1)
-        - V2 dashboard (apps/v2)
         - Shared backend / tooling (development)
         - Unsure
     validations:

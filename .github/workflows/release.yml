@@ -35,17 +35,10 @@ jobs:
           npm ci
           npm run build
 
-      - name: Build V2 Dashboard
-        working-directory: apps/v2
-        run: |
-          npm ci
-          npm run build
-
       - name: Package build artifacts
         run: |
           tar -czf "webpulse-marketing-${GITHUB_REF_NAME}.tar.gz" -C apps/marketing dist
           tar -czf "webpulse-v1-${GITHUB_REF_NAME}.tar.gz" -C apps/v1 dist
-          tar -czf "webpulse-v2-${GITHUB_REF_NAME}.tar.gz" -C apps/v2 dist
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
