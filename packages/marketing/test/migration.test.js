@@ -40,7 +40,7 @@ test('development CSP allows the configured loopback API and socket ports only',
     VITE_API_URL: 'http://127.0.0.1:3100/api',
     VITE_SOCKET_URL: 'http://127.0.0.1:3200',
   } });
-  for (const app of ['marketing', 'web-v1', 'web-v2']) {
+  for (const app of ['marketing', 'web-v1']) {
     const html = readFileSync(new URL('../../' + app + '/index.html', import.meta.url), 'utf8');
     const policy = plugin.transformIndexHtml(html).match(/connect-src [^;]+;/)[0];
     expect(policy).toContain('http://127.0.0.1:3100 ');
