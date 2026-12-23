@@ -1,6 +1,6 @@
 # WebPulse V2 removal and production freeze report
 
-**23 December 2026 — V2 source was removed from all 28 GitHub branch tips before three branches were retired.** The 25 remaining tips exclude both `packages/web-v2` and `apps/v2`. Marketing, V1 and the status site run [main at 7afe9d6](https://github.com/heyshreee/Web-Pulse-Analytics/commit/7afe9d6ed69d960c3bda59c2642d5d516029c923). The local archive is verified. All 134 GitHub Actions artifacts named `v2-dist` were deleted. Historical Git revisions and protected deployments still contain V2.
+**23 December 2026 — All 28 GitHub branch tips exclude V2 source.** A fresh scan after restoring three branches found no `packages/web-v2`, `apps/v2` or package named `webpulse-v2`. Marketing, V1 and the status site run [main at 7afe9d6](https://github.com/heyshreee/Web-Pulse-Analytics/commit/7afe9d6ed69d960c3bda59c2642d5d516029c923). The local archive is verified. All 134 GitHub Actions artifacts named `v2-dist` were deleted. Historical Git revisions and protected deployments still contain V2.
 
 ## Production rollout
 
@@ -8,9 +8,15 @@
 
 [PR #186](https://github.com/heyshreee/Web-Pulse-Analytics/pull/186) updated the freeze documentation. Removal commits reached 25 feature branches. [PR #187](https://github.com/heyshreee/Web-Pulse-Analytics/pull/187) removed the workspace from development at `34e89cc`. [PR #188](https://github.com/heyshreee/Web-Pulse-Analytics/pull/188) removed it from main at `7afe9d6`. The remaining branch used an older directory layout.
 
-[Commit e46919f](https://github.com/heyshreee/Web-Pulse-Analytics/commit/e46919fb608e543a8854db34b9c94270f06cc46a) removed 159 tracked files under `apps/v2` from `posthog/wizard-01a23115f207` and retired its V2 build, artifact, deployment and dependency jobs. Both remaining frontend builds and 63 tests passed on that branch. This cleanup did not deploy anything. A scan of all 28 branch tips found neither source path nor a package named `webpulse-v2`.
+[Commit e46919f](https://github.com/heyshreee/Web-Pulse-Analytics/commit/e46919fb608e543a8854db34b9c94270f06cc46a) removed 159 tracked files under `apps/v2` from `posthog/wizard-01a23115f207` and retired its V2 build, artifact, deployment and dependency jobs. Both remaining frontend builds and 63 tests passed on that branch. This cleanup did not deploy anything.
 
-After a verified local backup, three GitHub branches were deleted. Their final commits were `08fc733` (codex/drain-postgres-tests), `109dcf3` (feat/dual-deployment-phase1-config) and `e46919f` (posthog/wizard-01a23115f207). All 25 other tips stayed unchanged.
+Three temporarily deleted branches were restored at the exact commits saved in the local recovery bundle. The other 25 branch tips stayed unchanged.
+
+| Restored branch | Verified commit |
+| --- | --- |
+| `codex/drain-postgres-tests` | `08fc733` |
+| `feat/dual-deployment-phase1-config` | `109dcf3` |
+| `posthog/wizard-01a23115f207` | `e46919f` |
 
 The main release removed 173 tracked files from `packages/web-v2`. All 13 checks on the main merge passed, including [CI](https://github.com/heyshreee/Web-Pulse-Analytics/actions/runs/51276306140), [Security](https://github.com/heyshreee/Web-Pulse-Analytics/actions/runs/51276306328) and [CodeQL](https://github.com/heyshreee/Web-Pulse-Analytics/actions/runs/51276306243). Automatic deployment holds remained active during manual promotion of the three sites.
 
@@ -62,7 +68,7 @@ The private archive contains documentation/audit.md, references.txt and v2-files
 
 ## Freeze boundaries
 
-The recovery copy is under `F:\WebPulse-Archive\V2-Beta`. All 173 V2 files in its source snapshot matched the SHA-256 inventory on recheck. The bundle digest also matched.
+The recovery copy is under `F:\WebPulse-Archive\V2-Beta`. All 173 V2 files in its source snapshot matched the SHA-256 inventory on recheck. All 1,037 snapshot files matched the archived commit. The bundle digest and reference inventory also matched.
 
 ### Remote inventory on 23 December 2026
 

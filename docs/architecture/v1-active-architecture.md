@@ -1,6 +1,6 @@
 # V1 active architecture
 
-As of 23 December 2026, V1 is the sole dashboard workspace. Both `packages/web-v2` and legacy `apps/v2` were absent from all 28 branch tips after `e46919f`. Three branches were then retired. The 25 remaining GitHub branches include `development` at `34e89cc` and `main` at `7afe9d6`. Marketing, V1 and the status site run the latter revision. The shared API, daily monitor and protected legacy deployments were unchanged during this release.
+As of 23 December 2026, V1 is the sole dashboard workspace. The audit after branch restoration found no `packages/web-v2` or legacy `apps/v2` on any of the 28 GitHub branch tips, including `development` at `34e89cc` and `main` at `7afe9d6`. Marketing, V1 and the status site run `7afe9d6`. The shared API, daily monitor and protected legacy deployments were unchanged during this release.
 
 | Surface | Runtime and owner | Boundary |
 | --- | --- | --- |

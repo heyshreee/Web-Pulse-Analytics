@@ -4,7 +4,7 @@ The 2026-12-23 snapshot predates the freeze. Keep the archive offline and immuta
 
 ## Production baseline as of 23 December 2026
 
-The 28-branch audit found neither `packages/web-v2` nor legacy `apps/v2` after the final removal at `e46919f`. Three branches were subsequently retired, leaving 25. The removal reached development at `34e89cc` and main at `7afe9d6`. Marketing, V1 and the status site run `7afe9d6`. The shared API and daily function retained their previous deployments. Check the [freeze report](v2-freeze-report.md) for serving IDs and the [active architecture](../architecture/v1-active-architecture.md) for holds.
+After the three branches were restored, all 28 GitHub branch tips still excluded both `packages/web-v2` and legacy `apps/v2`. The removal reached development at `34e89cc` and main at `7afe9d6`. Marketing, V1 and the status site run `7afe9d6`. The shared API and daily function retained their previous deployments. Check the [freeze report](v2-freeze-report.md) for serving IDs and the [active architecture](../architecture/v1-active-architecture.md) for holds.
 
 Recover from the verified local archive in an isolated directory. Checking out a current remote branch or running npm install cannot restore the missing source. All 134 GitHub Actions `v2-dist` artifacts were deleted. Historical Git commits and protected deployments remain. The snapshot contains older automation and monitoring targets. Never publish the archive or restore its entire tree over the active repository.
 
@@ -42,11 +42,11 @@ git switch -c review/v2-recovery
 
 If Git recovery fails, stop and preserve the evidence. The source directory contains a separate tracked snapshot including the lockfile. The legacy deployment used apps/v2 at 6b995c35352ef14fa7313bcd5abdcf3e388ea94d. Inspect that revision separately if needed. Never overwrite main or force-push a mirror.
 
-### Legacy source and retired branch tips
+### Legacy source and restored branches
 
 The original bundle includes `018141a`, the PostHog setup commit before the 159-file legacy removal. Inspect it from the reconstructed mirror with `git -C $m ls-tree -r 018141a -- apps/v2`. This legacy tree differs from the 173-file dashboard snapshot used above.
 
-A separate verified bundle at `F:\WebPulse-Archive\Branch-recovery-20261223-08fc733\branches.bundle` preserves the final three retired branch tips under `refs/remotes/origin/`. Use `git bundle list-heads` to inspect it. The final tips exclude V2. Recover into an isolated repository and keep the original archive intact.
+A separate verified bundle at `F:\WebPulse-Archive\Branch-recovery-20261223-08fc733\branches.bundle` preserves the three restored branch tips under `refs/remotes/origin/`. Use `git bundle list-heads` to inspect it. The [restored commits](v2-freeze-report.md) already contain the removal changes. Use the original pre-freeze bundle to recover V2 source. Recover into an isolated repository and keep the original archive intact.
 
 ## 2. Validate the recovered snapshot locally
 
