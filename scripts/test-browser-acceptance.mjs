@@ -205,7 +205,6 @@ async function run() {
   let backendServer = null;
   let viteV1 = null;
   let viteMkt = null;
-  let viteV2 = null;
   let browser = null;
   let rootPool = null;
   let dbPool = null;
@@ -220,7 +219,7 @@ async function run() {
 
   try {
     // Fail before creating fixtures if any fixed port belongs to an existing service.
-    for (const port of [API_PORT, V1_PORT, MKT_PORT, V2_PORT]) {
+    for (const port of [API_PORT, V1_PORT, MKT_PORT]) {
       await new Promise((resolve, reject) => {
         const probe = createServer();
         probe.once('error', reject);
@@ -425,8 +424,7 @@ async function run() {
     // 5. Start Vite dev servers sequentially
     viteMkt = await startVite('packages/marketing', MKT_PORT, tempDir);
     viteV1 = await startVite('packages/web-v1', V1_PORT, tempDir);
-    viteV2 = await startVite('packages/web-v2', V2_PORT, tempDir);
-    record('Vite frontends startup', true, '5173 (v1), 5174 (marketing), 5175 (v2)');
+    record('Vite frontends startup', true, '5173 (v1), 5174 (marketing)');
 
     // 6. Launch Chrome
     browser = await chromium.launch({
@@ -997,18 +995,8 @@ async function run() {
     const memberEmail = 'member-' + EDITION + '@example.test';
     const invitation = { email: memberEmail, role: 'viewer' };
     const members = path + '/members';
-    const beta = V2_URL + '/dashboard';
     if (IS_CLOUD) {
       assert.equal((await api(members, 403, invitation)).code, 'TEAM_LIMIT_REACHED');
-      await go(beta);
-      await snap('nano');
-      checkRoute(
-        page.url(),
-        beta,
-        await page.getByRole('heading', { name: 'V2 Beta access is restricted' }).isVisible(),
-        await page.getByText('Open V1 Stable').isVisible(),
-      );
-      assert.doesNotMatch(await page.locator('body').innerText(), /browser-one/i);
       const denied = await fetch(API_URL + '/api/v1/projects', {
         headers: { Authorization: 'Bearer ' + userToken, 'X-WebPulse-App': 'v2_beta' },
       });
@@ -1054,23 +1042,6 @@ async function run() {
       assert.equal((await api('/auth/session')).user.plan, 'pro');
     } else await api('/payment/downgrade', 503, { planId: 'nano' });
     record('billing', true, IS_CLOUD ? 'Pro fixture only' : 'Disabled');
-    await go(beta);
-    await snap('11-beta');
-    checkRoute(
-      page.url(),
-      beta,
-      await page.getByRole('heading', { name: 'Dashboard', exact: true }).isVisible(),
-      await page.locator('.nav-item.is-active').getByText('Dashboard').isVisible(),
-    );
-    await page.locator('#project-switch').click();
-    await page.getByText('browser-one', { exact: true }).first().click();
-    await page.locator('.project-switch-name', { hasText: 'browser-one' }).waitFor();
-    await page.waitForFunction(
-      () =>
-        /Events\s+1\b/i.test(document.body.innerText) && /Page views\s+2\b/i.test(document.body.innerText),
-    );
-    record('beta', true, 'Selected browser-one, 2 pageviews and 1 event');
-    await responsive('beta');
     const routes = [
       ['/dashboard', 'Global Insights', /Traffic momentum|Live geography|Total events/i],
       ['/dashboard/projects', 'Your Projects', /browser-one/i],
@@ -1229,7 +1200,6 @@ async function run() {
         'register',
         'otp',
         'login',
-        'beta',
         'dashboard',
         'projects',
         'browser-one',
@@ -1264,7 +1234,6 @@ async function run() {
     if (audit) record('accessibility', audit.finish());
   } finally {
     if (browser) await browser.close().catch(() => {});
-    killProc(viteV2);
     killProc(viteV1);
     killProc(viteMkt);
     if (backendServer?.io) backendServer.io.close();
