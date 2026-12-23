@@ -1,6 +1,6 @@
 # V1 active architecture
 
-As of 23 December 2026, V1 is the sole dashboard workspace. The audit after branch restoration found no `packages/web-v2` or legacy `apps/v2` on any of the 28 GitHub branch tips, including `development` at `34e89cc` and `main` at `7afe9d6`. Marketing, V1 and the status site run `7afe9d6`. The shared API, daily monitor and protected legacy deployments were unchanged during this release.
+As of 23 December 2026, V1 is the only dashboard workspace. All 27 remaining GitHub branch tips exclude `packages/web-v2` and legacy `apps/v2`. At the audit, `development` (`b46549f`) and `main` (`44617cc`) had identical file trees.
 
 | Surface | Runtime and owner | Boundary |
 | --- | --- | --- |
@@ -11,6 +11,12 @@ As of 23 December 2026, V1 is the sole dashboard workspace. The audit after bran
 | status.webpulseanalytics.tech | packages/status-web, webpulse-status | Vercel Functions serve on-demand checks and read daily history. Automatic Git deployment is disconnected. |
 | Daily uptime | Supabase project `brjltpxgthgjiaufycvc`, `platform-daily-monitor` v3 | Scheduled observations and operator alerts are separate from customer status pages. |
 | beta.webpulseanalytics.tech | webpulse-beta and legacy web-pulse-analytics-beta | Retained deployments require Vercel sign-in. Both projects are disconnected from Git. Their configured source path is absent from current branches. |
+
+## Production release
+
+Marketing, V1 and the status site serve builds from `main` at `44617cc`. The shared API, daily monitor and both protected Beta deployments stayed on their previous versions. The [freeze report](../operations/v2-freeze-report.md) lists the serving deployment IDs.
+
+In a signed-in production session, the V1 dashboard rendered four KPI panels and billing showed the current plan and plan choices. Neither page displayed V2 links or issued V2 requests. The checks left subscriptions and payments unchanged.
 
 ## Shared contracts
 
