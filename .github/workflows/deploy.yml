@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - development
-      - beta
       - main
   workflow_dispatch:
     inputs:
@@ -14,7 +13,6 @@ on:
         type: choice
         options:
           - development
-          - beta
           - production
         default: 'development'
       target:
@@ -25,7 +23,6 @@ on:
           - all
           - marketing
           - v1
-          - v2
           - backend
         default: 'all'
       dry_run:
@@ -50,7 +47,6 @@ jobs:
       environment: ${{ steps.matrix.outputs.environment }}
       deploy_marketing: ${{ steps.matrix.outputs.deploy_marketing }}
       deploy_v1: ${{ steps.matrix.outputs.deploy_v1 }}
-      deploy_v2: ${{ steps.matrix.outputs.deploy_v2 }}
       deploy_backend: ${{ steps.matrix.outputs.deploy_backend }}
       dry_run: ${{ steps.matrix.outputs.dry_run }}
     steps:
@@ -65,15 +61,12 @@ jobs:
 
           # Resolve environment:
           # - main branch maps directly to production environment
-          # - beta branch maps directly to beta environment
           # - development branch maps to development environment
           # - manual dispatch uses the explicitly selected environment
           if [ "$EVENT" = "workflow_dispatch" ]; then
             ENV="$INPUT_ENV"
           elif [ "$REF_NAME" = "main" ]; then
             ENV="production"
-          elif [ "$REF_NAME" = "beta" ]; then
-            ENV="beta"
           else
             ENV="development"
           fi
@@ -81,46 +74,24 @@ jobs:
           echo "environment=$ENV" >> "$GITHUB_OUTPUT"
           echo "dry_run=$DRY_RUN" >> "$GITHUB_OUTPUT"
 
-          # Determine application targets based on architecture rules:
-          # - Production: packages/marketing, packages/web-v1, packages/server (V2 is NEVER deployed to production)
-          # - Beta: packages/web-v2 only
-          # - Development: all workspace apps preview
+          case "$ENV" in production|development) ;; *) exit 1 ;; esac
+          case "$INPUT_TARGET" in all|marketing|v1|backend) ;; *) exit 1 ;; esac
           DEPLOY_MARKETING="false"
           DEPLOY_V1="false"
-          DEPLOY_V2="false"
           DEPLOY_BACKEND="false"
 
-          if [ "$ENV" = "production" ]; then
-            if [ "$INPUT_TARGET" = "all" ] || [ "$INPUT_TARGET" = "marketing" ]; then DEPLOY_MARKETING="true"; fi
-            if [ "$INPUT_TARGET" = "all" ] || [ "$INPUT_TARGET" = "v1" ]; then DEPLOY_V1="true"; fi
-            if [ "$INPUT_TARGET" = "all" ] || [ "$INPUT_TARGET" = "backend" ]; then DEPLOY_BACKEND="true"; fi
-            if [ "$INPUT_TARGET" = "v2" ]; then
-              echo "::error::Target 'v2' (packages/web-v2) cannot be deployed to 'production'! V2 is strictly beta. Production dashboard is V1."
-              exit 1
-            fi
-          elif [ "$ENV" = "beta" ]; then
-            if [ "$INPUT_TARGET" = "all" ] || [ "$INPUT_TARGET" = "v2" ]; then DEPLOY_V2="true"; fi
-            if [ "$INPUT_TARGET" = "marketing" ] || [ "$INPUT_TARGET" = "v1" ] || [ "$INPUT_TARGET" = "backend" ]; then
-              echo "::error::Target '$INPUT_TARGET' cannot be deployed to 'beta'. Beta is reserved exclusively for packages/web-v2."
-              exit 1
-            fi
-          else
-            if [ "$INPUT_TARGET" = "all" ] || [ "$INPUT_TARGET" = "marketing" ]; then DEPLOY_MARKETING="true"; fi
-            if [ "$INPUT_TARGET" = "all" ] || [ "$INPUT_TARGET" = "v1" ]; then DEPLOY_V1="true"; fi
-            if [ "$INPUT_TARGET" = "all" ] || [ "$INPUT_TARGET" = "v2" ]; then DEPLOY_V2="true"; fi
-            if [ "$INPUT_TARGET" = "all" ] || [ "$INPUT_TARGET" = "backend" ]; then DEPLOY_BACKEND="true"; fi
-          fi
+          if [ "$INPUT_TARGET" = "all" ] || [ "$INPUT_TARGET" = "marketing" ]; then DEPLOY_MARKETING="true"; fi
+          if [ "$INPUT_TARGET" = "all" ] || [ "$INPUT_TARGET" = "v1" ]; then DEPLOY_V1="true"; fi
+          if [ "$INPUT_TARGET" = "all" ] || [ "$INPUT_TARGET" = "backend" ]; then DEPLOY_BACKEND="true"; fi
 
           echo "deploy_marketing=$DEPLOY_MARKETING" >> "$GITHUB_OUTPUT"
           echo "deploy_v1=$DEPLOY_V1" >> "$GITHUB_OUTPUT"
-          echo "deploy_v2=$DEPLOY_V2" >> "$GITHUB_OUTPUT"
           echo "deploy_backend=$DEPLOY_BACKEND" >> "$GITHUB_OUTPUT"
 
           echo "=== WebPulse Deployment Resolution ==="
           echo "Environment: $ENV"
           echo "Marketing:   $DEPLOY_MARKETING"
           echo "V1:          $DEPLOY_V1"
-          echo "V2:          $DEPLOY_V2"
           echo "Backend:     $DEPLOY_BACKEND"
           echo "Dry Run:     $DRY_RUN"
 
@@ -144,16 +115,6 @@ jobs:
       dry_run: ${{ needs.resolve.outputs.dry_run == 'true' }}
     secrets: inherit
 
-  v2:
-    name: V2 (Beta)
-    needs: resolve
-    if: needs.resolve.outputs.deploy_v2 == 'true'
-    uses: ./.github/workflows/deploy-v2.yml
-    with:
-      environment: ${{ needs.resolve.outputs.environment }}
-      dry_run: ${{ needs.resolve.outputs.dry_run == 'true' }}
-    secrets: inherit
-
   backend:
     name: Backend API
     needs: resolve
@@ -166,7 +127,7 @@ jobs:
 
   orchestrator_summary:
     name: Deployment Summary
-    needs: [resolve, marketing, v1, v2, backend]
+    needs: [resolve, marketing, v1, backend]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -179,7 +140,6 @@ jobs:
           echo "|---|---|---|---|" >> "$GITHUB_STEP_SUMMARY"
           echo "| **Marketing Site** | \`packages/marketing\` | \`$ENV\` | \`${{ needs.marketing.result || 'Skipped' }}\` |" >> "$GITHUB_STEP_SUMMARY"
           echo "| **V1 Stable Dashboard** | \`packages/web-v1\` | \`$ENV\` | \`${{ needs.v1.result || 'Skipped' }}\` |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **V2 Beta Dashboard** | \`packages/web-v2\` | \`$ENV\` | \`${{ needs.v2.result || 'Skipped' }}\` |" >> "$GITHUB_STEP_SUMMARY"
           echo "| **Backend API** | \`packages/server\` | \`$ENV\` | \`${{ needs.backend.result || 'Skipped' }}\` |" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           echo "Commit: \`${{ github.sha }}\` on ref \`${{ github.ref }}\` (Triggered via \`${{ github.event_name }}\`)" >> "$GITHUB_STEP_SUMMARY"

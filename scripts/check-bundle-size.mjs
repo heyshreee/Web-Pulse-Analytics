@@ -2,7 +2,7 @@ import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 const app = process.argv[2];
-if (!['marketing', 'web-v1', 'web-v2'].includes(app)) throw Error('Expected a frontend workspace');
+if (!['marketing', 'web-v1'].includes(app)) throw Error('Expected a frontend workspace');
 const dir = join('packages', app, 'dist', 'assets');
 const files = readdirSync(dir).filter(file => file.endsWith('.js'));
 if (!files.length) throw Error('No production JavaScript found');
