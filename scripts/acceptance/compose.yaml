@@ -71,8 +71,6 @@ services:
       GOMEMLIMIT: 96MiB
   web-v1:
     <<: *frontend
-  web-v2:
-    <<: *frontend
 volumes:
   acceptance-db:
 networks:
