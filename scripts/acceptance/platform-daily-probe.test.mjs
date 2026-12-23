@@ -296,3 +296,24 @@ test('Edge Function separates apikey from monitor JWT, calls prune_expired, and 
   assert.equal(finish.body.p_state, 'failed');
   assert.equal(finish.body.p_summary_code, 'run_error');
 });
+
+test('daily gateway uses the monitor credential only on scoped RPC requests', async (t) => {
+  const env = {
+    WP_DAILY_MONITOR_ENABLED: 'true', WP_DAILY_INVOKE_TOKEN: VALID_TOKEN,
+    SUPABASE_URL: 'https://example.supabase.co', WP_DAILY_DB_SCHEMA: 'gateway',
+    WP_DAILY_DB_TOKEN: 'monitor', SUPABASE_ANON_KEY: 'anon',
+  };
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    assert.equal(url, env.SUPABASE_URL + '/rest/v1/rpc/platform_daily_gateway');
+    assert.equal(init.headers.apikey, 'anon');
+    assert.equal(init.headers.Authorization, undefined);
+    assert.equal(init.headers['x-wp-daily-key'], 'monitor');
+    assert.equal(JSON.parse(init.body).p_action, 'check_run_allowance');
+    return Response.json({ allowed: false });
+  });
+  const request = new Request('https://example.supabase.co', {
+    method: 'POST', headers: { authorization: 'Bearer ' + VALID_TOKEN },
+  });
+  const response = await handleDailyMonitorRequest(request, { get: k => env[k] });
+  assert.equal((await response.json()).data.skipped, true);
+});
