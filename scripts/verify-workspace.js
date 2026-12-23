@@ -20,7 +20,6 @@ const ROOT_DIR = path.resolve(__dirname, '..');
 
 const EXPECTED_WORKSPACES = [
   { dir: 'packages/web-v1', name: 'webpulse-v1' },
-  { dir: 'packages/web-v2', name: 'webpulse-v2' },
   { dir: 'packages/marketing', name: 'webpulse-marketing' },
   { dir: 'packages/server', name: '@webpulse/server' },
   { dir: 'packages/tracker', name: '@webpulse/tracker' },

@@ -1,10 +1,10 @@
-// Match a launcher that starts all three Vite apps from the repository root.
+// Match a launcher that starts the active Vite apps from the repository root.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { preprocessCSS, resolveConfig } from 'vite';
 
-for (const app of ['marketing', 'web-v1', 'web-v2']) {
+for (const app of ['marketing', 'web-v1']) {
   const root = resolve('packages', app);
   const config = await resolveConfig({ root, envDir: false }, 'serve');
   const entry = resolve(root, 'src/index.css');
