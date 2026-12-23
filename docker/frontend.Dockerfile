@@ -5,7 +5,6 @@ USER node
 COPY --chown=node:node package.json package-lock.json ./
 COPY --chown=node:node packages/server/package.json ./packages/server/package.json
 COPY --chown=node:node packages/web-v1 ./packages/web-v1
-COPY --chown=node:node packages/web-v2 ./packages/web-v2
 COPY --chown=node:node packages/marketing ./packages/marketing
 COPY --chown=node:node packages/tracker ./packages/tracker
 COPY --chown=node:node shared ./shared

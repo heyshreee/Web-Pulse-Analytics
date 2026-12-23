@@ -61,7 +61,6 @@ await Promise.all([
   ready('http://peer:3000/health', /webpulse-server/),
   ready('http://gateway/rest/v1/', /swagger|openapi/),
   ready('http://web-v1:5173/', /id="root"/),
-  ready('http://web-v2:5175/', /id="root"/),
   ready('http://marketing:5174/pricing', /id="root"/),
   ready('http://tracker-cdn:8080/health', /ok/),
   ready('http://marketing:5174/tracker.js', /tracker/),

@@ -61,8 +61,6 @@ services:
     image: wp-accept-frontend
   web-v1:
     image: wp-accept-frontend
-  web-v2:
-    image: wp-accept-frontend
 networks:
   default:
     internal: true
