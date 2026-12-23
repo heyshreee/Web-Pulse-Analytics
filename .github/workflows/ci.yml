@@ -368,41 +368,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Setup Node 24
-        uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
-        with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: package-lock.json
-
-      - name: Install workspace dependencies
-        run: npm ci
-
-      - name: Lint webpulse-v2
-        run: npm --workspace=webpulse-v2 run lint
-
-      - name: Typecheck webpulse-v2
-        run: npm --workspace=webpulse-v2 run typecheck
-
-      - name: Test webpulse-v2
-        run: npm --workspace=webpulse-v2 test
-
-      - name: Build webpulse-v2 (production)
-        run: npm --workspace=webpulse-v2 run build
-
-      - name: Check JavaScript chunk sizes
-        run: node scripts/check-bundle-size.mjs web-v2
-
-      - name: Render desktop and mobile pages in Chrome
-        run: node scripts/browser-smoke.mjs web-v2
-
-      - name: Upload build artifact
-        uses: actions/upload-artifact@4cec3d8aa04e39d1a68397de0c4cd6fb9dce8ec1 # v4.6.1
-        with:
-          name: v2-dist
-          path: packages/web-v2/dist
-          retention-days: 7
-          if-no-files-found: error
+      - name: Verify V2 workspace removal
+        run: |
+          test ! -e packages/web-v2
+          node -e "const p = require('./package-lock.json').packages; if (p['packages/web-v2'] || p['node_modules/webpulse-v2']) process.exit(1)"
 
   ci:
     name: CI
