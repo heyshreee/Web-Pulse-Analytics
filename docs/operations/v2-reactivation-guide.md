@@ -4,7 +4,9 @@ The 2026-12-23 snapshot predates the freeze. Keep the archive offline and immuta
 
 ## Production baseline as of 23 December 2026
 
-After the three branches were restored, all 28 GitHub branch tips still excluded both `packages/web-v2` and legacy `apps/v2`. The removal reached development at `34e89cc` and main at `7afe9d6`. Marketing, V1 and the status site run `7afe9d6`. The shared API and daily function retained their previous deployments. Check the [freeze report](v2-freeze-report.md) for serving IDs and the [active architecture](../architecture/v1-active-architecture.md) for holds.
+The latest release used `main` at `44617cc` for marketing, V1 and the status site. The shared API, daily monitor and protected Beta deployments stayed unchanged. After the fully merged `chore/freeze-v2-beta` branch was deleted, all 27 remaining GitHub branch tips still excluded `packages/web-v2` and `apps/v2`. The three restored branches are included in that count.
+
+Before any approved reactivation, compare the live aliases with the [freeze report](v2-freeze-report.md) and confirm the [deployment holds](../architecture/v1-active-architecture.md#deployment-holds). Repeat the signed-in V1 checks from this release. Verify that `/dashboard` renders four KPI panels and `/dashboard/billing` shows the current plan and plan choices. Both pages passed with no V2 links or requests. Leave checkout and subscriptions untouched.
 
 Recover from the verified local archive in an isolated directory. Checking out a current remote branch or running npm install cannot restore the missing source. All 134 GitHub Actions `v2-dist` artifacts were deleted. Historical Git commits and protected deployments remain. The snapshot contains older automation and monitoring targets. Never publish the archive or restore its entire tree over the active repository.
 
