@@ -6,8 +6,8 @@
  * any variable value.
  *
  * Usage:
- *   node scripts/check-env.js --mode=example [--target=server|v1|v2|marketing|all]
- *   node scripts/check-env.js --mode=env --target=server|v1|v2|marketing|all
+ *   node scripts/check-env.js --mode=example [--target=server|v1|marketing|all]
+ *   node scripts/check-env.js --mode=env --target=server|v1|marketing|all
  */
 
 const fs = require('node:fs');
@@ -78,22 +78,6 @@ const TARGET_MANIFEST = {
       'BACKEND_URL',
     ],
   },
-  v2: {
-    dir: 'packages/web-v2',
-    envFiles: ['.env', 'packages/web-v2/.env', 'packages/web-v2/.env.local'],
-    exampleFile: 'packages/web-v2/.env.example',
-    required: ['VITE_API_URL', 'VITE_MARKETING_URL', 'VITE_V1_APP_URL'],
-    requiredInProd: [],
-    optional: [
-      'VITE_SOCKET_URL',
-      'VITE_CDN_URL',
-      'VITE_ENABLE_SOCKET',
-      'VITE_APP_URL',
-      'VITE_V2_APP_URL',
-      'VITE_GOOGLE_CLIENT_ID',
-      'BACKEND_URL',
-    ],
-  },
   marketing: {
     dir: 'packages/marketing',
     envFiles: ['.env', 'packages/marketing/.env', 'packages/marketing/.env.local'],
@@ -146,7 +130,7 @@ function parseArgs(argv) {
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === '--help' || arg === '-h') {
-      console.log('Usage: node scripts/check-env.js [--mode=example|env] [--target=server|v1|v2|marketing|all]');
+      console.log('Usage: node scripts/check-env.js [--mode=example|env] [--target=server|v1|marketing|all]');
       process.exit(0);
     }
     if (arg.startsWith('--mode=')) {
@@ -168,7 +152,7 @@ function parseArgs(argv) {
     process.exit(1);
   }
 
-  const validTargets = ['server', 'v1', 'v2', 'marketing', 'all'];
+  const validTargets = ['server', 'v1', 'marketing', 'all'];
   if (!validTargets.includes(target)) {
     console.error(`Invalid --target "${target}". Expected one of: ${validTargets.join(', ')}.`);
     process.exit(1);
@@ -178,7 +162,7 @@ function parseArgs(argv) {
 }
 
 function getSelectedTargets(target) {
-  return target === 'all' ? ['server', 'v1', 'v2', 'marketing'] : [target];
+  return target === 'all' ? ['server', 'v1', 'marketing'] : [target];
 }
 
 /**

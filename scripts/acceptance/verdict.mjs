@@ -11,7 +11,6 @@ export const required = [
   'tracking',
   'routes',
   'responsive',
-  'beta',
   'team',
   'password',
   'logout',
