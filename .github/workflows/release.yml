@@ -35,17 +35,15 @@ jobs:
       - name: Build @webpulse/tracker
         run: npm --workspace=@webpulse/tracker run build
 
-      - name: Build Marketing, V1, and V2 frontends
+      - name: Build Marketing and V1 frontends
         run: |
           npm --workspace=webpulse-marketing run build
           npm --workspace=webpulse-v1 run build
-          npm --workspace=webpulse-v2 run build
 
       - name: Package build artifacts
         run: |
           tar -czf "webpulse-marketing-${GITHUB_REF_NAME}.tar.gz" -C packages/marketing dist
           tar -czf "webpulse-v1-${GITHUB_REF_NAME}.tar.gz" -C packages/web-v1 dist
-          tar -czf "webpulse-v2-${GITHUB_REF_NAME}.tar.gz" -C packages/web-v2 dist
           tar -czf "webpulse-tracker-${GITHUB_REF_NAME}.tar.gz" -C packages/tracker dist package.json README.md
 
       - name: Create GitHub Release

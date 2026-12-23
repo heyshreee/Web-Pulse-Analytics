@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 const chrome = process.env.CHROME_BIN || (process.platform === 'win32'
   ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : 'google-chrome');
 const app = process.argv[2];
-assert.ok(['marketing', 'web-v1', 'web-v2'].includes(app));
+assert.ok(['marketing', 'web-v1'].includes(app));
 const server = await preview({ root: resolve('packages', app), configFile: app === 'marketing' ? undefined : false,
   preview: { host: '127.0.0.1', port: 0, open: false } });
 try {
