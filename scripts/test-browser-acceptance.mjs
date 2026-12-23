@@ -33,7 +33,8 @@ const offset = process.argv.includes('--alternate-ports') ? 200 : 0;
 const API_PORT = 3000 + offset;
 const V1_PORT = 5173 + offset;
 const MKT_PORT = 5174 + offset;
-const includeBeta = process.argv.includes('--include-beta');
+if (process.argv.includes('--include-beta')) throw Error('Restore the archived V2 workspace and tooling before running Beta acceptance.');
+const includeBeta = false;
 const V2_PORT = 5175 + offset;
 const API_URL = `http://${HOST}:${API_PORT}`;
 const V1_URL = `http://${HOST}:${V1_PORT}`;
@@ -134,7 +135,6 @@ async function run() {
   let backendServer = null;
   let viteV1 = null;
   let viteMkt = null;
-  let viteV2 = null;
 
   const summary = report;
   const audit = report.audit ? accessibilityAudit(EVIDENCE_DIR, IS_CLOUD, includeBeta) : null;
@@ -860,22 +860,9 @@ async function run() {
     const memberEmail = 'member-' + EDITION + '@example.test';
     const invitation = { email: memberEmail, role: 'viewer' };
     const members = path + '/members';
-    if (includeBeta) viteV2 = await startVite('packages/web-v2', V2_PORT, tempDir);
     record('Vite frontends startup', true, `${V1_PORT} (v1), ${MKT_PORT} (marketing)`);
-    const beta = V2_URL + '/dashboard';
     if (IS_CLOUD) {
       assert.equal((await api(members, 403, invitation)).code, 'TEAM_LIMIT_REACHED');
-      if (includeBeta) {
-        await go(beta);
-        await snap('nano');
-        checkRoute(
-          page.url(),
-          beta,
-          await page.getByRole('heading', { name: 'V2 Beta access is restricted' }).isVisible(),
-          await page.getByText('Open V1 Stable').isVisible(),
-        );
-        assert.doesNotMatch(await page.locator('body').innerText(), /browser-one/i);
-      }
       const denied = await fetch(API_URL + '/api/v1/projects', {
         headers: { Authorization: 'Bearer ' + userToken, 'X-WebPulse-App': 'v2_beta' },
       });
@@ -922,25 +909,6 @@ async function run() {
       assert.equal((await api('/auth/session')).user.plan, 'pro');
     } else await api('/payment/downgrade', 503, { planId: 'nano' });
     record('billing', true, IS_CLOUD ? 'Pro fixture only' : 'Disabled');
-    if (includeBeta) {
-      await go(beta);
-      await snap('11-beta');
-      checkRoute(
-        page.url(),
-        beta,
-        await page.getByRole('heading', { name: 'Dashboard', exact: true }).isVisible(),
-        await page.locator('.nav-item.is-active').getByText('Dashboard').isVisible(),
-      );
-      await page.locator('#project-switch').click();
-      await page.getByText('browser-one', { exact: true }).first().click();
-      await page.locator('.project-switch-name', { hasText: 'browser-one' }).waitFor();
-      await page.waitForFunction(
-        () =>
-          /Events\s+1\b/i.test(document.body.innerText) && /Page views\s+2\b/i.test(document.body.innerText),
-      );
-      record('beta', true, 'Selected browser-one, 2 pageviews and 1 event');
-      await responsive('beta');
-    }
     const routes = [
       ['/dashboard', 'Global Insights', /Traffic momentum|Live geography|Total events/i],
       ['/dashboard/projects', 'Your Projects', /browser-one/i],
@@ -955,11 +923,6 @@ async function run() {
     ];
     for (const [route, heading, content] of routes) {
       await go(V1_URL + route);
-      // The browser has left Beta. Release its optimizer before the V1 layout matrix.
-      if (viteV2) {
-        killProc(viteV2);
-        viteV2 = null;
-      }
       const validate = async () => {
         if (route === '/dashboard') await total(3);
         assert.equal(await page.locator('a[href^="' + V2_URL + '"]').count(), 0);
@@ -1142,7 +1105,6 @@ async function run() {
   } finally {
     globalThis.fetch = realFetch;
     if (browser) await browser.close().catch(() => {});
-    killProc(viteV2);
     killProc(viteV1);
     killProc(viteMkt);
     if (backendServer?.io) backendServer.io.close();
