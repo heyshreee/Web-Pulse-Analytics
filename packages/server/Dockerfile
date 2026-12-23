@@ -15,7 +15,6 @@ COPY packages/status-worker/package.json ./packages/status-worker/package.json
 COPY packages/status-web/package.json ./packages/status-web/package.json
 COPY packages/tracker/package.json ./packages/tracker/package.json
 COPY packages/web-v1/package.json ./packages/web-v1/package.json
-COPY packages/web-v2/package.json ./packages/web-v2/package.json
 COPY packages/marketing/package.json ./packages/marketing/package.json
 COPY shared/constants/package.json ./shared/constants/package.json
 COPY shared/types/package.json ./shared/types/package.json
@@ -43,7 +42,6 @@ COPY --chown=node:node packages/server/package.json ./packages/server/package.js
 COPY --chown=node:node packages/status-worker/package.json ./packages/status-worker/package.json
 COPY --chown=node:node packages/status-web/package.json ./packages/status-web/package.json
 COPY --chown=node:node packages/web-v1/package.json ./packages/web-v1/package.json
-COPY --chown=node:node packages/web-v2/package.json ./packages/web-v2/package.json
 COPY --chown=node:node packages/marketing/package.json ./packages/marketing/package.json
 COPY --chown=node:node packages/tracker/package.json ./packages/tracker/package.json
 COPY --chown=node:node shared/constants/package.json ./shared/constants/package.json
