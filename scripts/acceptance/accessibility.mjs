@@ -8,7 +8,7 @@ export function accessibilityAudit(directory, cloud) {
   const path = require.resolve('axe-core/axe.min.js');
   const evidence = { version: require('axe-core/package.json').version, pages: [], passed: false };
   const required = new Set();
-  const labels = ['marketing', 'docs', 'register', 'login', 'beta', 'dashboard', 'analytics'];
+  const labels = ['marketing', 'docs', 'register', 'login', 'dashboard', 'analytics'];
   if (cloud) labels.push('billing');
   for (const label of labels)
     for (const theme of ['dark', 'light'])

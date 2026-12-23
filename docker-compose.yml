@@ -9,7 +9,7 @@
 #   Backend + local Tracker CDN preview (http://localhost:8080/tracker.min.js):
 #     docker compose --profile cdn up -d --build
 #
-#   Full local stack (server + tracker-cdn + web-v1 + web-v2 + marketing):
+#   Full local stack (server + tracker-cdn + web-v1 + marketing):
 #     docker compose --profile full up -d --build
 #
 # EXTERNAL / SEPARATELY MANAGED SERVICES REQUIRED:
@@ -191,29 +191,6 @@ services:
       VITE_V2_APP_URL: ${VITE_V2_APP_URL:-http://localhost:5175}
       VITE_GOOGLE_CLIENT_ID: ${VITE_GOOGLE_CLIENT_ID:-}
     command: ["npm", "--workspace=webpulse-v1", "run", "dev", "--", "--host", "0.0.0.0"]
-
-  web-v2:
-    profiles: ["full"]
-    build:
-      context: .
-      dockerfile: docker/frontend.Dockerfile
-    working_dir: /app
-    restart: unless-stopped
-    depends_on:
-      server:
-        condition: service_healthy
-    ports:
-      - "127.0.0.1:5175:5175"
-    environment:
-      BACKEND_URL: http://server:3000
-      VITE_CDN_URL: ${VITE_CDN_URL:-http://localhost:5174}
-      VITE_API_URL: ${VITE_API_URL:-http://localhost:3000/api}
-      VITE_SOCKET_URL: ${VITE_SOCKET_URL:-http://localhost:3000}
-      VITE_ENABLE_SOCKET: ${VITE_ENABLE_SOCKET:-true}
-      VITE_MARKETING_URL: ${VITE_MARKETING_URL:-http://localhost:5174}
-      VITE_V1_APP_URL: ${VITE_V1_APP_URL:-http://localhost:5173}
-      VITE_GOOGLE_CLIENT_ID: ${VITE_GOOGLE_CLIENT_ID:-}
-    command: ["npm", "--workspace=webpulse-v2", "run", "dev", "--", "--host", "0.0.0.0", "--port", "5175"]
 
   marketing:
     profiles: ["full"]
