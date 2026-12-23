@@ -367,8 +367,11 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
-      - name: Verify frozen V2 source tree
-        run: test "$(git rev-parse HEAD:packages/web-v2)" = 6dff4655ccb3ec0b366d0adfa8df559f0db3c58b
+
+      - name: Verify V2 workspace removal
+        run: |
+          test ! -e packages/web-v2
+          node -e "const p = require('./package-lock.json').packages; if (p['packages/web-v2'] || p['node_modules/webpulse-v2']) process.exit(1)"
 
   ci:
     name: CI
