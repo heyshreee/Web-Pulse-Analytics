@@ -80,6 +80,37 @@ test('independent HTTPS publication retains signed incidents through replay, tam
   const cold = hostedReader(origin, publicKey, get, () => now);
   assert.equal((await cold()).summary.status, 'unknown');
 });
+test('frozen Beta cannot affect current status, totals or deliveries from an older journal', async (t) => {
+  const { store, settings, read } = configure(t);
+  const now = Date.now();
+  store.write('observer', sample(now, { v2: 'major_outage' }), now);
+  const legacy = store.read();
+  assert.equal(legacy.history[0].completed, 7);
+  assert.equal(legacy.history[0].successes, 7);
+  assert.throws(() => store.write('observer', sample(now + 1, { extra: 'unknown' }), now + 1), Invalid);
+  legacy.components.push({ id: 'v2', name: 'Beta dashboard', status: 'major_outage' });
+  legacy.incidents.push({ component_ids: ['v2'], severity: 'major_outage', updates: [] });
+  legacy.maintenance.push({ component_ids: ['v2', 'v1'], starts_at: new Date(now + 60000).toISOString(), ends_at: new Date(now + 120000).toISOString() });
+  const db = new DatabaseSync(settings.file);
+  try {
+    db.prepare('UPDATE current SET value=? WHERE id=1').run(JSON.stringify(legacy));
+    const enqueue = db.prepare('INSERT INTO alerts(value) VALUES (?)');
+    for (let i = 0; i < 33; i++) enqueue.run(JSON.stringify({ component: 'v2', status: 'major_outage' }));
+  } finally {
+    db.close();
+  }
+  store.write('observer', sample(now + 2), now + 2);
+  const view = read()(now + 2);
+  assert.equal(view.summary.status, 'operational');
+  assert.equal(view.components.items.length, 7);
+  assert.deepEqual(view.incidents.items, []);
+  assert.deepEqual(view.maintenance.items[0].component_ids, ['v1']);
+  store.write('observer', sample(now + 3, { api: 'major_outage' }), now + 3);
+  const sent = [];
+  await store.flush(async (alert) => { sent.push(alert.component); });
+  assert.deepEqual(sent, ['api']);
+});
+
 test('manual incidents affect only their components and preserve stronger observations', (t) => {
   const { store, read } = configure(t);
   const view = read();
@@ -181,7 +212,7 @@ test('manual expiry, monitoring under override, maintenance, signed revision and
   observe(2, { database: 'partial_outage' });
   assert.equal(view(now + 3).summary.status, 'major_outage');
   assert.equal(view(now + 50).summary.status, 'partial_outage');
-  assert.equal(view(now + 50).history[0].completed, 16);
+  assert.equal(view(now + 50).history[0].completed, 14);
   const window = command({
     action: 'schedule',
     components: ['billing'],
@@ -192,7 +223,7 @@ test('manual expiry, monitoring under override, maintenance, signed revision and
   observe(55, { billing: 'operational', authentication: 'unknown' });
   assert.equal(view(now + 55).summary.status, 'maintenance');
   assert.equal(view(now + 55).history[0].missing, 1);
-  assert.equal(view(now + 55).history[0].adjusted_completed, 22);
+  assert.equal(view(now + 55).history[0].adjusted_completed, 19);
   observe(60, { api: 'major_outage' });
   assert.equal(view(now + 60).summary.status, 'major_outage');
   command({ action: 'cancel', id: window.id }, 61);
@@ -277,9 +308,10 @@ test('probes never follow redirects or use arbitrary insecure origins', async (t
     sink: null,
     marketing: 'http://127.0.0.1:1',
     v1: 'http://127.0.0.1:2',
-    v2: 'http://127.0.0.1:3',
   };
   await assert.rejects(observe({ ...options, api: 'http://untrusted.invalid' }));
-  assert.equal((await observe(options)).checks.api, 'unknown');
+  const { checks } = await observe(options);
+  assert.equal(checks.api, 'unknown');
+  assert.deepEqual(Object.keys(checks).sort(), ['api', 'authentication', 'billing', 'database', 'ingestion', 'marketing', 'v1']);
   assert.equal(redirected, false);
 });

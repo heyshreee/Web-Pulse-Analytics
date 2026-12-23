@@ -70,7 +70,6 @@ const comparisonGroups = [
         name: 'Platform access',
         rows: [
             { feature: 'V1 Stable access', nano: PLANS.nano.access.v1, lite: PLANS.lite.access.v1, pro: PLANS.pro.access.v1, max: PLANS.max.access.v1, enterprise: true },
-            { feature: 'V2 Beta access', nano: PLANS.nano.access.v2_beta, lite: PLANS.lite.access.v2_beta, pro: PLANS.pro.access.v2_beta, max: PLANS.max.access.v2_beta, enterprise: true },
             { feature: 'Alpha access', nano: PLANS.nano.access.alpha, lite: PLANS.lite.access.alpha, pro: PLANS.pro.access.alpha, max: PLANS.max.access.alpha, enterprise: 'Configurable' },
             { feature: 'Custom dashboards', nano: PLANS.nano.features.custom_dashboards, lite: PLANS.lite.features.custom_dashboards, pro: PLANS.pro.features.custom_dashboards, max: PLANS.max.features.custom_dashboards, enterprise: true },
         ],
@@ -655,7 +654,7 @@ export default function Billing() {
                                     </div>
                                     <div className="flex items-start gap-2">
                                         <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" />
-                                        <span>Configurable V2 Beta and Alpha preview access</span>
+                                        <span>Configurable Alpha preview access</span>
                                     </div>
                                     <div className="flex items-start gap-2">
                                         <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" />

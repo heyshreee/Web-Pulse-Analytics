@@ -45,6 +45,8 @@ describe('Marketing Site Smoke & Contract Tests', () => {
     expect(individualPlans).toHaveLength(4);
     expect(enterprisePlan?.id).toBe('enterprise');
 
+    expect(JSON.stringify(plans)).not.toMatch(/\bBeta\b/i);
+    expect(getPlanById('max').features).toContain('Alpha access');
     expect(getPlanById('free')?.id).toBe('nano');
     expect(getPlanById('basic')?.id).toBe('lite');
     expect(getPlanById('business')?.id).toBe('max');

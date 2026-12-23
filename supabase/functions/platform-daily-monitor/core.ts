@@ -6,7 +6,7 @@
 export type DailyOutcome = 'operational' | 'failed' | 'unknown' | 'maintenance';
 
 export interface DailyTarget {
-  readonly id: 'marketing' | 'v1' | 'v2' | 'api' | 'cdn' | 'docs' | 'database' | 'authentication';
+  readonly id: 'marketing' | 'v1' | 'api' | 'cdn' | 'docs' | 'database' | 'authentication';
   readonly name: string;
   readonly url: string;
   readonly maxBytes: number;
@@ -59,14 +59,6 @@ export const PUBLIC_TARGETS: readonly DailyTarget[] = Object.freeze([
     url: 'https://app.webpulseanalytics.tech/',
     maxBytes: LIMITS.maxBodyBytes,
     expectedTitle: 'WebPulse — Real-time web analytics',
-    kind: 'html_shell',
-  },
-  {
-    id: 'v2',
-    name: 'Beta dashboard',
-    url: 'https://beta.webpulseanalytics.tech/',
-    maxBytes: LIMITS.maxBodyBytes,
-    expectedTitle: 'WebPulse (Beta) — Real-time web analytics',
     kind: 'html_shell',
   },
   {

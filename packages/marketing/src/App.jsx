@@ -42,24 +42,6 @@ function V1Redirect({ target }) {
     return null;
 }
 
-/**
- * Redirect handler for optional V2 Beta console / authentication routes when accessed
- * from the marketing site domain. Respects VITE_V2_APP_URL, falling back to
- * https://beta.webpulseanalytics.tech on production or http://localhost:5175 locally.
- * Preserves query parameters (?plan=..., ?returnUrl=...).
- *
- * Uses window.location.replace to prevent back-button redirect loops.
- */
-function V2BetaRedirect({ target = '/dashboard' }) {
-    useEffect(() => {
-        const v2Url = getCanonicalAppUrl('v2');
-        const search = window.location.search || '';
-        const cleanTarget = target.startsWith('/') ? target : `/${target}`;
-        window.location.replace(`${v2Url}${cleanTarget}${search}`);
-    }, [target]);
-    return null;
-}
-
 function App() {
     return (
         <ErrorBoundary>
@@ -121,12 +103,6 @@ function App() {
                             <Route path="/v1/register" element={<V1Redirect target="/register" />} />
                             <Route path="/v1" element={<V1Redirect target="/dashboard" />} />
                             <Route path="/v1/*" element={<V1Redirect target="/dashboard" />} />
-
-                            {/* Optional Beta (V2) Console & Authentication Redirects */}
-                            <Route path="/beta/login" element={<V2BetaRedirect target="/login" />} />
-                            <Route path="/beta/register" element={<V2BetaRedirect target="/register" />} />
-                            <Route path="/beta" element={<V2BetaRedirect target="/dashboard" />} />
-                            <Route path="/beta/*" element={<V2BetaRedirect target="/dashboard" />} />
 
                             {/* Fallback 404 */}
                             <Route path="*" element={<NotFound />} />

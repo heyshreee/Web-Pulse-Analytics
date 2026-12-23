@@ -4,12 +4,10 @@ import { credential, origin, request } from './transport.js';
 const shells = {
   marketing: 'WebPulse Analytics - Understand your traffic, not your users',
   v1: 'WebPulse — Real-time web analytics',
-  v2: 'WebPulse (Beta) — Real-time web analytics',
 };
 export const names = {
   marketing: 'Website',
   v1: 'Dashboard',
-  v2: 'Beta dashboard',
   api: 'API',
   authentication: 'Authentication',
   ingestion: 'Ingestion',
@@ -78,16 +76,15 @@ async function diagnostics(api, token, sink) {
   };
 }
 
-export async function observe({ marketing, v1, v2, api, token, sink }) {
-  const targets = [marketing, v1, v2, api].map(origin);
-  if (new Set(targets).size !== 4) throw Error('Expected four distinct platform origins');
+export async function observe({ marketing, v1, api, token, sink }) {
+  const targets = [marketing, v1, api].map(origin);
+  if (new Set(targets).size !== targets.length) throw Error('Expected distinct platform origins');
   credential(token);
   const observedAt = Date.now();
-  const [website, dashboard, beta, services] = await Promise.all([
+  const [website, dashboard, services] = await Promise.all([
     shell(marketing, shells.marketing),
     shell(v1, shells.v1),
-    shell(v2, shells.v2),
     diagnostics(api, token, sink),
   ]);
-  return { observedAt, checks: { marketing: website, v1: dashboard, v2: beta, ...services } };
+  return { observedAt, checks: { marketing: website, v1: dashboard, ...services } };
 }

@@ -276,7 +276,8 @@ function BetaReport({ view, manual, current }) {
   );
 }
 
-function DashboardTour({ beta }) {
+function DashboardTour() {
+  const beta = false;
   const frame = useRef(null);
   const { view, manual, playing, toggle, pointer } = useTour(frame, beta ? betaSteps : stableSteps);
   const { range, tab, point, event } = view;
@@ -284,7 +285,7 @@ function DashboardTour({ beta }) {
   const selected = SAMPLE_STREAMS[event];
 
   return (
-    <div ref={frame} className="tour mt-4" data-ui="">
+    <div ref={frame} className="tour mt-8" data-ui="">
       <div className="tour-header">
         <span><Globe size={16} /> example.dev <span className="hidden sm:inline">/ {beta ? 'Dashboard' : 'Overview'}</span></span>
         <span>Sample data
@@ -361,7 +362,6 @@ function DashboardTour({ beta }) {
 }
 
 export default function ProductPreview() {
-  const [beta, setBeta] = useState(false);
   return (
     <section id="preview" className="py-20 sm:py-24 bg-[#0A0A0A]">
       <div className="mkt-container">
@@ -369,7 +369,7 @@ export default function ProductPreview() {
           <div className="max-w-xl">
             <h2 className="mkt-h2">One screen. Live numbers.</h2>
             <p className="mkt-lead mt-4 max-w-[54ch] text-[#B3B3AF]">
-              Explore a visit in V1 or compare traffic across periods in V2 Beta. Watch either tour or take over at any time.
+              Follow a visit from its traffic source to the pages viewed. Watch the tour or take over at any time.
             </p>
           </div>
           <Link to="/features" className="mkt-link shrink-0">
@@ -378,11 +378,7 @@ export default function ProductPreview() {
           </Link>
         </div>
 
-        <div role="group" aria-label="Dashboard version" className="tour-version mt-8">
-          <button type="button" aria-pressed={!beta} onClick={() => setBeta(false)}>V1 Stable</button>
-          <button type="button" aria-pressed={beta} onClick={() => setBeta(true)}>V2 Beta</button>
-        </div>
-        <DashboardTour key={beta ? 'beta' : 'stable'} beta={beta} />
+        <DashboardTour />
       </div>
     </section>
   );

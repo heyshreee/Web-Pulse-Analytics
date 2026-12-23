@@ -20,7 +20,6 @@ async function run(mode, e) {
     const config = {
       marketing: e.WP_MARKETING_ORIGIN,
       v1: e.WP_V1_ORIGIN,
-      v2: e.WP_V2_ORIGIN,
       api: e.WP_API_ORIGIN,
       token: credential(e.WP_PLATFORM_DIAGNOSTIC_TOKEN),
       sink: e.WP_PROBE_FILE,

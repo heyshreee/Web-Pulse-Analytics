@@ -31,7 +31,7 @@ const community = {
   guide: documentationUrl('/docs/deployment#community'),
   action: 'Installation guide',
   steps: [
-    ['Prepare a private host', 'Install Docker Compose v2 and check out the repository. Reserve local ports 3000, 5173–5175 and 8080. The full stack includes PostgreSQL 17, PostgREST and a private gateway.'],
+    ['Prepare a private host', 'Install Docker Compose v2 and check out the repository. Reserve local ports 3000, 5173–5174 and 8080. The full stack includes PostgreSQL 17, PostgREST and a private gateway.'],
     ['Configure the instance', 'Create a private .env file with Cloud and billing disabled. Follow the installation guide to generate independent database and signing secrets and set the initial administrator credentials.'],
     ['Start and verify', 'Run the two Compose files together. Check /health and confirm that cloudMode and billingEnabled are false at /api/v1/meta. Sign in on port 5173, remove the bootstrap credentials and restart with the same volume.'],
   ],

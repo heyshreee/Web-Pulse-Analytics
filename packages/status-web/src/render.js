@@ -171,7 +171,6 @@ ${reports}</main>
 const services = new Map([
   ['marketing', ['www.webpulseanalytics.tech', 'M2 12h20M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20M12 2q-9 10 0 20 9-10 0-20']],
   ['v1', ['app.webpulseanalytics.tech', 'M3 3h18v18H3zM3 8h18M9 8v13']],
-  ['v2', ['beta.webpulseanalytics.tech', 'M9 3h6M10 3v7L4 19q-1 2 2 2h12q3 0 2-2l-6-9V3M8 14h8']],
   ['api', ['api.webpulseanalytics.tech/health', 'M7 7l-5 5 5 5M17 7l5 5-5 5M14 4l-4 16']],
   ['cdn', ['cdn.webpulseanalytics.tech/tracker.js', 'M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2']],
   ['docs', ['www.docs.webpulseanalytics.tech', 'M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM8 8h8M8 12h8M8 16h5']],

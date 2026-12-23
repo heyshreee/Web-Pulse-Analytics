@@ -30,8 +30,8 @@ const messages = new Map([
     ["Install on a private machine.", "개인 서버나 컴퓨터에 설치하세요."],
     ["Start with Cloud", "Cloud 시작하기"],
     [
-        "Sign in to the hosted dashboard, create a project and verify your website origin. Copy the project’s installation snippet into your site. Open a page and check the dashboard for a visit. Your plan determines your quotas and Beta access.",
-        "클라우드 대시보드에 로그인하고 프로젝트를 만든 뒤 사이트의 출처를 확인하세요. 프로젝트의 설치 코드를 사이트에 붙여넣고 페이지를 열어 대시보드에 방문이 기록되는지 확인하세요. 한도와 베타 이용 권한은 요금제에 따라 달라집니다.",
+        "Sign in to the hosted dashboard, create a project and verify your website origin. Copy the project’s installation snippet into your site. Open a page and check the dashboard for a visit. Your plan determines your quotas.",
+        "클라우드 대시보드에 로그인하고 프로젝트를 만든 뒤 사이트의 출처를 확인하세요. 프로젝트의 설치 코드를 사이트에 붙여넣고 페이지를 열어 대시보드에 방문이 기록되는지 확인하세요. 한도는 요금제에 따라 달라집니다.",
     ],
     ["Install the tracker", "트래커 설치"],
     ["Set up your first project.", "첫 프로젝트를 설정하세요."],
@@ -39,8 +39,8 @@ const messages = new Map([
     ["Review Cloud limits and features.", "Cloud의 한도와 기능을 확인하세요."],
     ["Run Community locally", "로컬에서 Community 실행"],
     [
-        "Install Docker Compose v2. Use the GitHub repository link in the footer to get a WebPulse checkout containing docker-compose.self-host.yml. Reserve local ports 3000, 5173–5175 and 8080. The stack includes PostgreSQL 17, PostgREST and a private gateway.",
-        "Docker Compose v2를 설치하세요. 페이지 하단의 GitHub 링크에서 docker-compose.self-host.yml이 포함된 WebPulse 저장소를 내려받으세요. 로컬 포트 3000, 5173–5175, 8080을 비워 두세요. 구성에는 PostgreSQL 17, PostgREST, 내부 게이트웨이가 포함됩니다.",
+        "Install Docker Compose v2. Use the GitHub repository link in the footer to get a WebPulse checkout containing docker-compose.self-host.yml. Reserve local ports 3000, 5173–5174 and 8080. The stack includes PostgreSQL 17, PostgREST and a private gateway.",
+        "Docker Compose v2를 설치하세요. 페이지 하단의 GitHub 링크에서 docker-compose.self-host.yml이 포함된 WebPulse 저장소를 내려받으세요. 로컬 포트 3000, 5173–5174, 8080을 비워 두세요. 구성에는 PostgreSQL 17, PostgREST, 내부 게이트웨이가 포함됩니다.",
     ],
     [
         "Create an owner-only `.env` file at the repository root. Set `CLOUD_MODE=false`, `WP_MANAGED=false`, `BILLING_ENABLED=false` and `BILLING_HOLD=true`.",
@@ -78,8 +78,8 @@ const messages = new Map([
     ["What to check", "확인할 사항"],
     ["Cloud on localhost", "localhost에서 Cloud 실행"],
     [
-        "Run the disposable API with EDITION=cloud. Expect cloudMode=true. Sign in with a local account and compare the plan and limits in V1 with Beta access.",
-        "임시 API를 EDITION=cloud로 실행하세요. cloudMode=true인지 확인하고 로컬 계정으로 로그인해 V1의 요금제와 한도를 베타 접근 권한과 비교하세요.",
+        "Run the disposable API with EDITION=cloud. Expect cloudMode=true. Sign in with a local account and verify the plan and limits in the dashboard.",
+        "임시 API를 EDITION=cloud로 실행하세요. cloudMode=true인지 확인하고 로컬 계정으로 로그인해 대시보드에서 요금제와 한도를 확인하세요.",
     ],
     ["Community on localhost", "localhost에서 Community 실행"],
     [

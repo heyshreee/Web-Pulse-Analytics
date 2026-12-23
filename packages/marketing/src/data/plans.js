@@ -43,7 +43,7 @@ const PLAN_PRESENTATION = {
     benefits: [
       'Everything in Lite',
       'Live event logs & real-time refresh',
-      'Full API access & V2 Beta dashboard',
+      'Full API access',
     ],
     cta: 'Choose Pro',
     kind: 'primary',
@@ -65,7 +65,7 @@ const PLAN_PRESENTATION = {
     benefits: [
       'Negotiated event capacity & custom limits',
       'Advanced RBAC & dedicated SLA',
-      'Configurable Beta & Alpha access',
+      'Configurable Alpha access',
     ],
     cta: 'Contact Sales',
     kind: 'secondary',
@@ -127,6 +127,9 @@ function buildLimits(plan) {
 
 export const plans = listPublicPlans().map((publicPlan) => {
   const presentation = PLAN_PRESENTATION[publicPlan.id] || {};
+  const features = publicPlan.features
+    .filter(feature => feature !== 'V2 Beta access')
+    .map(feature => feature === 'V2 Beta & Alpha access' ? 'Alpha access' : feature);
   return {
     id: publicPlan.id,
     name: publicPlan.name,
@@ -134,9 +137,9 @@ export const plans = listPublicPlans().map((publicPlan) => {
     amountUSD: publicPlan.price_usd,
     description: presentation.description || publicPlan.description,
     leadIn: presentation.leadIn || '',
-    benefits: presentation.benefits || publicPlan.features.slice(0, 3),
+    benefits: presentation.benefits || features.slice(0, 3),
     limits: buildLimits(publicPlan),
-    features: publicPlan.features,
+    features,
     cta: presentation.cta || publicPlan.buttonText,
     kind: presentation.kind || 'secondary',
   };
