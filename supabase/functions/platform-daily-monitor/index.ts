@@ -28,21 +28,23 @@ async function callRpc(
   supabaseUrl: string,
   apiKey: string,
   monitorToken: string,
-  schema: 'wp_platform' | 'public',
+  schema: 'wp_platform' | 'public' | 'gateway',
   name: string,
   args: Record<string, unknown>,
 ): Promise<unknown> {
-  const res = await fetch(`${supabaseUrl}/rest/v1/rpc/${name}`, {
+  const gateway = schema === 'gateway';
+  const endpoint = gateway ? 'platform_daily_gateway' : name;
+  const res = await fetch(`${supabaseUrl}/rest/v1/rpc/${endpoint}`, {
     method: 'POST',
     redirect: 'error',
     credentials: 'omit',
     headers: {
       'Content-Type': 'application/json',
-      'Content-Profile': schema,
+      'Content-Profile': gateway ? 'public' : schema,
       apikey: apiKey,
-      Authorization: `Bearer ${monitorToken}`,
+      ...(gateway ? { 'x-wp-daily-key': monitorToken } : { Authorization: `Bearer ${monitorToken}` }),
     },
-    body: JSON.stringify(args),
+    body: JSON.stringify(gateway ? { p_action: name, p_args: args } : args),
     signal: AbortSignal.timeout(5000),
   });
   if (!res.ok) {
@@ -105,8 +107,8 @@ export async function handleDailyMonitorRequest(
   const monitorToken = env.get('WP_DAILY_DB_TOKEN');
   const supabaseApiKey = env.get('WP_DAILY_SUPABASE_ANON_KEY') ?? env.get('SUPABASE_ANON_KEY') ?? monitorToken;
   const rawSchema = env.get('WP_DAILY_DB_SCHEMA') ?? 'wp_platform';
-  const dbSchema: 'wp_platform' | 'public' = rawSchema === 'public' ? 'public' : 'wp_platform';
-  if (!supabaseUrl || !monitorToken || !supabaseApiKey) {
+  const dbSchema = rawSchema === 'gateway' || rawSchema === 'public' ? rawSchema : 'wp_platform';
+  if (!supabaseUrl || !monitorToken || !supabaseApiKey || (dbSchema === 'gateway' && supabaseApiKey === monitorToken)) {
     return json(503, { success: false, error: 'Storage credentials not configured' });
   }
   const rpc = (name: string, args: Record<string, unknown>) =>

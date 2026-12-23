@@ -85,3 +85,19 @@ test('daily history reader returns null when disabled/unconfigured and rejects n
   assert.equal(dailyHistoryReader({}), null);
   assert.throws(() => dailyHistoryReader({ origin: 'http://remote.example.com', apiKey: KEY }));
 });
+
+test('gateway history uses its own read credential and requires a project key', async () => {
+  assert.equal(dailyHistoryReader({ origin: ORIGIN, apiKey: KEY, gateway: true }), null);
+  const read = dailyHistoryReader({
+    origin: ORIGIN, apiKey: KEY, anonKey: 'anon', gateway: true,
+    fetcher: async (url, init) => {
+      assert.equal(url, ORIGIN + '/rest/v1/rpc/platform_daily_gateway');
+      assert.equal(init.headers.apikey, 'anon');
+      assert.equal(init.headers['x-wp-daily-key'], KEY);
+      assert.equal(init.headers.Authorization, undefined);
+      assert.deepEqual(JSON.parse(init.body), { p_action: 'history', p_args: {} });
+      return Response.json({ services: [] });
+    },
+  });
+  assert.equal((await read()).available, true);
+});

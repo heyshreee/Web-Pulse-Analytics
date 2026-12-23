@@ -253,7 +253,9 @@ function verifyContent(target: DailyTarget, response: Response, body: string): {
     return { ok, reasonCode: ok ? 'ok' : 'content_mismatch' };
   }
   if (target.kind === 'tracker_js') {
-    const ok = contentType.includes('javascript') && body.trim().length > 0 && body.includes('tracker');
+    const mime = contentType.split(';')[0].trim();
+    const ok = (mime === 'application/javascript' || mime === 'text/javascript')
+      && !body.trimStart().startsWith('<') && body.includes('tracker');
     return { ok, reasonCode: ok ? 'ok' : 'content_mismatch' };
   }
   if (target.kind === 'api_health') {
