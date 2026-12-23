@@ -1,21 +1,33 @@
 # V1 active architecture
 
-As of 23 December 2026, V1 is the active dashboard in the local freeze branch. GitHub main and development still contain the original build definitions. The public repository retains both source trees.
+As of 23 December 2026, V1 is the active production dashboard. Both `development` and `main` contain the freeze. Marketing, V1, the status site and the daily monitor were released from `main` at `2cd8c59`. The shared backend and protected V2 deployments were unchanged. The public repository retains both source trees.
 
 | Surface | Runtime and owner | Boundary |
 | --- | --- | --- |
 | app.webpulseanalytics.tech | packages/web-v1, webpulse-v1, React/Vite on 5173 | V1 owns the dashboard, authentication UI, analytics, settings and billing UI. Build only its workspace for the app. |
-| www.webpulseanalytics.tech and apex | packages/marketing, webpulse-site, Vite on 5174 | Marketing, pricing, documentation, portal navigation and CDN routing. The local UI offers the V1 tour only. Legacy /beta routes fall through to the marketing not-found page. |
+| www.webpulseanalytics.tech and apex | packages/marketing, webpulse-site, Vite on 5174 | Marketing, pricing, documentation, portal navigation and CDN routing. Only the V1 tour is available. Legacy `/beta` routes render the marketing not-found page. |
 | cdn.webpulseanalytics.tech/tracker.js | packages/tracker, served through site infrastructure | Dependency-free browser SDK. Keep legacy and versioned tracking routes and beacon contracts. |
 | api.webpulseanalytics.tech | packages/server, webpulse-api, Express on 3000 locally | REST, sessions, project permissions, entitlements, telemetry, billing and webhooks. Persistent Node supports Socket.IO. Functions must not start listeners or timers. |
-| Status and operations | packages/status-web, packages/status-worker and Supabase functions | Keep workers, retention, daily probes and incident history separate from the dashboard release. |
+| status.webpulseanalytics.tech | packages/status-web, webpulse-status | Vercel Functions serve on-demand checks and read daily history. Automatic Git deployment is disconnected. |
+| Daily uptime | Supabase project `brjltpxgthgjiaufycvc`, `platform-daily-monitor` v3 | Scheduled observations and operator alerts are separate from customer status pages. |
 | beta.webpulseanalytics.tech | packages/web-v2, webpulse-beta and legacy web-pulse-analytics-beta | Archived dashboard. Both projects require Vercel sign-in, with Git disconnected. Keep V2 code, dependencies and migration history recoverable. |
 
 ## Shared contracts
 
 Browsers call the API. The API checks session revocation, CSRF, allowed origins, project membership and subscription limits before data access. Preserve public tracking validation and rate limits, Redis controls, Socket.IO project authorization and Razorpay billing hold. The tracker and V1 share no V2 UI. Shared constants, types and utilities still describe both dashboards.
 
-Keep Supabase PostgreSQL, RLS, user sessions, project records, usage, analytics, plans and integrations intact. No V2-only backend or storage service was confirmed. Preserve v2_beta authorization and test coverage. Restricting a frontend does not disable a shared API. Local status checks exclude the frozen dashboard. The live monitors still use their deployed configuration and may report an outage until a separately approved rollout.
+Keep PostgreSQL, RLS, sessions, project records, usage, analytics, billing and integrations intact. V1 and V2 share the API. Preserve `v2_beta` authorization and its tests. A shared domain constant does not expose a navigation link.
+
+## Production monitoring
+
+- The [status API](https://status.webpulseanalytics.tech/api/v1/platform/status) checks the website, V1, API health and tracker CDN on demand. Page refreshes do not write daily observations.
+- The daily function probes those four targets plus documentation. The daily check runs at 18:30 UTC (00:00 IST the next day). The overdue check runs at 19:00 UTC (00:30 IST). Both schedules remain active.
+- The function omits Beta probes and rejects queued Beta emails. Separately, `public.platform_daily_services` retains the `v2` row with `enabled = false`. The other five services remain enabled. Existing observations and alert history were preserved under normal retention. The status site also filters Beta from signed snapshots and daily history.
+- The private observer in `packages/status-worker` covers seven components in source. It was outside this deployment. The production status site uses on-demand checks.
+
+## Deployment holds
+
+The GitHub deployment orchestrator remains manually disabled. The V2 workflow is archived under `.github/frozen/`. CI verifies the pinned V2 tree, and release packaging excludes V2. The Vercel projects for marketing, V1 and the API retain their `exit 0` ignored-build commands. Both Beta projects remain disconnected from Git and require Vercel Authentication on all URLs.
 
 ## Local workflow
 
