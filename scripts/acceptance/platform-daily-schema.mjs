@@ -78,7 +78,27 @@ export async function testPlatformDailySchema(t, { community, cloud, upgrade }) 
           `)
         ).rows[0];
 
-        // Public/browser roles denied all direct access and function execution.
+        // Only the scoped adapter is callable with a matching server credential.
+        await owner.query(`insert into wp_platform.gateway_keys values
+          ('history',sha256(convert_to(repeat('h',64),'UTF8'))),
+          ('monitor',sha256(convert_to(repeat('m',64),'UTF8')))`);
+        await mon.query('set role anon');
+        const gateway = (action) => mon.query("select public.platform_daily_gateway($1,'{}') as result", [action]);
+        const setKey = (key) => mon.query(
+          "select set_config('request.headers',json_build_object('x-wp-daily-key',repeat($1::text,64))::text,false)", [key],
+        );
+        await assert.rejects(gateway('history'), { code: '42501' });
+        await setKey('h');
+        assert.equal((await gateway('history')).rows[0].result.enabled, false);
+        await assert.rejects(gateway('acquire_run'), { code: '42501' });
+        await setKey('m');
+        await assert.rejects(gateway('history'), { code: '42501' });
+        await assert.rejects(gateway('set_monitoring_enabled'), { code: 'PT400' });
+        assert.equal((await gateway('check_run_allowance')).rows[0].result.allowed, false);
+        await mon.query("reset role; reset request.headers");
+        await owner.query('delete from wp_platform.gateway_keys');
+
+        // Public/browser roles denied direct access and private function execution.
         for (const role of ['anon', 'authenticated']) {
           await mon.query('set role ' + role);
           for (const tab of [

@@ -35,17 +35,18 @@ function sanitizeService(raw) {
 }
 
 /**
- * @param {{ origin?: string, apiKey?: string, anonKey?: string, fetcher?: typeof fetch, clock?: () => number, ttlMs?: number }} [options]
+ * @param {{ origin?: string, apiKey?: string, anonKey?: string, gateway?: boolean, fetcher?: typeof fetch, clock?: () => number, ttlMs?: number }} [options]
  */
 export function dailyHistoryReader({
   origin = undefined,
   apiKey = undefined,
   anonKey = undefined,
+  gateway = false,
   fetcher = fetch,
   clock = Date.now,
   ttlMs = CACHE_TTL_MS,
 } = {}) {
-  if (!origin || !apiKey) {
+  if (!origin || !apiKey || (gateway && !anonKey)) {
     return null;
   }
   const url = new URL(origin);
@@ -55,7 +56,7 @@ export function dailyHistoryReader({
   ) {
     throw new Error('Invalid daily history origin');
   }
-  url.pathname = '/rest/v1/rpc/platform_daily_history';
+  url.pathname = gateway ? '/rest/v1/rpc/platform_daily_gateway' : '/rest/v1/rpc/platform_daily_history';
 
   let lastGood = null;
   let expiresAt = 0;
@@ -71,9 +72,9 @@ export function dailyHistoryReader({
       headers: {
         'Content-Type': 'application/json',
         apikey: anonKey || apiKey,
-        Authorization: `Bearer ${apiKey}`,
+        ...(gateway ? { 'x-wp-daily-key': apiKey } : { Authorization: `Bearer ${apiKey}` }),
       },
-      body: JSON.stringify({ p_days: 90 }),
+      body: JSON.stringify(gateway ? { p_action: 'history', p_args: {} } : { p_days: 90 }),
     });
     if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) {
       await response.body?.cancel().catch(() => {});

@@ -4,7 +4,12 @@ import { createServer, request } from 'node:http';
 import { once } from 'node:events';
 import { publicChecks } from '../src/public-checks.js';
 
+const trackerUrl = 'https://cdn.webpulseanalytics.tech/tracker.js';
+
 function fixture(url) {
+  if (url === trackerUrl) return new Response('window.tracker = function(){};', {
+    headers: { 'content-type': 'application/javascript; charset=utf-8' },
+  });
   if (url.endsWith('/health')) return Response.json({ status: 'ok', private: 'sensitive' });
   const title = {
     'www.webpulseanalytics.tech': 'WebPulse Analytics - Understand your traffic, not your users',
@@ -27,7 +32,7 @@ test('public observations coalesce and expire, fail closed and never follow redi
   }, () => now);
   const [a,b] = await Promise.all([read(), read()]);
   assert.equal(a, b);
-  assert.equal(calls, 4);
+  assert.equal(calls, 5);
   assert.equal(a.summary.status, 'operational');
   assert.deepEqual(a.history, []);
   assert.doesNotMatch(JSON.stringify(a), /sensitive/);
@@ -35,7 +40,20 @@ test('public observations coalesce and expire, fail closed and never follow redi
   assert.equal((await read()).summary.status, 'partial_outage');
   now += 60000;
   assert.equal((await read()).summary.status, 'unknown');
-  assert.equal(calls, 12);
+  assert.equal(calls, 15);
+});
+
+test('invalid tracker delivery affects the CDN component and overall snapshot', async () => {
+  for (const response of [
+    new Response(null, { status: 302 }),
+    new Response('tracker', { headers: { 'content-type': 'text/html; note=javascript' } }),
+    new Response('<html>tracker</html>', { headers: { 'content-type': 'text/javascript' } }),
+    new Response('window.other = {};', { headers: { 'content-type': 'application/javascript' } }),
+  ]) {
+    const snapshot = await publicChecks(async url => url === trackerUrl ? response : fixture(url))();
+    assert.equal(snapshot.summary.status, 'partial_outage');
+    assert.deepEqual(snapshot.components.items.filter(i => i.status === 'partial_outage').map(i => i.id), ['cdn']);
+  }
 });
 
 test('Functions serve the public page, data and assets without a listener on import', async (t) => {
@@ -57,11 +75,15 @@ test('Functions serve the public page, data and assets without a listener on imp
   assert.match(page.body, /On-demand checks/);
   assert.match(page.body, /All checked services operational/);
   assert.match(page.body, /Last checked/);
-  assert.equal(page.body.match(/class="component-title"/g).length, 4);
+  assert.equal(page.body.match(/class="component-title"/g).length, 5);
+  assert.match(page.body, /Tracker CDN/);
+  assert.ok(page.body.includes('cdn.webpulseanalytics.tech/tracker.js'));
   assert.equal((await get('/network.svg')).code, 200);
   assert.equal((await get('/mark.png')).code, 200);
   assert.doesNotMatch(page.body, /No resolved incidents|No published maintenance|id="history"/);
-  assert.equal(JSON.parse((await get('/api/v1/platform/status')).body).data.components.items.length, 4);
+  const { items } = JSON.parse((await get('/api/v1/platform/status')).body).data.components;
+  assert.equal(items.length, 5);
+  assert.deepEqual(items.filter(i => i.id === 'cdn').map(i => i.status), ['operational']);
   assert.equal((await get('/style.css')).code, 200);
   assert.equal((await get('/', 'other.example')).code, 403);
   assert.equal((await get('/p/hidden')).code, 404);

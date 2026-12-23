@@ -20,6 +20,7 @@ const dailyHistory = WP_DAILY_HISTORY_ENABLED === 'true'
       origin: WP_DAILY_HISTORY_ORIGIN,
       apiKey: WP_DAILY_HISTORY_KEY,
       anonKey: WP_DAILY_HISTORY_ANON_KEY,
+      gateway: process.env.WP_DAILY_HISTORY_GATEWAY === 'true',
     })
   : undefined;
 const sites = [];

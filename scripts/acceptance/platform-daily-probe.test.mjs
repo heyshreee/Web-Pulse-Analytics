@@ -43,6 +43,25 @@ test('target registry uses canonical URLs and avoids bare docs redirect', () => 
   assert.equal(deriveIstDate('2026-12-31T18:30:00Z'), '2027-01-01');
 });
 
+test('daily tracker check rejects redirects, HTML fallbacks and unrelated JavaScript', async () => {
+  const targets = PUBLIC_TARGETS.filter(t => t.id === 'cdn');
+  assert.equal(targets.length, 1);
+  assert.equal(targets[0].url, 'https://cdn.webpulseanalytics.tech/tracker.js');
+  for (const [status, mime, body, expected] of [
+    [200, 'Text/JavaScript; charset=utf-8', 'window.tracker = {};', 'operational'],
+    [302, 'text/javascript', 'window.tracker = {};', 'failed'],
+    [200, 'text/html; note=javascript', 'tracker', 'failed'],
+    [200, 'application/javascript', '<html>tracker</html>', 'failed'],
+    [200, 'text/javascript', 'window.other = {};', 'failed'],
+  ]) {
+    const result = await probeWithRetries(targets[0], {
+      retryDelayMs: 0,
+      fetcher: async () => new Response(body, { status, headers: { 'content-type': mime } }),
+    });
+    assert.equal(result.outcome, expected, mime);
+  }
+});
+
 test('auth verification and user-supplied URL rejection', () => {
   assert.equal(verifyInvocationAuth(`Bearer ${VALID_TOKEN}`, VALID_TOKEN), true);
   assert.equal(verifyInvocationAuth(`Bearer ${'B'.repeat(40)}`, VALID_TOKEN), false);
@@ -276,4 +295,25 @@ test('Edge Function separates apikey from monitor JWT, calls prune_expired, and 
   assert.ok(finish, 'must call finish_run on mid-run failure');
   assert.equal(finish.body.p_state, 'failed');
   assert.equal(finish.body.p_summary_code, 'run_error');
+});
+
+test('daily gateway uses the monitor credential only on scoped RPC requests', async (t) => {
+  const env = {
+    WP_DAILY_MONITOR_ENABLED: 'true', WP_DAILY_INVOKE_TOKEN: VALID_TOKEN,
+    SUPABASE_URL: 'https://example.supabase.co', WP_DAILY_DB_SCHEMA: 'gateway',
+    WP_DAILY_DB_TOKEN: 'monitor', SUPABASE_ANON_KEY: 'anon',
+  };
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    assert.equal(url, env.SUPABASE_URL + '/rest/v1/rpc/platform_daily_gateway');
+    assert.equal(init.headers.apikey, 'anon');
+    assert.equal(init.headers.Authorization, undefined);
+    assert.equal(init.headers['x-wp-daily-key'], 'monitor');
+    assert.equal(JSON.parse(init.body).p_action, 'check_run_allowance');
+    return Response.json({ allowed: false });
+  });
+  const request = new Request('https://example.supabase.co', {
+    method: 'POST', headers: { authorization: 'Bearer ' + VALID_TOKEN },
+  });
+  const response = await handleDailyMonitorRequest(request, { get: k => env[k] });
+  assert.equal((await response.json()).data.skipped, true);
 });

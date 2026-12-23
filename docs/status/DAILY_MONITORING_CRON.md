@@ -31,3 +31,11 @@ Cron expression: **`30 18 * * *`**
 - **Resume:** Call `wp_platform.set_monitoring_enabled(true)` and re-enable the Cron job only after verifying free-tier headroom.
 - **Automatic quota stop:** `wp_platform.check_run_allowance()` checks `platform_daily_config.max_monthly_runs` (default `35` vs `500,000` Free invocations) and stops if the limit would be exceeded.
 - **Log cleanup:** The reference SQL in [platform_daily_cron.sql](../../supabase/platform_daily_cron.sql) includes a disabled-by-default weekly cleanup deleting `cron.job_run_details` and `net._http_response` rows older than 30 days.
+
+## Restricted gateway deployment
+
+For deployments without custom role JWTs, apply the Cloud gateway migration and keep the private schema outside PostgREST. Generate two independent random 32-byte values encoded as 64 hex characters. Provision only the SHA-256 digest of each UTF-8 string in `wp_platform.gateway_keys`, under `monitor` and `history` respectively.
+
+Set `WP_DAILY_DB_SCHEMA=gateway` with the monitor key in `WP_DAILY_DB_TOKEN` on the Edge Function. Set `WP_DAILY_HISTORY_GATEWAY=true` with the history key in `WP_DAILY_HISTORY_KEY` on status-web. Both need a separate project anon key. Keep the invocation bearer separate in Vault and Edge secrets. The gateway checks the server credential on each request and allows only history or the daily run operations. It has no alert operations. Keep alerts off in this mode.
+
+To revoke access, remove the corresponding digest and rotate the runtime secret before restoring the digest. Never log request headers. Pause the daily job before rotating the monitor key.
