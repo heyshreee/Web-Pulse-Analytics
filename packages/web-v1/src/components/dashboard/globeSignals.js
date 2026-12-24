@@ -7,10 +7,10 @@ const closest = new Vector3();
 
 // The camera orbits the unit globe at the world origin. Only test the segment
 // up to the marker, so a near-side signal never intersects the surface behind it.
-export function pickSignal({ nodesInst, camera, prepared }, x, y, width, height) {
+export function pickSignal({ nodesInst, camera, prepared }, x, y, width, height, pointerType) {
   if (!nodesInst || !width || !height) return null;
   let best = null;
-  let distance = 12 ** 2;
+  let distance = (pointerType === 'touch' ? 22 : 12) ** 2;
   let depth = Infinity;
   const nodes = prepared?.nodes ?? [];
   for (let i = 0; i < nodesInst.count && i < nodes.length; i++) {
