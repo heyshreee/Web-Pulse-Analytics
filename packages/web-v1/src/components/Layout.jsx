@@ -34,7 +34,8 @@ import Logo from './Logo';
 import PageTransition from './PageTransition';
 import StudioFooter from './StudioFooter';
 
-export default function Layout() {
+export default function Layout({ startup }) {
+    const initialDashboard = useRef(null);
     const [user, setUser] = useState(null);
     const [loading, setLoading] = useState(true);
     const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -52,7 +53,12 @@ export default function Layout() {
     const loggingOutRef = useRef(false);
 
     // Route changes should not re-fetch the session or reconnect the socket.
-    const loadInitialUser = useEffectEvent(() => loadUser());
+    const started = useRef(false);
+    const loadInitialUser = useEffectEvent(() => {
+        if (started.current) return;
+        started.current = true;
+        loadUser(true);
+    });
     const refreshSidebar = useEffectEvent(initial => loadSidebarData(initial));
     const userId = user?.id;
     const refreshMs = Math.max(30000, (Number(usageStats?.limits?.dashboard_refresh_seconds) || 60) * 1000);
@@ -159,9 +165,18 @@ export default function Layout() {
         return () => clearInterval(interval);
     }, [userId, isLoggingOut, refreshMs]);
 
-    const loadUser = async () => {
+    const loadUser = async (initial = false) => {
         try {
-            const userData = await apiRequest('/auth/me');
+            const dashboard = /^\/dashboard\/?$/.test(location.pathname);
+            const pending = initial && dashboard && startup?.current;
+            const result = pending ? await pending : null;
+            const first = result && startup.current === pending ? result : null;
+            if (startup) startup.current = null;
+            if (loggingOutRef.current) return;
+            const userData = first?.user?.id ? first.user : await apiRequest('/auth/me');
+            if (first?.user?.id && ['realtime', '24h', '7d', '30d'].every(key => first.ranges?.[key]?.range === key)) {
+                initialDashboard.current = { ...first, userId: userData.id };
+            }
             if (!userData || !userData.id) {
                 clearSession();
                 setUser(null);
@@ -617,7 +632,7 @@ export default function Layout() {
             <div className={`flex flex-col min-w-0 h-full overflow-hidden bg-[var(--wp-bg-canvas)] ${isSettingsPage ? 'col-span-full' : ''}`}>
                 <main className="flex-1 overflow-auto layout-scroll-content p-3 sm:p-4 min-h-0">
                     <PageTransition>
-                        <Outlet context={{ user, loadUser, loadSidebarData, usageStats, socket, isPageLoading, setIsPageLoading }} />
+                        <Outlet context={{ user, initialDashboard, loadUser, loadSidebarData, usageStats, socket, isPageLoading, setIsPageLoading }} />
                     </PageTransition>
                 </main>
 

@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useState, useEffect } from 'react';
+import React, { Suspense, lazy, useState, useEffect, useRef } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation, useOutletContext } from 'react-router-dom';
 import ErrorBoundary from './components/ErrorBoundary';
 import Layout from './components/Layout';
@@ -7,12 +7,13 @@ import ScrollToTop from './components/ScrollToTop';
 import ExternalRedirect from './components/ExternalRedirect';
 import { Deployment, capabilities, useDeployment, canManageBilling } from './context/deployment';
 import { apiRequest, probeSession } from './utils/api';
-import { isAuthenticated, setSession, clearSession, SESSION_FLAG } from './utils/auth';
+import { isAuthenticated, setSession, clearSession, SESSION_FLAG, SESSION_EVENT } from './utils/auth';
 
 const ShareReport = lazy(() => import('./pages/ShareReport'));
 const Login = lazy(() => import('./pages/Login'));
 const Register = lazy(() => import('./pages/Register'));
-const Dashboard = lazy(() => import('./pages/Dashboard'));
+const dashboardModule = () => import('./pages/Dashboard');
+const Dashboard = lazy(dashboardModule);
 const Status = lazy(() => import('./pages/Status'));
 const Projects = lazy(() => import('./pages/Projects'));
 const ProjectDetail = lazy(() => import('./pages/ProjectDetail'));
@@ -110,16 +111,32 @@ function AdminRoute() {
 }
 
 function App() {
+    const startup = useRef(null);
     const [deployment, setDeployment] = useState(null);
     useEffect(() => {
         let active = true;
         const controller = new AbortController();
+        if (/^\/(dashboard\/?)?$/.test(window.location.pathname) && isAuthenticated()) {
+            // One document load only. Start the module and authenticated data
+            // alongside metadata. Never persist a snapshot across navigations.
+            dashboardModule().catch(() => {});
+            startup.current = apiRequest('/analytics/dashboard-ranges?initial=1').catch(() => null);
+        }
+        const invalidate = () => { startup.current = null; };
+        window.addEventListener('storage', invalidate);
+        window.addEventListener(SESSION_EVENT, invalidate);
         const timer = setTimeout(() => controller.abort(), 8000);
         apiRequest('/meta', {signal: controller.signal}).catch(() => null).then(meta => {
             clearTimeout(timer);
             if (active) setDeployment(capabilities(meta));
         });
-        return () => { active = false; clearTimeout(timer); controller.abort(); };
+        return () => {
+            active = false;
+            clearTimeout(timer);
+            controller.abort();
+            window.removeEventListener('storage', invalidate);
+            window.removeEventListener(SESSION_EVENT, invalidate);
+        };
     }, []);
     if (!deployment) return <Spinner />;
     return (
@@ -147,7 +164,7 @@ function App() {
                                 <Route
                                     element={
                                         <PrivateRoute>
-                                            <Layout />
+                                            <Layout startup={startup} />
                                         </PrivateRoute>
                                     }
                                 >

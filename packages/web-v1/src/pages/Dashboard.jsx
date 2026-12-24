@@ -1,7 +1,7 @@
 import ProjectLoadError from '../components/ProjectLoadError';
 import { useDeployment } from '../context/deployment';
 import { trackerScriptUrl } from '../utils/snippetGenerator';
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useEffectEvent, useLayoutEffect, useRef, useCallback } from 'react';
 import { useOutletContext, useNavigate, Link } from 'react-router-dom';
 import { Plus, ArrowUpRight, Loader2, Copy, X, Lock, AlertTriangle } from 'lucide-react';
 import { projectSlug, projectNameHint, nameHint } from '../utils/projectName';
@@ -130,8 +130,16 @@ const TrafficChart = memo(function TrafficChart({ trafficData, gradient }) {
 
 export default function Dashboard() {
   const { community } = useDeployment();
-  const { user, loadUser, usageStats, socket, setIsPageLoading } = useOutletContext();
+  const { user, initialDashboard, loadUser, usageStats, socket, setIsPageLoading } = useOutletContext();
   const userId = user?.id;
+  const readFirst = useEffectEvent(() => {
+    const first = initialDashboard?.current;
+    // StrictMode replays mount effects before the first microtask.
+    if (first) queueMicrotask(() => {
+      if (initialDashboard.current === first) initialDashboard.current = null;
+    });
+    return first && first.userId === userId ? first : null;
+  });
   const [snapshot, setSnapshot] = useState(null);
   const [showModal, setShowModal] = useState(false);
   const [registerDomain, setRegisterDomain] = useState(false);
@@ -147,6 +155,10 @@ export default function Dashboard() {
 
   const [timeRange, setTimeRange] = useState('30d');
   const current = snapshot?.userId === user?.id ? snapshot : null;
+  const ready = !loading && Boolean(current);
+  useLayoutEffect(() => {
+    if (ready) performance.mark('webpulse:dashboard-data-ready');
+  }, [ready]);
   const projects = current?.projects ?? [];
   const dashboardStats = current?.ranges[timeRange];
   const [selectedLocation, setSelectedLocation] = useState(null);
@@ -191,13 +203,16 @@ export default function Dashboard() {
     }
   }, [userId, setIsPageLoading]);
 
+  const invalidateRequest = useEffectEvent(() => { requestRef.current++; });
   useEffect(() => {
     if (!user?.id) return;
-    setLoading(true);
-    setSnapshot(null);
-    loadData();
-    return () => { requestRef.current++; };
-  }, [user?.id, loadData]);
+    const first = readFirst();
+    setSnapshot(first);
+    setLoading(!first);
+    if (first) setIsPageLoading?.(false);
+    else loadData();
+    return () => invalidateRequest();
+  }, [user?.id, loadData, setIsPageLoading]);
 
   useEffect(() => {
     if (!user?.id || !expanded) return;

@@ -104,7 +104,11 @@ export function optionalMetric(error) {
 }
 
 async function request(endpoint, options) {
-  const headers = {
+  // These read-only requests need only the session cookie. Avoid an
+  // OPTIONS round trip while retaining CSRF headers on every mutation.
+  const simple = (!options.method || options.method === 'GET') &&
+    ['/meta', '/analytics/dashboard-ranges', '/analytics/dashboard-ranges?initial=1'].includes(endpoint);
+  const headers = simple ? options.headers : {
     'Content-Type': 'application/json',
     'Cache-Control': 'no-cache, no-store, must-revalidate',
     'Pragma': 'no-cache',
