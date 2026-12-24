@@ -478,6 +478,14 @@ async function run() {
           const key = label + '-' + theme + '-' + vp.name;
           if (label === 'dashboard' && vp.width === 390) {
             await button('Open navigation menu').click();
+            const docs = page.locator('aside').getByRole('link', { name: 'Help & Docs' });
+            await docs.click({ trial: true });
+            const box = await docs.boundingBox();
+            assert.ok(box && box.y >= 0 && box.y + box.height <= vp.height, 'Mobile docs link fits the drawer');
+            if (IS_CLOUD) {
+              const plan = await page.locator('aside').getByRole('link', { name: 'Manage plan' }).boundingBox();
+              assert.ok(plan && plan.y + plan.height <= box.y, 'Docs follows the plan control');
+            }
             const selected = page.locator('a[aria-current=page]').first();
             await selected.click();
             await page.waitForTimeout(200);
