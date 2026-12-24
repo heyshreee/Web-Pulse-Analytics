@@ -1,5 +1,5 @@
 import { API_DOMAIN, TRACKER_URL } from '../../utils/urls';
-import { SAMPLE_STREAMS } from './sampleData';
+import { PREVIEW_RANGES, SAMPLE_STREAMS } from './sampleData';
 
 export default function PlatformFeatures() {
   return (
@@ -8,9 +8,9 @@ export default function PlatformFeatures() {
         <h2 className="mkt-h2">From page load to dashboard</h2>
         <div className="mt-10 grid md:grid-cols-12 gap-px rounded-lg overflow-hidden bg-white/[0.08] border border-white/[0.08]">
           <article className="md:col-span-7 bg-[#0e0e11] p-7">
-            <h3 className="mkt-h3">Cookie-free tracking</h3>
+            <h3 className="mkt-h3">Zero-cookie tracking</h3>
             <p className="mkt-body mt-2">
-              Load the tracker alongside your site. No visitor cookies or local storage required.
+              Load the tracker with one deferred script. It writes no visitor cookies or local storage keys.
             </p>
             <pre className="mt-6 p-4 bg-[#09090b] overflow-auto text-[13px]">{`<script defer
   src="${TRACKER_URL}"
@@ -18,12 +18,12 @@ export default function PlatformFeatures() {
   data-site="YOUR_TRACKING_ID"></script>`}</pre>
           </article>
           <article className="md:col-span-5 bg-[#0e0e11] p-7">
-            <h3 className="mkt-h3">Event delivery</h3>
-            <p className="mkt-body mt-2">Sample ingestion times by route</p>
+            <h3 className="mkt-h3">Edge ingestion</h3>
+            <p className="mkt-body mt-2">Sample latency by point of presence</p>
             <dl className="mt-4 font-mono text-xs divide-y divide-white/[0.08]">
-              {SAMPLE_STREAMS.slice(0, 3).map((row) => (
-                <div key={row.id} className="flex justify-between py-2">
-                  <dt>{row.path}</dt>
+              {SAMPLE_STREAMS.slice(0, 5).map((row) => (
+                <div key={row.id} className="flex justify-between py-1.5">
+                  <dt>{row.pop}</dt>
                   <dd>{row.latency}</dd>
                 </div>
               ))}
@@ -34,18 +34,22 @@ export default function PlatformFeatures() {
             <p className="mkt-body mt-2">
               Manage your own PostgreSQL database or let WebPulse handle hosting and upgrades.
             </p>
-            <a href="#deployments" className="mt-5 mkt-link">
-              Compare hosting options →
-            </a>
+            <div className="mt-5 flex flex-wrap gap-2">
+              <a href="/self-hosted" className="edition-link">Self-hosted</a>
+              <a href="/cloud" className="edition-link">Managed Cloud</a>
+            </div>
           </article>
           <article className="md:col-span-7 bg-[#0e0e11] p-7">
-            <h3 className="mkt-h3">Follow a conversion</h3>
-            <p className="mkt-body mt-2">
-              Connect a referral to a page view and the action that matters to your team.
-            </p>
-            <p className="mt-5 font-mono text-xs text-[#ededef] break-words">
-              github.com → /pricing → signup_click
-            </p>
+            <h3 className="mkt-h3">Event counts</h3>
+            <p className="mkt-body mt-2">Sample traffic over the last 24 hours</p>
+            <dl className="event-counts mt-5">
+              {PREVIEW_RANGES['24h'].kpis.slice(1).map(({ label, value }) => (
+                <div key={label}>
+                  <dt>{label}</dt>
+                  <dd className="metric-num">{value}</dd>
+                </div>
+              ))}
+            </dl>
           </article>
         </div>
       </div>

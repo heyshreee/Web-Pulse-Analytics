@@ -62,7 +62,7 @@ export default function Toast({ message, type = 'info', onClose, duration = 5000
                 isVisible ? 'translate-y-0 opacity-100' : 'translate-y-3 opacity-0'
             }`}
         >
-            <div className="relative flex min-w-[300px] max-w-md items-start gap-3.5 overflow-hidden rounded-md border border-white/[0.16] bg-[#0E0E11] p-4 pr-11 font-sans text-[#FFFFFF] shadow-[0_20px_60px_rgba(0,0,0,0.92)]">
+            <div className="relative flex min-w-[300px] max-w-md items-start gap-3.5 overflow-hidden rounded-md border border-white/[0.16] bg-[#141418] p-4 pr-11 font-sans text-[#FFFFFF]">
                 <div className={`absolute bottom-0 left-0 top-0 w-[2px] ${variant.bar}`} aria-hidden="true" />
 
                 <div className={`ml-1 mt-0.5 shrink-0 ${variant.iconColor}`}>

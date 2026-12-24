@@ -133,14 +133,6 @@
     color: var(--wp-text-muted);
   }
 
-  .wp-kpi-value {
-    font-size: 24px;
-    font-weight: 500;
-    letter-spacing: -0.03em;
-    line-height: 1.10;
-    font-variant-numeric: tabular-nums;
-    color: var(--wp-text-primary);
-  }
 
   .wp-metric-mono {
     font-size: 11.5px;
@@ -653,7 +645,7 @@
 
 .mkt-divider {
   height: 1px;
-  background: linear-gradient(90deg, transparent, var(--mkt-line-strong), transparent);
+  background: var(--wp-border-default);
 }
 
 /* Small live indicator dot (decorative, purely CSS). */
@@ -689,17 +681,15 @@
 /* Live activity feed used inside marketing product previews. */
 .mkt-feed-scroll {
   scrollbar-width: thin;
-  scrollbar-color: rgba(139, 92, 246, 0.35) transparent;
+  scrollbar-color: var(--wp-border-strong) transparent;
   /* Older rows scroll away under a soft fade so the clipped top row reads as
      an intentional live-feed edge rather than a layout glitch. */
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 30px);
-  mask-image: linear-gradient(to bottom, transparent 0, #000 30px);
 }
 .mkt-feed-scroll::-webkit-scrollbar {
   width: 4px;
 }
 .mkt-feed-scroll::-webkit-scrollbar-thumb {
-  background: rgba(139, 92, 246, 0.35);
+  background: var(--wp-border-strong);
   border-radius: 4px;
 }
 .mkt-feed-scroll::-webkit-scrollbar-track {
@@ -962,9 +952,8 @@
   height: 100%;
   overflow-y: auto;
   overscroll-behavior: contain;
-  background-color: #0B0F17;
+  background-color: #0E0E11;
   border-right: 1px solid rgba(255, 255, 255, 0.07);
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
   transform: translateX(-100%);
   transition: transform 0.3s ease;
 }
@@ -975,7 +964,7 @@
 /* A slim, always visible scrollbar so it is obvious the list continues. */
 .docs-scroll {
   scrollbar-width: thin;
-  scrollbar-color: rgba(167, 139, 250, 0.38) transparent;
+  scrollbar-color: var(--wp-border-strong) transparent;
 }
 .docs-scroll::-webkit-scrollbar {
   width: 6px;
@@ -984,17 +973,15 @@
   background: transparent;
 }
 .docs-scroll::-webkit-scrollbar-thumb {
-  background-color: rgba(167, 139, 250, 0.3);
+  background-color: var(--wp-border-strong);
   border-radius: 9999px;
 }
 .docs-scroll:hover::-webkit-scrollbar-thumb {
-  background-color: rgba(167, 139, 250, 0.5);
+  background-color: var(--wp-border-strong);
 }
 
 /* Fade the cut edge while there is more of the list below it. */
 .docs-scroll.has-more {
-  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 48px), transparent 100%);
-  mask-image: linear-gradient(to bottom, #000 calc(100% - 48px), transparent 100%);
 }
 
 /* ---- Skeleton shimmer ----------------------------------------------------- */
@@ -1011,7 +998,7 @@
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.22), transparent);
+  background: var(--wp-border-default);
   animation: skeletonSweep 1.6s ease-in-out infinite;
   pointer-events: none;
 }
@@ -1046,6 +1033,6 @@
 
 body { font-feature-settings: "cv02", "cv03", "cv04", "cv11"; letter-spacing: -.015em; }
 .wp-kpi-value, .wp-metric-mono, .font-mono, code, pre { font-variant-numeric: tabular-nums; letter-spacing: normal; }
-.wp-kpi-value { font: 500 24px/1.2 "JetBrains Mono", monospace; }
+.wp-kpi-value { font: 500 24px/1.2 "JetBrains Mono", monospace; font-variant-numeric: tabular-nums; color: var(--wp-text-primary); }
 .wp-panel-header { background: var(--wp-bg-surface); font-weight: 500; }
 #auth-main form :is(input,button) { border-radius: 6px; }

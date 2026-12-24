@@ -414,7 +414,7 @@ export default function Layout() {
                             >
                                 <span className={`h-1.5 w-1.5 rounded-full ${
                                     ['pro', 'business', 'enterprise'].includes((user.plan || usageStats?.plan || '').toLowerCase())
-                                        ? 'bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.6)]'
+                                        ? 'bg-emerald-500'
                                         : 'bg-[var(--wp-text-muted)]'
                                 }`} />
                                 <span>{(user.plan || usageStats?.plan || 'Free').toUpperCase()}</span>
@@ -431,7 +431,7 @@ export default function Layout() {
                                     )}
                                 </button>
                                 {/* Dropdown Menu */}
-                                <div className="absolute right-0 mt-2 w-48 bg-[var(--wp-bg-surface)] border border-[var(--wp-border-default)] rounded-md shadow-2xl py-1 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all origin-top-right z-50">
+                                <div className="absolute right-0 mt-2 w-48 bg-[var(--wp-bg-surface)] border border-[var(--wp-border-default)] rounded-md py-1 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all origin-top-right z-50">
                                     <div className="px-3 py-1.5 border-b border-[var(--wp-border-subtle)]">
                                         <p className="text-xs font-medium text-[var(--wp-text-primary)] truncate">{user.email}</p>
                                         {cloud && <p className="text-[10.5px] text-[var(--wp-text-muted)] font-mono flex items-center gap-1 mt-0.5">

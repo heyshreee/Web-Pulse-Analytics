@@ -36,6 +36,7 @@
     monospace;
   padding: 5px 12px;
   border-radius: 4px;
+  font-variant-numeric: tabular-nums;
 }
 .ranges [aria-pressed='true'] {
   background: #141418;
@@ -73,7 +74,7 @@
   color: white;
 }
 .tour-panels {
-  grid-template-columns: minmax(0, 2fr) minmax(340px, 1fr);
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
 }
 .tour h2 {
   font-weight: 500;
@@ -116,6 +117,7 @@
   white-space: nowrap;
   border: 1px solid var(--noir-line-strong);
   background: #141418ed;
+  backdrop-filter: blur(12px);
   padding: 8px;
   border-radius: 6px;
   color: white;
@@ -130,7 +132,7 @@
 .tour-rank {
   display: grid;
   align-items: center;
-  grid-template-columns: 1fr auto auto;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   gap: 14px;
   width: 100%;
   height: 44px;
@@ -154,7 +156,7 @@
   bottom: 0;
   background: #5e6ad2;
 }
-@media (max-width: 960px) {
+@media (max-width: 1023px) {
   .tour-panels {
     grid-template-columns: 100%;
   }
@@ -186,20 +188,25 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding-block: 9px;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    padding-block: 12px;
+  }
+  .tour-metrics > div > div {
+    margin-left: auto;
+    white-space: nowrap;
   }
   .tour-metrics > div + div {
     border-left: none;
     border-top: 1px solid var(--noir-line);
   }
   .tour-metrics strong {
-    font-size: 16px;
     margin: 0;
   }
   .tour-metrics small {
     display: inline-block;
     text-align: right;
-    width: 58px;
+    width: 60px;
     font-size: 11px;
   }
   .ticks span:nth-child(even):not(:last-child) {
@@ -210,9 +217,6 @@
   }
 }
 
-#main section[id]:not(#preview) {
-  border-top: 1px solid var(--noir-line);
-}
 #features article,
 #deployments article {
   border-radius: 0;
@@ -253,4 +257,15 @@
     opacity: 1;
     transform: translateY(0);
   }
+}
+
+@media (max-width: 480px) {
+  .tour-head:first-child > div:first-child {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+  .tour-head:first-child .ranges { margin-inline-start: auto; }
+  .tour-head:first-child button { min-height: 32px; }
+  .tour-head:first-child .ranges button { padding-inline: 8px; }
+  .cross output { font-size: 11px; padding: 5px; }
 }

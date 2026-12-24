@@ -265,7 +265,7 @@ export default function API() {
                                         API Operational
                                     </span>
                                 </div>
-                                <h1 className="mkt-h1 mt-5 !text-4xl sm:!text-5xl">
+                                <h1 className="mkt-h1 mt-5">
                                     Build with your <span className="mkt-accent-text">analytics data</span>.
                                 </h1>
                                 <p className="mkt-lead mt-5 max-w-2xl">

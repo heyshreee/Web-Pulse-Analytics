@@ -1496,7 +1496,7 @@ function SectionHeading({ eyebrow, title, description, id }) {
         <div className="mb-5 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
             <div>
                 <p className="mkt-eyebrow mb-2">{eyebrow}</p>
-                <h2 id={id} className="mkt-h2 !text-2xl sm:!text-3xl">
+                <h2 id={id} className="mkt-h2">
                     {title}
                 </h2>
             </div>
@@ -1701,7 +1701,7 @@ function EmptySearch({ query, onClear, onSuggestion }) {
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-md border border-white/15 bg-[#FFFFFF]/10">
                 <SearchX className="h-5 w-5 text-[#FFFFFF]" aria-hidden="true" />
             </div>
-            <h3 className="mkt-h3 mt-5 !text-xl">No answers for “{query}”</h3>
+            <h3 className="mkt-h3 mt-5">No answers for “{query}”</h3>
             <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-[#B3B3AF]">
                 Try a broader phrase, check the spelling, or browse the documentation.
             </p>
@@ -2014,7 +2014,7 @@ export default function HelpCenter() {
                             <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
                                 <div>
                                     <p className="mkt-eyebrow mb-2">Search results</p>
-                                    <h2 className="mkt-h2 !text-2xl sm:!text-3xl">
+                                    <h2 className="mkt-h2">
                                         {results.length > 0
                                             ? `${results.length} ${resultLabel} found`
                                             : 'No answers found'}
@@ -2189,7 +2189,7 @@ export default function HelpCenter() {
                                         <p className="mkt-eyebrow mb-2">Go deeper</p>
                                         <h2
                                             id="docs-heading"
-                                            className="mkt-h2 !text-2xl sm:!text-3xl"
+                                            className="mkt-h2"
                                         >
                                             Related documentation
                                         </h2>
@@ -2223,7 +2223,7 @@ export default function HelpCenter() {
                                                 </span>
                                                 <p className="mkt-eyebrow">Support</p>
                                             </div>
-                                            <h2 className="mkt-h3 mt-3 !text-2xl">Still stuck?</h2>
+                                            <h2 className="mkt-h3 mt-3">Still stuck?</h2>
                                             <p className="mkt-body mt-2">
                                                 WebPulse is built in the open. Read the docs, ask
                                                 the community, or open a GitHub issue with what you

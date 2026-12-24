@@ -171,13 +171,13 @@ function HeroPreview() {
           </span>
         </div>
 
-        <div className="grid grid-cols-3 divide-x divide-white/[0.06] border-b border-white/[0.06]">
+        <div className="grid grid-cols-1 divide-y sm:grid-cols-3 sm:divide-x sm:divide-y-0 divide-white/[0.08] border-b border-white/[0.08]">
           {HERO_STATS.map((stat) => (
             <div key={stat.label} className="px-3 py-3.5 sm:px-4">
               <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#8A8F98]">
                 {stat.label}
               </p>
-              <p className="metric-num mt-1.5 flex items-baseline gap-2 font-display text-lg font-bold text-[#FFFFFF]">
+              <p className="metric-num mt-1.5 flex flex-wrap items-baseline gap-2 text-2xl font-medium text-[#FFFFFF]">
                 {stat.value}
                 {stat.live ? (
                   <span className="mkt-live-dot !h-1.5 !w-1.5" aria-hidden="true" />
@@ -375,16 +375,16 @@ function AudienceVisual() {
       title="Audience"
       note="Device, browser, operating system, and approximate location are recorded with each session."
     >
-      <div className="grid grid-cols-3 gap-2.5">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-px overflow-hidden rounded-lg border border-white/[0.08] bg-white/[0.08]">
         {DEVICES.map((device) => {
           const Icon = device.Icon;
           return (
             <div
               key={device.label}
-              className="rounded-md border border-white/[0.06] bg-white/[0.02] p-3"
+              className="bg-[#0E0E11] p-3"
             >
               <Icon className="h-4 w-4 text-[#FFFFFF]" aria-hidden="true" />
-              <p className="metric-num mt-2 text-lg font-bold text-[#FFFFFF]">{device.value}%</p>
+              <p className="metric-num mt-2 text-2xl font-medium text-[#FFFFFF]">{device.value}%</p>
               <p className="text-[11px] text-[#8A8F98]">{device.label}</p>
             </div>
           );
@@ -582,7 +582,7 @@ function CoreFeature({ index, label, title, body, bullets, visual, flipped }) {
           <span className="h-px w-6 bg-white/15" aria-hidden="true" />
           {label}
         </p>
-        <h3 className="mkt-h3 mt-4 !text-[1.5rem] sm:!text-[1.75rem]">{title}</h3>
+        <h3 className="mkt-h3 mt-4">{title}</h3>
         <p className="mkt-body mt-4 max-w-lg">{body}</p>
         <ul className="mt-6 space-y-2.5">
           {bullets.map((bullet) => (
@@ -621,7 +621,7 @@ function MiniFeature({ icon, label, title, body, points, to, linkLabel, badge, b
       <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#FFFFFF]">
         {label}
       </p>
-      <h3 className="mt-2 text-lg font-semibold tracking-tight text-[#FFFFFF]">{title}</h3>
+      <h3 className="mt-2 mkt-h3">{title}</h3>
       <p className="mt-3 text-sm leading-relaxed text-[#B3B3AF]">{body}</p>
       <ul className="mt-5 space-y-2">
         {points.map((point) => (
@@ -669,7 +669,7 @@ function RoadmapCard({ icon, title, status, body }) {
           {status}
         </span>
       </div>
-      <h3 className="text-base font-semibold tracking-tight text-[#FFFFFF]">{title}</h3>
+      <h3 className="mkt-h3">{title}</h3>
       <p className="mt-2 text-sm leading-relaxed text-[#B3B3AF]">{body}</p>
     </article>
   );
@@ -769,7 +769,7 @@ export default function Features() {
                   </div>
                   <div>
                     <p className="mkt-eyebrow">Open source</p>
-                    <h2 className="mkt-h3 mt-3 !text-xl sm:!text-2xl">
+                    <h2 className="mkt-h3 mt-3">
                       Know how your analytics work.
                     </h2>
                     <p className="mkt-body mt-3 max-w-xl">

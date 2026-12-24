@@ -5,7 +5,7 @@ export default function ProjectCard({ project }) {
   return (
     <Link
       to={`/projects/${encodeURIComponent(project.name)}`}
-      className="group block p-6 bg-slate-800/50 backdrop-blur-sm border border-slate-700 rounded-xl hover:border-blue-500/50 hover:shadow-lg hover:shadow-blue-500/10 transition-all"
+      className="group block p-6 bg-slate-800/50 backdrop-blur-sm border border-slate-700 rounded-xl hover:border-blue-500/50 transition-all"
     >
       <div className="flex justify-between items-start mb-4">
         <h3 className="text-lg font-semibold text-slate-100 group-hover:text-blue-400 transition-colors">

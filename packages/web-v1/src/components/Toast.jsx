@@ -22,7 +22,7 @@ const variants = {
     },
     info: {
         icon: Info,
-        iconColor: 'text-[#F5F5F4]',
+        iconColor: 'text-[#FFFFFF]',
         bar: 'bg-[#969690]',
         title: 'Info',
     },
@@ -67,7 +67,7 @@ export default function Toast({ message, type = 'info', onClose, duration = 5000
                 isVisible ? 'translate-y-0 opacity-100' : 'translate-y-3 opacity-0'
             }`}
         >
-            <div className="relative flex min-w-[300px] max-w-md items-start gap-3.5 overflow-hidden rounded-[2px] border border-white/[0.16] bg-[#0A0A0A] p-4 pr-11 font-sans text-[#F5F5F4] shadow-[0_20px_60px_rgba(0,0,0,0.92)]">
+            <div className="relative flex min-w-[300px] max-w-md items-start gap-3.5 overflow-hidden rounded-md border border-white/[0.16] bg-[#141418] p-4 pr-11 font-sans text-[#FFFFFF]">
                 <div className={`absolute bottom-0 left-0 top-0 w-[2px] ${variant.bar}`} aria-hidden="true" />
 
                 <div className={`ml-1 mt-0.5 shrink-0 ${variant.iconColor}`}>
@@ -100,7 +100,7 @@ export default function Toast({ message, type = 'info', onClose, duration = 5000
                     type="button"
                     aria-label="Close notification"
                     onClick={dismiss}
-                    className="absolute right-3.5 top-3.5 rounded-[2px] p-0.5 text-[#969690] transition-colors hover:text-[#FFFFFF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFFFFF]"
+                    className="absolute right-3.5 top-3.5 rounded-md p-0.5 text-[#969690] transition-colors hover:text-[#FFFFFF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFFFFF]"
                 >
                     <X className="h-4 w-4" aria-hidden="true" />
                 </button>

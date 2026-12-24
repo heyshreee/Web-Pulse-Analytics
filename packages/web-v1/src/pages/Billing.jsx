@@ -496,7 +496,7 @@ export default function Billing() {
                             onClick={() => setCategory('individual')}
                             className={`rounded-md px-3 py-1 text-xs font-medium transition-colors ${
                                 category === 'individual'
-                                    ? 'bg-[var(--wp-bg-surface)] text-[var(--wp-text-primary)] shadow-sm'
+                                    ? 'bg-[var(--wp-bg-surface)] text-[var(--wp-text-primary)]'
                                     : 'text-[var(--wp-text-muted)] hover:text-[var(--wp-text-secondary)]'
                             }`}
                         >
@@ -511,7 +511,7 @@ export default function Billing() {
                             onClick={() => setCategory('enterprise')}
                             className={`rounded-md px-3 py-1 text-xs font-medium transition-colors ${
                                 category === 'enterprise'
-                                    ? 'bg-[var(--wp-bg-surface)] text-[var(--wp-text-primary)] shadow-sm'
+                                    ? 'bg-[var(--wp-bg-surface)] text-[var(--wp-text-primary)]'
                                     : 'text-[var(--wp-text-muted)] hover:text-[var(--wp-text-secondary)]'
                             }`}
                         >

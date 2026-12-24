@@ -200,7 +200,7 @@ export default function DocPage({ slug }) {
                     </div>
                     <p className="mkt-eyebrow !mb-0">{t('WebPulse Documentation')}</p>
                 </div>
-                <h1 className="mkt-h2 !text-3xl">{page.title}</h1>
+                <h1 className="mkt-h2">{page.title}</h1>
                 <p className="mkt-lead mt-2 !text-base">
                     {Inline({ text: page.description })}
                 </p>
