@@ -10,3 +10,7 @@
 
 ## 3. Integration
 - [x] 3.1 Exercise the V1 dashboard with local signals in a browser, including touch rotation and empty data. Run V1 lint, typecheck, tests, build and strict OpenSpec validation.
+
+## 4. Mobile signals
+- [x] 4.1 Add touch targeting and verify the 22 px boundary and occlusion in unit tests.
+- [x] 4.2 Verify tap, switch, dismissal, drag, multi-touch and desktop hover in Chrome. Run V1 release checks.

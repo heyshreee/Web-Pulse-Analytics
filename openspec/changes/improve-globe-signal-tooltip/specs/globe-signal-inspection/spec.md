@@ -28,8 +28,23 @@ The tooltip SHALL stay inside the panel and show location and signal count, with
 - **THEN** the count updates or the tooltip closes if the cluster disappears
 
 ### Requirement: Preserve interaction
-The dashboard SHALL dismiss the tooltip on pointer exit, Escape, drag or zoom and restore normal rotation behavior.
+The dashboard SHALL dismiss the tooltip on mouse exit, Escape, drag or zoom and restore normal rotation behavior.
 
 #### Scenario: Select or rotate
 - **WHEN** a user clicks a hovered signal or drags the globe
 - **THEN** a click selects that signal and dragging rotates without selecting a signal
+
+### Requirement: Tap a visible signal
+A touch tap SHALL open the same tooltip on the nearest visible signal within 22 CSS pixels. The tooltip SHALL persist after finger lift and pause rotation until dismissed.
+
+#### Scenario: Inspect on a phone
+- **WHEN** a user taps a visible signal and lifts their finger
+- **THEN** its current details stay visible inside the globe panel until dismissal or signal expiry
+
+#### Scenario: Dismiss or switch
+- **WHEN** a user taps the same signal or elsewhere
+- **THEN** the tooltip closes or switches to the newly tapped signal
+
+#### Scenario: Rotate
+- **WHEN** a user drags or uses multiple fingers
+- **THEN** rotation works without opening a tooltip

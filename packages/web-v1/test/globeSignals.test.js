@@ -20,6 +20,15 @@ test.each([2.1, 4, 8])('signal tolerance is 12 CSS pixels at camera distance %s'
   expect(pickSignal(s, 212.1, 200, 400, 400)).toBeNull();
 });
 
+test('touch accepts a 22 px radius and still rejects occluded signals', () => {
+  const s = scene([[0, -1.02], [0, 1.02]]);
+  expect(pickSignal(s, 222, 200, 400, 400, 'touch').node.key).toBe('1');
+  expect(pickSignal(s, 223, 200, 400, 400, 'touch')).toBeNull();
+  expect(pickSignal(s, 222, 200, 400, 400, 'mouse')).toBeNull();
+  s.nodesInst.count = 1;
+  expect(pickSignal(s, 200, 200, 400, 400, 'touch')).toBeNull();
+});
+
 test('only visible rendered signals compete for the nearest target', () => {
   const s = scene([[0, -1.02], [0.05, 1.02], [0.01, 1.02]]);
   expect(pickSignal(s, 200, 200, 400, 400).node.key).toBe('2');
