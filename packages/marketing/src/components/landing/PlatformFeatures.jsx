@@ -1,73 +1,51 @@
-import { useEffect, useRef, useState } from 'react';
-
-const MANIFESTO_TOKENS = [
-  { text: 'Most', accent: false },
-  { text: 'analytics', accent: false },
-  { text: 'tools', accent: false },
-  { text: 'are', accent: false },
-  { text: 'built', accent: false },
-  { text: 'for', accent: false },
-  { text: 'ad', accent: false },
-  { text: 'networks,', accent: false },
-  { text: 'not', accent: false },
-  { text: 'for', accent: false },
-  { text: 'builders.', accent: true },
-  { text: 'Know', accent: false },
-  { text: 'if', accent: false },
-  { text: 'your', accent: false },
-  { text: 'launch', accent: false },
-  { text: 'works', accent: false },
-  { text: 'without', accent: false },
-  { text: 'invasive', accent: false },
-  { text: 'replays.', accent: true },
-];
+import { TRACKER_URL } from '../../utils/urls';
+import { SAMPLE_STREAMS } from './sampleData';
 
 export default function PlatformFeatures() {
-  const manifestoRef = useRef(null);
-  const [litCount, setLitCount] = useState(MANIFESTO_TOKENS.length);
-
-  useEffect(() => {
-    const el = manifestoRef.current;
-    if (!el) return undefined;
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
-      return undefined;
-    }
-
-    const updateProgress = () => {
-      const rect = el.getBoundingClientRect();
-      const vh = window.innerHeight || 800;
-      const start = vh * 0.92;
-      const end = vh * 0.25;
-      const raw = (start - rect.top) / Math.max(start - end, 1);
-      const clamped = Math.min(1, Math.max(0.18, raw));
-      const next = Math.round(clamped * MANIFESTO_TOKENS.length);
-      setLitCount(next);
-    };
-
-    updateProgress();
-    window.addEventListener('scroll', updateProgress, { passive: true });
-    return () => window.removeEventListener('scroll', updateProgress);
-  }, []);
-
   return (
-    <section id="features" className="py-20 sm:py-28 bg-[#050505]">
+    <section id="features" className="py-20 sm:py-24">
       <div className="mkt-container">
-        <div ref={manifestoRef}>
-          <p className="max-w-3xl text-2xl font-medium leading-[1.35] tracking-[-0.02em] lg:text-[2rem]">
-            {MANIFESTO_TOKENS.map((tok, i) => {
-              const lit = i < litCount;
-              return (
-                <span
-                  key={`${tok.text}-${i}`}
-                  className={`editorial-word ${
-                    tok.accent ? 'editorial-word-accent' : ''
-                  } ${lit ? 'is-lit' : ''}`}
-                >
-                  {tok.text}{' '}
-                </span>
-              );
-            })}
-          </p>
+        <h2 className="mkt-h2">From page load to dashboard</h2>
+        <div className="mt-10 grid md:grid-cols-12 gap-px rounded-lg overflow-hidden bg-white/[0.08] border border-white/[0.08]">
+          <article className="md:col-span-7 bg-[#0e0e11] p-7">
+            <h3 className="mkt-h3">Cookie-free tracking</h3>
+            <p className="mkt-body mt-2">
+              Load the tracker alongside your site. No visitor cookies or local storage required.
+            </p>
+            <pre className="mt-6 p-4 bg-[#09090b] overflow-auto text-[13px]">{`<script defer
+  src="${TRACKER_URL}"
+  data-site="YOUR_TRACKING_ID"></script>`}</pre>
+          </article>
+          <article className="md:col-span-5 bg-[#0e0e11] p-7">
+            <h3 className="mkt-h3">Event delivery</h3>
+            <p className="mkt-body mt-2">Sample ingestion times by route</p>
+            <dl className="mt-4 font-mono text-xs divide-y divide-white/[0.08]">
+              {SAMPLE_STREAMS.slice(0, 3).map((row) => (
+                <div key={row.id} className="flex justify-between py-2">
+                  <dt>{row.path}</dt>
+                  <dd>{row.latency}</dd>
+                </div>
+              ))}
+            </dl>
+          </article>
+          <article className="md:col-span-5 bg-[#0e0e11] p-7">
+            <h3 className="mkt-h3">Choose where data lives</h3>
+            <p className="mkt-body mt-2">
+              Manage your own PostgreSQL database or let WebPulse handle hosting and upgrades.
+            </p>
+            <a href="#deployments" className="mt-5 mkt-link">
+              Compare hosting options →
+            </a>
+          </article>
+          <article className="md:col-span-7 bg-[#0e0e11] p-7">
+            <h3 className="mkt-h3">Follow a conversion</h3>
+            <p className="mkt-body mt-2">
+              Connect a referral to a page view and the action that matters to your team.
+            </p>
+            <p className="mt-5 font-mono text-xs text-[#ededef] break-words">
+              github.com → /pricing → signup_click
+            </p>
+          </article>
         </div>
       </div>
     </section>

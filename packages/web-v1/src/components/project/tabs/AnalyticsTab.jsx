@@ -345,7 +345,7 @@ export default function AnalyticsTab({
                       border: '1px solid var(--wp-border-default)',
                       borderRadius: '6px',
                       color: isDark ? '#ededed' : '#0a0a0a',
-                      fontFamily: 'Geist Mono, monospace',
+                      fontFamily: 'JetBrains Mono, monospace',
                       fontSize: '11px',
                       padding: '6px 10px'
                     }}

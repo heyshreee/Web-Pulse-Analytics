@@ -94,7 +94,7 @@ export default function ReportGallery() {
             </button>
           ))}
         </div>
-        <figure id="report-preview" className="min-w-0 border border-[#222] bg-[#0A0A0A] lg:col-span-8">
+        <figure id="report-preview" className="min-w-0 border border-[#222] bg-[#0E0E11] lg:col-span-8">
           <div className="flex items-center justify-between gap-1 border-b border-[#222] px-3 sm:px-5">
             <span className="text-xs text-[#B3B3AF]">V2 Beta · Demo data</span>
             <div className="flex">

@@ -225,12 +225,12 @@ function SectionCard({ id, icon, kicker, title, summary, children }) {
     return (
         <section id={id} className="scroll-mt-28">
             <div className="mb-4 flex items-start gap-3.5">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[2px] border border-white/15 bg-[#FFFFFF]/10">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-white/15 bg-[#FFFFFF]/10">
                     <Icon className="h-[18px] w-[18px] text-[#FFFFFF]" aria-hidden="true" />
                 </div>
                 <div className="min-w-0">
                     <p className="mkt-eyebrow">{kicker}</p>
-                    <h3 className="mt-1 text-lg font-semibold tracking-tight text-[#F5F5F4]">{title}</h3>
+                    <h3 className="mt-1 text-lg font-semibold tracking-tight text-[#FFFFFF]">{title}</h3>
                     {summary && <p className="mt-1.5 text-sm leading-relaxed text-[#B3B3AF]">{summary}</p>}
                 </div>
             </div>
@@ -242,10 +242,10 @@ function SectionCard({ id, icon, kicker, title, summary, children }) {
 function CodeFigure({ caption, lines }) {
     return (
         <figure className="mkt-panel">
-            <pre className="overflow-x-auto p-4 font-mono text-xs leading-relaxed text-[#C8C8C4]">
+            <pre className="overflow-x-auto p-4 font-mono text-xs leading-relaxed text-[#EDEDEF]">
                 {lines}
             </pre>
-            <figcaption className="border-t border-white/[0.07] px-4 py-2.5 text-[11px] text-[#969690]">
+            <figcaption className="border-t border-white/[0.07] px-4 py-2.5 text-[11px] text-[#8A8F98]">
                 {caption}
             </figcaption>
         </figure>
@@ -263,7 +263,7 @@ function StatusList({ tone = 'implemented', items }) {
                         className={`mt-0.5 h-4 w-4 shrink-0 ${isImplemented ? 'text-[#FFFFFF]' : 'text-amber-400'}`}
                         aria-hidden="true"
                     />
-                    <span className="text-[#C8C8C4]">{item}</span>
+                    <span className="text-[#EDEDEF]">{item}</span>
                 </li>
             ))}
         </ul>
@@ -277,25 +277,25 @@ function Callout({ tone = 'note', title, children }) {
         danger: 'border-red-400/25 bg-red-500/[0.07]',
     };
     const accents = {
-        note: 'text-[#C8C8C4]',
+        note: 'text-[#EDEDEF]',
         warn: 'text-amber-200',
         danger: 'text-red-200',
     };
     return (
-        <div className={`rounded-[2px] border p-4 text-sm leading-relaxed ${tones[tone]} ${accents[tone]}`}>
+        <div className={`rounded-md border p-4 text-sm leading-relaxed ${tones[tone]} ${accents[tone]}`}>
             {title && <p className="mb-1.5 font-semibold">{title}</p>}
-            <div className="text-[#C8C8C4]">{children}</div>
+            <div className="text-[#EDEDEF]">{children}</div>
         </div>
     );
 }
 
 function Disclosure({ summary, children }) {
     return (
-        <details className="group overflow-hidden rounded-[2px] border border-white/[0.07] bg-white/[0.02]">
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-semibold text-[#F5F5F4] transition-colors hover:text-[#F5F5F4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFFFFF]/60 [&::-webkit-details-marker]:hidden">
+        <details className="group overflow-hidden rounded-md border border-white/[0.07] bg-white/[0.02]">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-semibold text-[#FFFFFF] transition-colors hover:text-[#FFFFFF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFFFFF]/60 [&::-webkit-details-marker]:hidden">
                 {summary}
                 <ChevronRight
-                    className="h-4 w-4 shrink-0 text-[#969690] transition-transform duration-200 group-open:rotate-90"
+                    className="h-4 w-4 shrink-0 text-[#8A8F98] transition-transform duration-200 group-open:rotate-90"
                     aria-hidden="true"
                 />
             </summary>
@@ -313,9 +313,9 @@ function CredentialCard({ name, badge, tone, description, example }) {
         unavailable: 'border-white/[0.12] bg-white/[0.04] text-[#B3B3AF]',
     };
     return (
-        <div className="flex h-full flex-col rounded-[2px] border border-white/[0.07] bg-white/[0.02] p-5">
+        <div className="flex h-full flex-col rounded-md border border-white/[0.07] bg-white/[0.02] p-5">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <h4 className="font-mono text-sm font-semibold text-[#F5F5F4]">{name}</h4>
+                <h4 className="font-mono text-sm font-semibold text-[#FFFFFF]">{name}</h4>
                 <span
                     className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-[0.12em] ${badges[tone]}`}
                 >
@@ -324,8 +324,8 @@ function CredentialCard({ name, badge, tone, description, example }) {
             </div>
             <p className="flex-1 text-sm leading-relaxed text-[#B3B3AF]">{description}</p>
             {example && (
-                <p className="mt-4 border-t border-white/[0.07] pt-3 text-xs text-[#969690]">
-                    {example.label} <span className="mt-1 block font-mono text-[0.8rem] text-[#C8C8C4]">{example.value}</span>
+                <p className="mt-4 border-t border-white/[0.07] pt-3 text-xs text-[#8A8F98]">
+                    {example.label} <span className="mt-1 block font-mono text-[0.8rem] text-[#EDEDEF]">{example.value}</span>
                 </p>
             )}
         </div>
@@ -336,10 +336,10 @@ function OverviewCard({ icon, title, summary, points }) {
     const Icon = icon;
     return (
         <div className="mkt-card flex h-full flex-col p-6">
-            <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-[2px] border border-[#FFFFFF]/30 bg-[#FFFFFF]/10">
+            <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-md border border-[#FFFFFF]/30 bg-[#FFFFFF]/10">
                 <Icon className="h-[18px] w-[18px] text-[#FFFFFF]" aria-hidden="true" />
             </div>
-            <h3 className="text-base font-semibold text-[#F5F5F4]">{title}</h3>
+            <h3 className="text-base font-semibold text-[#FFFFFF]">{title}</h3>
             <p className="mt-2 text-sm leading-relaxed text-[#B3B3AF]">{summary}</p>
             <ul className="mt-4 space-y-2">
                 {points.map((point) => (
@@ -432,10 +432,10 @@ export default function Security() {
                         <div className="mt-8 flex flex-wrap items-center gap-3">
                             <span className="mkt-chip">
                                 <Globe className="h-3.5 w-3.5" aria-hidden="true" />
-                                Last reviewed: <span className="font-medium text-[#F5F5F4]">October 2026</span>
+                                Last reviewed: <span className="font-medium text-[#FFFFFF]">October 2026</span>
                             </span>
                             <span className="mkt-chip">
-                                Scope: <span className="font-medium text-[#F5F5F4]">the running service</span>
+                                Scope: <span className="font-medium text-[#FFFFFF]">the running service</span>
                             </span>
                         </div>
                     </Reveal>
@@ -443,7 +443,7 @@ export default function Security() {
                     {/* Mobile section navigator -------------------------------- */}
                     <nav
                         aria-label="Security topics"
-                        className="sticky top-16 z-30 -mx-5 mt-10 border-y border-white/[0.07] bg-[#050505]/95 px-5 py-2.5  sm:-mx-8 sm:px-8 lg:hidden"
+                        className="sticky top-16 z-30 -mx-5 mt-10 border-y border-white/[0.07] bg-[#09090B]/95 px-5 py-2.5  sm:-mx-8 sm:px-8 lg:hidden"
                     >
                         <ul className="flex gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                             {ALL_SECTIONS.map((item) => (
@@ -457,8 +457,8 @@ export default function Security() {
                                         aria-current={activeId === item.id ? 'true' : undefined}
                                         className={`inline-block rounded-full border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFFFFF]/60 ${
                                             activeId === item.id
-                                                ? 'border-[#FFFFFF]/45 bg-[#FFFFFF]/12 text-[#F5F5F4]'
-                                                : 'border-white/[0.08] bg-white/[0.03] text-[#B3B3AF] hover:border-[#FFFFFF]/35 hover:text-[#F5F5F4]'
+                                                ? 'border-[#FFFFFF]/45 bg-[#FFFFFF]/12 text-[#FFFFFF]'
+                                                : 'border-white/[0.08] bg-white/[0.03] text-[#B3B3AF] hover:border-[#FFFFFF]/35 hover:text-[#FFFFFF]'
                                         }`}
                                     >
                                         {item.label}
@@ -490,7 +490,7 @@ export default function Security() {
                         {/* Desktop navigator */}
                         <nav aria-label="On this page" className="hidden lg:block">
                             <div className="lg:sticky lg:top-28">
-                                <p className="mb-5 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#969690]">
+                                <p className="mb-5 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#8A8F98]">
                                     On this page
                                 </p>
                                 <div className="space-y-7">
@@ -498,7 +498,7 @@ export default function Security() {
                                         <div key={group.id}>
                                             <p
                                                 className={`mb-2 px-4 text-xs font-semibold transition-colors ${
-                                                    activeGroupId === group.id ? 'text-[#FFFFFF]' : 'text-[#969690]'
+                                                    activeGroupId === group.id ? 'text-[#FFFFFF]' : 'text-[#8A8F98]'
                                                 }`}
                                             >
                                                 {group.label}
@@ -540,7 +540,7 @@ export default function Security() {
                                     <h2 id={NAV_GROUPS[0].id} className="mkt-h3 scroll-mt-28">
                                         {NAV_GROUPS[0].label}
                                     </h2>
-                                    <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#969690]">
+                                    <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#8A8F98]">
                                         {NAV_GROUPS[0].blurb}
                                     </p>
 
@@ -629,14 +629,14 @@ Console + protected API  (secret)
                                                 <Disclosure summary="How sessions work today">
                                                     <dl className="space-y-3">
                                                         <div>
-                                                            <dt className="font-semibold text-[#F5F5F4]">Token lifetime</dt>
+                                                            <dt className="font-semibold text-[#FFFFFF]">Token lifetime</dt>
                                                             <dd>
                                                                 7 days from issue. There is no refresh flow — when the token
                                                                 expires you sign in again.
                                                             </dd>
                                                         </div>
                                                         <div>
-                                                            <dt className="font-semibold text-[#F5F5F4]">Delivery</dt>
+                                                            <dt className="font-semibold text-[#FFFFFF]">Delivery</dt>
                                                             <dd>
                                                                 Set as an <Code>HttpOnly</Code> cookie named <Code>token</Code>.
                                                                 The token is never returned in a response body and is never
@@ -644,7 +644,7 @@ Console + protected API  (secret)
                                                             </dd>
                                                         </div>
                                                         <div>
-                                                            <dt className="font-semibold text-[#F5F5F4]">Cookie flags</dt>
+                                                            <dt className="font-semibold text-[#FFFFFF]">Cookie flags</dt>
                                                             <dd>
                                                                 <Code>HttpOnly</Code> always; <Code>Secure</Code> and{' '}
                                                                 <Code>SameSite=None</Code> in production, <Code>SameSite=Lax</Code> in
@@ -652,14 +652,14 @@ Console + protected API  (secret)
                                                             </dd>
                                                         </div>
                                                         <div>
-                                                            <dt className="font-semibold text-[#F5F5F4]">Sign-out</dt>
+                                                            <dt className="font-semibold text-[#FFFFFF]">Sign-out</dt>
                                                             <dd>
                                                                 Revokes the session on the server, so the token stops working
                                                                 even if it was copied out of the browser beforehand.
                                                             </dd>
                                                         </div>
                                                         <div>
-                                                            <dt className="font-semibold text-[#F5F5F4]">Revoking a session</dt>
+                                                            <dt className="font-semibold text-[#FFFFFF]">Revoking a session</dt>
                                                             <dd>
                                                                 The Active Sessions panel in Account Settings lists the
                                                                 devices signed in to your account and lets you revoke any
@@ -673,7 +673,7 @@ Console + protected API  (secret)
                                                     planned one.
                                                 </Callout>
                                                 <p>Recommended practices for you:</p>
-                                                <ul className="list-inside list-disc space-y-2.5 text-[#C8C8C4]">
+                                                <ul className="list-inside list-disc space-y-2.5 text-[#EDEDEF]">
                                                     <li>Use a strong, unique password and never share it</li>
                                                     <li>Sign out on shared devices, and change your password if you think someone else has used it</li>
                                                     <li>Treat password reset emails as sensitive — request a new one if one arrives unexpectedly</li>
@@ -710,7 +710,7 @@ Console + protected API  (secret)
 
 Every query is scoped server-side:  WHERE user_id = <session user>`}
                                                 />
-                                                <h4 className="text-sm font-semibold text-[#F5F5F4]">Share links</h4>
+                                                <h4 className="text-sm font-semibold text-[#FFFFFF]">Share links</h4>
                                                 <p>
                                                     A project can publish a read-only report link. The link opens one
                                                     project&apos;s report — the last 30 days of traffic, top referrers,
@@ -737,7 +737,7 @@ Every query is scoped server-side:  WHERE user_id = <session user>`}
                                 <h2 id={NAV_GROUPS[1].id} className="mkt-h3 scroll-mt-28">
                                     {NAV_GROUPS[1].label}
                                 </h2>
-                                <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#969690]">
+                                <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#8A8F98]">
                                     {NAV_GROUPS[1].blurb}
                                 </p>
 
@@ -851,11 +851,11 @@ Missing CSRF header  ->  403 on state-changing API routes`}
                                                 IP-derived location, page URLs, and user-agent details. Storage-level
                                                 protections are provided by the hosting provider, not asserted here.
                                             </p>
-                                            <h4 className="text-sm font-semibold text-[#F5F5F4]">Data lifecycle</h4>
+                                            <h4 className="text-sm font-semibold text-[#FFFFFF]">Data lifecycle</h4>
                                             <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-[11rem_1fr]">
                                                 {DATA_LIFECYCLE.map((row) => (
                                                     <div key={row.term} className="contents">
-                                                        <dt className="text-sm font-semibold text-[#F5F5F4]">{row.term}</dt>
+                                                        <dt className="text-sm font-semibold text-[#FFFFFF]">{row.term}</dt>
                                                         <dd className="text-sm leading-relaxed text-[#B3B3AF]">{row.detail}</dd>
                                                     </div>
                                                 ))}
@@ -876,7 +876,7 @@ Missing CSRF header  ->  403 on state-changing API routes`}
                                 <h2 id={NAV_GROUPS[2].id} className="mkt-h3 scroll-mt-28">
                                     {NAV_GROUPS[2].label}
                                 </h2>
-                                <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#969690]">
+                                <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#8A8F98]">
                                     {NAV_GROUPS[2].blurb}
                                 </p>
 
@@ -939,7 +939,7 @@ Missing CSRF header  ->  403 on state-changing API routes`}
                                             title="Responsible disclosure"
                                             summary="A private channel for vulnerabilities, and what to send."
                                         >
-                                            <h4 className="text-sm font-semibold text-[#F5F5F4]">
+                                            <h4 className="text-sm font-semibold text-[#FFFFFF]">
                                                 Found a potential security vulnerability?
                                             </h4>
                                             <p>
@@ -949,8 +949,8 @@ Missing CSRF header  ->  403 on state-changing API routes`}
                                                 Please do not include vulnerability details, exploit code, credentials,
                                                 tracking identifiers, or real visitor data in a public issue.
                                             </Callout>
-                                            <h4 className="text-sm font-semibold text-[#F5F5F4]">How to report</h4>
-                                            <ul className="list-inside list-disc space-y-2.5 text-[#C8C8C4]">
+                                            <h4 className="text-sm font-semibold text-[#FFFFFF]">How to report</h4>
+                                            <ul className="list-inside list-disc space-y-2.5 text-[#EDEDEF]">
                                                 <li>
                                                     Use GitHub private vulnerability reporting —{' '}
                                                     <a
@@ -988,8 +988,8 @@ Missing CSRF header  ->  403 on state-changing API routes`}
                                                 after a report and the response timelines. Check it before you send
                                                 anything.
                                             </p>
-                                            <h4 className="text-sm font-semibold text-[#F5F5F4]">What to include</h4>
-                                            <ul className="list-inside list-disc space-y-2.5 text-[#C8C8C4]">
+                                            <h4 className="text-sm font-semibold text-[#FFFFFF]">What to include</h4>
+                                            <ul className="list-inside list-disc space-y-2.5 text-[#EDEDEF]">
                                                 <li>The affected feature or endpoint</li>
                                                 <li>The potential impact</li>
                                                 <li>Safe, reproducible steps where possible</li>
@@ -1028,7 +1028,7 @@ Missing CSRF header  ->  403 on state-changing API routes`}
                                                             className="mt-0.5 h-4 w-4 shrink-0 text-[#FFFFFF]"
                                                             aria-hidden="true"
                                                         />
-                                                        <span className="text-[#C8C8C4]">{item}</span>
+                                                        <span className="text-[#EDEDEF]">{item}</span>
                                                     </li>
                                                 ))}
                                             </ul>
@@ -1065,20 +1065,20 @@ Missing CSRF header  ->  403 on state-changing API routes`}
                                     </Link>
                                 </div>
                                 <div className="mt-8 flex flex-wrap justify-center gap-x-5 gap-y-2">
-                                    <Link to="/privacy" className="rounded text-xs text-[#969690] transition-colors hover:text-[#C8C8C4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFFFFF]/60">
+                                    <Link to="/privacy" className="rounded text-xs text-[#8A8F98] transition-colors hover:text-[#EDEDEF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFFFFF]/60">
                                         Privacy
                                     </Link>
-                                    <Link to="/terms" className="rounded text-xs text-[#969690] transition-colors hover:text-[#C8C8C4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFFFFF]/60">
+                                    <Link to="/terms" className="rounded text-xs text-[#8A8F98] transition-colors hover:text-[#EDEDEF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFFFFF]/60">
                                         Terms
                                     </Link>
-                                    <Link to="/cookies" className="rounded text-xs text-[#969690] transition-colors hover:text-[#C8C8C4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFFFFF]/60">
+                                    <Link to="/cookies" className="rounded text-xs text-[#8A8F98] transition-colors hover:text-[#EDEDEF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFFFFF]/60">
                                         Cookies
                                     </Link>
                                     <a
                                         href={DEVELOPER_SECURITY_URL}
                                         target="_blank"
                                         rel="noopener noreferrer"
-                                        className="rounded text-xs text-[#969690] transition-colors hover:text-[#C8C8C4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFFFFF]/60"
+                                        className="rounded text-xs text-[#8A8F98] transition-colors hover:text-[#EDEDEF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFFFFF]/60"
                                     >
                                         Security policy
                                     </a>

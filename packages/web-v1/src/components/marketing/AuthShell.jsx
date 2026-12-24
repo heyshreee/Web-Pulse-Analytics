@@ -9,11 +9,11 @@ import { getCanonicalAppUrl } from '../../utils/auth';
 export function AuthTabs({ active }) {
   const { search } = useLocation();
   const base =
-    'flex-1 rounded-[2px] py-2 text-center font-mono text-xs uppercase tracking-[0.12em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFFFFF]';
+    'flex-1 rounded-md py-2 text-center text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFFFFF]';
 
   return (
     <div
-      className="noir-auth-tabs mb-4 grid grid-cols-2 gap-1 rounded-[2px] border border-white/[0.14] bg-[#0A0A0A] p-1"
+      className="noir-auth-tabs mb-4 grid grid-cols-2 gap-1 rounded-md border border-white/[0.14] bg-[#0E0E11] p-1"
       role="tablist"
       aria-label="Authentication mode"
     >
@@ -24,8 +24,8 @@ export function AuthTabs({ active }) {
         aria-current={active === 'login' ? 'page' : undefined}
         className={`${base} ${
           active === 'login'
-            ? 'bg-[#FFFFFF] font-semibold text-[#050505]'
-            : 'text-[#969690] hover:text-[#F5F5F4]'
+            ? 'bg-[#141418] text-white border-b border-[#5e6ad2]'
+            : 'text-[#8A8F98] hover:text-[#FFFFFF]'
         }`}
       >
         Sign in
@@ -37,8 +37,8 @@ export function AuthTabs({ active }) {
         aria-current={active === 'register' ? 'page' : undefined}
         className={`${base} ${
           active === 'register'
-            ? 'bg-[#FFFFFF] font-semibold text-[#050505]'
-            : 'text-[#969690] hover:text-[#F5F5F4]'
+            ? 'bg-[#141418] text-white border-b border-[#5e6ad2]'
+            : 'text-[#8A8F98] hover:text-[#FFFFFF]'
         }`}
       >
         Create account
@@ -52,9 +52,8 @@ export default function AuthShell({ children, legal = true, showGlobe = false })
   const year = new Date().getFullYear();
 
   return (
-    <div className="mkt-shell relative flex min-h-dvh flex-col bg-[#050505] text-[#F5F5F4] selection:bg-[#FFFFFF] selection:text-[#050505]">
+    <div className="mkt-shell relative flex min-h-dvh flex-col bg-[#09090B] text-[#FFFFFF] selection:bg-[#FFFFFF] selection:text-[#09090B]">
       <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
-        <div className="mkt-grid-bg" />
         {showGlobe && (
           <div className="noir-globe-stage absolute inset-x-0 bottom-0 h-[260px] sm:h-[360px] lg:h-[460px] overflow-hidden">
             <EditorialGlobe className="h-full w-full" />
@@ -62,17 +61,17 @@ export default function AuthShell({ children, legal = true, showGlobe = false })
         )}
       </div>
 
-      <header className="relative z-10 border-b border-white/[0.08] bg-[#050505]/85 backdrop-blur-sm">
-        <div className="noir-auth-header-inner mx-auto flex h-16 w-full max-w-[1320px] items-center justify-between gap-4 px-5 sm:px-8">
+      <header className="relative z-10 border-b border-white/[0.08] bg-[#09090B]/85 backdrop-blur-sm">
+        <div className="noir-auth-header-inner mx-auto flex h-14 w-full max-w-[1160px] items-center justify-between gap-4 px-5 sm:px-8">
           <Logo
             href={marketingUrl}
-            className="shrink-0 [&_img]:!invert-0 [&_span]:!text-[#F5F5F4] [&_span]:!font-sans [&_span]:!font-semibold"
+            className="shrink-0 [&_img]:!invert-0 [&_span]:!text-[#FFFFFF] [&_span]:!font-sans [&_span]:!font-semibold"
           />
 
           <div className="flex items-center gap-5">
             <a
               href={marketingUrl}
-              className="inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-[2px] border border-white/[0.14] bg-[#0A0A0A] px-3 py-1.5 font-mono text-xs text-[#C8C8C4] transition-colors hover:border-white/30 hover:text-[#FFFFFF]"
+              className="inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-md border border-white/[0.14] bg-[#0E0E11] px-3 py-1.5 font-mono text-xs text-[#EDEDEF] transition-colors hover:border-white/30 hover:text-[#FFFFFF]"
             >
               <ArrowLeft className="h-3 w-3" aria-hidden="true" />
               Back to site
@@ -85,26 +84,26 @@ export default function AuthShell({ children, legal = true, showGlobe = false })
         id="auth-main"
         className="relative z-10 flex flex-1 flex-col px-4 py-8"
       >
-        <PageTransition className="mx-auto my-auto w-full max-w-[404px] shadow-[0_24px_80px_rgba(0,0,0,0.92)]">
+        <PageTransition className="mx-auto my-auto w-full max-w-[404px]">
           {children}
         </PageTransition>
       </main>
 
-      <footer className="relative z-10 border-t border-white/[0.08] bg-[#050505]/80 backdrop-blur-sm">
-        <div className="mx-auto flex w-full max-w-[1320px] flex-col items-center justify-between gap-2.5 px-5 py-4 text-center text-xs text-[#969690] sm:flex-row sm:px-8 sm:text-left">
+      <footer className="relative z-10 border-t border-white/[0.08] bg-[#09090B]/80 backdrop-blur-sm">
+        <div className="mx-auto flex w-full max-w-[1160px] flex-col items-center justify-between gap-2.5 px-5 py-4 text-center text-xs text-[#8A8F98] sm:flex-row sm:px-8 sm:text-left">
           {legal ? (
             <p className="leading-relaxed">
               By continuing, you agree to our{' '}
               <Link
                 to="/terms"
-                className="text-[#C8C8C4] underline underline-offset-4 transition-colors hover:text-[#FFFFFF]"
+                className="text-[#EDEDEF] underline underline-offset-4 transition-colors hover:text-[#FFFFFF]"
               >
                 Terms
               </Link>{' '}
               and{' '}
               <Link
                 to="/privacy"
-                className="text-[#C8C8C4] underline underline-offset-4 transition-colors hover:text-[#FFFFFF]"
+                className="text-[#EDEDEF] underline underline-offset-4 transition-colors hover:text-[#FFFFFF]"
               >
                 Privacy Policy
               </Link>

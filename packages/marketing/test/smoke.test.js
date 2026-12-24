@@ -103,10 +103,9 @@ describe('Marketing Site Smoke & Contract Tests', () => {
   it('exposes marketing and docs navigation entries cleanly', () => {
     expect(MARKETING_LINKS.map((l) => l.to)).toEqual([
       '/features',
-      '/integrations',
       'https://www.docs.webpulseanalytics.tech/',
       '/pricing',
-      '/blog',
+      'https://github.com/heyshreee/Web-Pulse-Analytics/blob/main/CHANGELOG.md',
     ]);
     expect(docsNav.length).toBeGreaterThanOrEqual(6);
     expect(resolveActiveTo('/docs/api', '', null, [])).toBe('/docs/api');

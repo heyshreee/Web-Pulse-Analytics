@@ -308,9 +308,9 @@ const ROADMAP = [
         ],
         itemIcon: Sparkles,
         tone: {
-            icon: 'border-white/[0.08] bg-white/[0.03] text-[#C8C8C4]',
+            icon: 'border-white/[0.08] bg-white/[0.03] text-[#EDEDEF]',
             chip: 'border-white/[0.08] bg-white/[0.03] text-[#B3B3AF]',
-            marker: 'text-[#969690]',
+            marker: 'text-[#8A8F98]',
         },
     },
 ];
@@ -367,7 +367,7 @@ const CARD_TONES = {
     violet: {
         iconBox: 'border-white/15 bg-[#FFFFFF]/10',
         icon: 'text-[#FFFFFF]',
-        link: 'text-[#FFFFFF] group-hover:text-[#F5F5F4]',
+        link: 'text-[#FFFFFF] group-hover:text-[#FFFFFF]',
         bullet: 'bg-[#FFFFFF]',
     },
     amber: {
@@ -379,13 +379,13 @@ const CARD_TONES = {
     emerald: {
         iconBox: 'border-[#FFFFFF]/30 bg-[#FFFFFF]/10',
         icon: 'text-[#FFFFFF]',
-        link: 'text-[#FFFFFF] group-hover:text-[#F5F5F4]',
+        link: 'text-[#FFFFFF] group-hover:text-[#FFFFFF]',
         bullet: 'bg-[#FFFFFF]',
     },
     slate: {
         iconBox: 'border-white/[0.1] bg-white/[0.04]',
-        icon: 'text-[#F5F5F4]',
-        link: 'text-[#FFFFFF] group-hover:text-[#F5F5F4]',
+        icon: 'text-[#FFFFFF]',
+        link: 'text-[#FFFFFF] group-hover:text-[#FFFFFF]',
         bullet: 'bg-slate-500',
     },
 };
@@ -414,22 +414,22 @@ function HeroRepoPreview() {
                 aria-hidden="true"
                 className="mkt-glow right-[-70px] top-[-90px] h-[240px] w-[240px] bg-[#FFFFFF]/15"
             />
-            <div className="relative overflow-hidden rounded-[2px] border border-white/[0.06] bg-[#0A0A0A]/95">
+            <div className="relative overflow-hidden rounded-md border border-white/[0.06] bg-[#0E0E11]/95">
                 <div className="flex items-center justify-between gap-3 border-b border-white/[0.06] px-4 py-3.5">
                     <a
                         href={REPO_URL}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="group flex min-w-0 items-center gap-2.5 rounded-[2px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFFFFF]/60"
+                        className="group flex min-w-0 items-center gap-2.5 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFFFFF]/60"
                     >
-                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[2px] border border-white/[0.08] bg-white/[0.03]">
-                            <Github className="h-4 w-4 text-[#F5F5F4]" aria-hidden="true" />
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-white/[0.08] bg-white/[0.03]">
+                            <Github className="h-4 w-4 text-[#FFFFFF]" aria-hidden="true" />
                         </span>
                         <span className="min-w-0">
-                            <span className="block truncate text-xs font-semibold text-[#F5F5F4] transition-colors group-hover:text-[#F5F5F4]">
+                            <span className="block truncate text-xs font-semibold text-[#FFFFFF] transition-colors group-hover:text-[#FFFFFF]">
                                 heyshreee / Web-Pulse-Analytics
                             </span>
-                            <span className="block text-[10px] text-[#969690]">
+                            <span className="block text-[10px] text-[#8A8F98]">
                                 Public repository
                             </span>
                         </span>
@@ -441,7 +441,7 @@ function HeroRepoPreview() {
 
                 <div className="px-5 py-5">
                     <div className="flex items-center justify-between gap-3">
-                        <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#969690]">
+                        <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#8A8F98]">
                             Contribution activity
                         </p>
                         <span className="text-[10px] text-[#8E8E88]">Illustrative</span>
@@ -449,13 +449,13 @@ function HeroRepoPreview() {
                     <div className="mt-4 flex justify-center sm:justify-start">
                         <ContributionMosaic />
                     </div>
-                    <div className="mt-3 flex items-center justify-between gap-3 text-[10px] text-[#969690]">
+                    <div className="mt-3 flex items-center justify-between gap-3 text-[10px] text-[#8A8F98]">
                         <span>Every contribution counts.</span>
                         <span className="flex items-center gap-1" aria-hidden="true">
                             Less
                             <span className="ml-1 flex gap-1">
                                 {CONTRIBUTION_TONES.map((tone) => (
-                                    <span key={tone} className={`h-2 w-2 rounded-[2px] ${tone}`} />
+                                    <span key={tone} className={`h-2 w-2 rounded-md ${tone}`} />
                                 ))}
                             </span>
                             <span className="ml-1">More</span>
@@ -472,7 +472,7 @@ function HeroRepoPreview() {
                             V1 preview
                         </span>
                         <span className="mkt-chip !py-1 !text-[10px]">
-                            <Users className="h-3 w-3 text-[#C8C8C4]" aria-hidden="true" />
+                            <Users className="h-3 w-3 text-[#EDEDEF]" aria-hidden="true" />
                             Contributions welcome
                         </span>
                     </div>
@@ -483,7 +483,7 @@ function HeroRepoPreview() {
                         href={CONTRIBUTING_URL}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="flex items-center justify-between gap-2 rounded-[2px] px-2.5 py-2 text-[11px] font-medium text-[#B3B3AF] transition-colors hover:bg-white/[0.04] hover:text-[#F5F5F4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFFFFF]/60"
+                        className="flex items-center justify-between gap-2 rounded-md px-2.5 py-2 text-[11px] font-medium text-[#B3B3AF] transition-colors hover:bg-white/[0.04] hover:text-[#FFFFFF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFFFFF]/60"
                     >
                         Contribution guidelines
                         <ArrowUpRight className="h-3 w-3 shrink-0" aria-hidden="true" />
@@ -492,14 +492,14 @@ function HeroRepoPreview() {
                         href={ISSUES_URL}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="flex items-center justify-between gap-2 rounded-[2px] px-2.5 py-2 text-[11px] font-medium text-[#B3B3AF] transition-colors hover:bg-white/[0.04] hover:text-[#F5F5F4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFFFFF]/60"
+                        className="flex items-center justify-between gap-2 rounded-md px-2.5 py-2 text-[11px] font-medium text-[#B3B3AF] transition-colors hover:bg-white/[0.04] hover:text-[#FFFFFF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFFFFF]/60"
                     >
                         Open issues
                         <ArrowUpRight className="h-3 w-3 shrink-0" aria-hidden="true" />
                     </a>
                 </div>
             </div>
-            <p className="relative px-3 pb-1 pt-3 text-center text-[10px] text-[#969690]">
+            <p className="relative px-3 pb-1 pt-3 text-center text-[10px] text-[#8A8F98]">
                 Illustrative contribution activity. Live repository data is on GitHub.
             </p>
         </div>
@@ -535,7 +535,7 @@ function InvolvedCard({
             <div className="relative">
                 <div className="flex items-start justify-between gap-3">
                     <span
-                        className={`flex h-11 w-11 items-center justify-center rounded-[2px] border ${styles.iconBox}`}
+                        className={`flex h-11 w-11 items-center justify-center rounded-md border ${styles.iconBox}`}
                     >
                         <Icon
                             className={`h-5 w-5 transition-transform duration-200 group-hover:scale-110 ${styles.icon}`}
@@ -543,16 +543,16 @@ function InvolvedCard({
                         />
                     </span>
                     {featured && (
-                        <span className="rounded-full border border-white/[0.08] bg-white/[0.03] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#969690]">
+                        <span className="rounded-full border border-white/[0.08] bg-white/[0.03] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#8A8F98]">
                             Open source
                         </span>
                     )}
                 </div>
 
-                <h3 className="mt-5 text-lg font-semibold tracking-tight text-[#F5F5F4]">
+                <h3 className="mt-5 text-lg font-semibold tracking-tight text-[#FFFFFF]">
                     {title}
                 </h3>
-                <p className="mt-1 text-sm font-medium text-[#C8C8C4]">{subtitle}</p>
+                <p className="mt-1 text-sm font-medium text-[#EDEDEF]">{subtitle}</p>
                 <p className="mt-3 text-sm leading-relaxed text-[#B3B3AF]">{body}</p>
 
                 {items && items.length > 0 && (
@@ -601,7 +601,7 @@ function ContributorsCard() {
         <article className="mkt-card flex h-full flex-col p-6 sm:p-7">
             <div className="flex items-start justify-between gap-4">
                 <div>
-                    <h3 className="text-lg font-semibold tracking-tight text-[#F5F5F4]">
+                    <h3 className="text-lg font-semibold tracking-tight text-[#FFFFFF]">
                         Meet the contributors
                     </h3>
                     <p className="mt-2 max-w-md text-sm leading-relaxed text-[#B3B3AF]">
@@ -609,7 +609,7 @@ function ContributorsCard() {
                         technical writers, and analytics enthusiasts.
                     </p>
                 </div>
-                <span className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-[2px] border border-white/15 bg-[#FFFFFF]/10 sm:flex">
+                <span className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-md border border-white/15 bg-[#FFFFFF]/10 sm:flex">
                     <Users className="h-5 w-5 text-[#FFFFFF]" aria-hidden="true" />
                 </span>
             </div>
@@ -621,7 +621,7 @@ function ContributorsCard() {
                             {[0, 1, 2, 3].map((item) => (
                                 <div
                                     key={item}
-                                    className="flex items-center gap-3 rounded-[2px] border border-white/[0.06] bg-white/[0.02] p-2.5"
+                                    className="flex items-center gap-3 rounded-md border border-white/[0.06] bg-white/[0.02] p-2.5"
                                 >
                                     <span className="skeleton h-10 w-10 shrink-0 rounded-full bg-white/[0.06]" />
                                     <span className="min-w-0 flex-1">
@@ -646,7 +646,7 @@ function ContributorsCard() {
                                     href={contributor.html_url}
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    className="group flex items-center gap-3 rounded-[2px] border border-white/[0.06] bg-white/[0.02] p-2.5 transition-colors hover:border-[#FFFFFF]/30 hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFFFFF]/60"
+                                    className="group flex items-center gap-3 rounded-md border border-white/[0.06] bg-white/[0.02] p-2.5 transition-colors hover:border-[#FFFFFF]/30 hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFFFFF]/60"
                                 >
                                     {avatarsAllowed && contributor.avatar_url ? (
                                         <img
@@ -660,16 +660,16 @@ function ContributorsCard() {
                                     ) : (
                                         <span
                                             aria-hidden="true"
-                                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#FFFFFF]/30 to-[#FFFFFF]/5 text-xs font-semibold text-[#F5F5F4] ring-2 ring-white/10"
+                                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#FFFFFF]/30 to-[#FFFFFF]/5 text-xs font-semibold text-[#FFFFFF] ring-2 ring-white/10"
                                         >
                                             {initials(contributor.login)}
                                         </span>
                                     )}
                                     <span className="min-w-0">
-                                        <span className="block truncate text-sm font-semibold text-[#F5F5F4] transition-colors group-hover:text-[#F5F5F4]">
+                                        <span className="block truncate text-sm font-semibold text-[#FFFFFF] transition-colors group-hover:text-[#FFFFFF]">
                                             {contributor.login}
                                         </span>
-                                        <span className="metric-num block text-[11px] text-[#969690]">
+                                        <span className="metric-num block text-[11px] text-[#8A8F98]">
                                             {contributor.contributions}{' '}
                                             {contributor.contributions === 1
                                                 ? 'contribution'
@@ -694,7 +694,7 @@ function ContributorsCard() {
                 )}
 
                 {status === 'loaded' && contributors.length === 0 && (
-                    <div className="rounded-[2px] border border-white/[0.07] bg-white/[0.02] p-5">
+                    <div className="rounded-md border border-white/[0.07] bg-white/[0.02] p-5">
                         <p className="text-sm leading-relaxed text-[#B3B3AF]">
                             Contributor details aren&apos;t listed yet. The GitHub contributors
                             page remains the source of truth for the current list.
@@ -703,16 +703,16 @@ function ContributorsCard() {
                 )}
 
                 {(status === 'unavailable' || status === 'error') && (
-                    <div className="rounded-[2px] border border-white/[0.07] bg-white/[0.02] p-5">
+                    <div className="rounded-md border border-white/[0.07] bg-white/[0.02] p-5">
                         <div className="flex items-start gap-3">
-                            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[2px] border border-white/[0.08] bg-white/[0.03]">
+                            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-white/[0.08] bg-white/[0.03]">
                                 <Github
-                                    className="h-4 w-4 text-[#C8C8C4]"
+                                    className="h-4 w-4 text-[#EDEDEF]"
                                     aria-hidden="true"
                                 />
                             </span>
                             <div>
-                                <p className="text-sm font-medium text-[#F5F5F4]">
+                                <p className="text-sm font-medium text-[#FFFFFF]">
                                     {status === 'unavailable'
                                         ? 'Contributor details are available on GitHub.'
                                         : "Contributor details couldn't be loaded right now."}
@@ -735,7 +735,7 @@ function ContributorsCard() {
                                     href={item.href}
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    className="flex items-center justify-between gap-2 rounded-[2px] border border-white/[0.06] bg-white/[0.02] px-3 py-2 text-[11px] font-medium text-[#B3B3AF] transition-colors hover:border-[#FFFFFF]/30 hover:text-[#F5F5F4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFFFFF]/60"
+                                    className="flex items-center justify-between gap-2 rounded-md border border-white/[0.06] bg-white/[0.02] px-3 py-2 text-[11px] font-medium text-[#B3B3AF] transition-colors hover:border-[#FFFFFF]/30 hover:text-[#FFFFFF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFFFFF]/60"
                                 >
                                     {item.label}
                                     <ArrowUpRight
@@ -750,7 +750,7 @@ function ContributorsCard() {
             </div>
 
             <div className="mt-6 flex flex-col gap-3 border-t border-white/[0.06] pt-4 sm:flex-row sm:items-center sm:justify-between">
-                <p className="text-[11px] leading-relaxed text-[#969690]">
+                <p className="text-[11px] leading-relaxed text-[#8A8F98]">
                     Contributor information is sourced from the project&apos;s GitHub repository
                     when available.
                 </p>
@@ -814,7 +814,7 @@ export default function Community() {
                                 </a>
                             </div>
 
-                            <p className="mt-6 max-w-md text-xs leading-relaxed text-[#969690]">
+                            <p className="mt-6 max-w-md text-xs leading-relaxed text-[#8A8F98]">
                                 No contribution is too small. Start with a question, an issue, or
                                 your first pull request.
                             </p>
@@ -855,10 +855,10 @@ export default function Community() {
                                 linkLabel="Explore the repository"
                                 extra={
                                     <div className="flex flex-wrap items-center gap-2">
-                                        <span className="text-[11px] font-medium text-[#969690]">
+                                        <span className="text-[11px] font-medium text-[#8A8F98]">
                                             Repository
                                         </span>
-                                        <code className="rounded-[2px] border border-white/[0.07] bg-white/[0.03] px-2 py-1 font-mono text-[11px] text-[#C8C8C4]">
+                                        <code className="rounded-md border border-white/[0.07] bg-white/[0.03] px-2 py-1 font-mono text-[11px] text-[#EDEDEF]">
                                             github.com/heyshreee/Web-Pulse-Analytics
                                         </code>
                                     </div>
@@ -901,7 +901,7 @@ export default function Community() {
                                 href={NEW_BUG_URL}
                                 linkLabel="Report a bug"
                                 extra={
-                                    <div className="flex items-start gap-2.5 rounded-[2px] border border-amber-400/15 bg-amber-400/[0.06] p-3.5">
+                                    <div className="flex items-start gap-2.5 rounded-md border border-amber-400/15 bg-amber-400/[0.06] p-3.5">
                                         <ShieldAlert
                                             className="mt-0.5 h-4 w-4 shrink-0 text-amber-300"
                                             aria-hidden="true"
@@ -925,8 +925,8 @@ export default function Community() {
                                 href={ISSUES_URL}
                                 linkLabel="Visit GitHub"
                                 extra={
-                                    <div className="rounded-[2px] border border-[#FFFFFF]/25 bg-[#FFFFFF]/[0.06] p-4">
-                                        <p className="text-xs leading-relaxed text-[#C8C8C4]">
+                                    <div className="rounded-md border border-[#FFFFFF]/25 bg-[#FFFFFF]/[0.06] p-4">
+                                        <p className="text-xs leading-relaxed text-[#EDEDEF]">
                                             GitHub Issues is the current place to report problems
                                             and propose improvements. General questions and
                                             community discussions should use GitHub Discussions
@@ -966,13 +966,13 @@ export default function Community() {
                             return (
                                 <Reveal key={way.title} delay={(index % 5) * 60} className="h-full">
                                     <article className="mkt-card mkt-card-hover h-full p-5">
-                                        <span className="flex h-9 w-9 items-center justify-center rounded-[2px] border border-white/15 bg-[#FFFFFF]/10">
+                                        <span className="flex h-9 w-9 items-center justify-center rounded-md border border-white/15 bg-[#FFFFFF]/10">
                                             <Icon
                                                 className="h-4 w-4 text-[#FFFFFF]"
                                                 aria-hidden="true"
                                             />
                                         </span>
-                                        <h3 className="mt-4 text-sm font-semibold text-[#F5F5F4]">
+                                        <h3 className="mt-4 text-sm font-semibold text-[#FFFFFF]">
                                             {way.title}
                                         </h3>
                                         <p className="mt-1.5 text-xs leading-relaxed text-[#B3B3AF]">
@@ -988,20 +988,20 @@ export default function Community() {
                         <Reveal className="lg:col-span-5">
                             <article className="mkt-card flex h-full flex-col p-6 sm:p-7">
                                 <div className="flex items-start justify-between gap-3">
-                                    <span className="flex h-11 w-11 items-center justify-center rounded-[2px] border border-white/15 bg-[#FFFFFF]/10">
+                                    <span className="flex h-11 w-11 items-center justify-center rounded-md border border-white/15 bg-[#FFFFFF]/10">
                                         <Compass
                                             className="h-5 w-5 text-[#FFFFFF]"
                                             aria-hidden="true"
                                         />
                                     </span>
-                                    <span className="rounded-full border border-white/[0.08] bg-white/[0.03] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#969690]">
+                                    <span className="rounded-full border border-white/[0.08] bg-white/[0.03] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#8A8F98]">
                                         3 steps
                                     </span>
                                 </div>
                                 <p className="mt-5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#FFFFFF]">
                                     New to open source?
                                 </p>
-                                <h3 className="mt-2 text-lg font-semibold tracking-tight text-[#F5F5F4]">
+                                <h3 className="mt-2 text-lg font-semibold tracking-tight text-[#FFFFFF]">
                                     Start small. Take your time.
                                 </h3>
                                 <p className="mt-3 text-sm leading-relaxed text-[#B3B3AF]">
@@ -1012,14 +1012,14 @@ export default function Community() {
                                 <ol className="mt-6 space-y-4">
                                     {START_STEPS.map((step, index) => (
                                         <li key={step.title} className="flex gap-3">
-                                            <span className="metric-num flex h-7 w-7 shrink-0 items-center justify-center rounded-[2px] border border-white/[0.08] bg-white/[0.03] text-[10px] font-semibold text-[#FFFFFF]">
+                                            <span className="metric-num flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-white/[0.08] bg-white/[0.03] text-[10px] font-semibold text-[#FFFFFF]">
                                                 {String(index + 1).padStart(2, '0')}
                                             </span>
                                             <span>
-                                                <span className="block text-sm font-medium text-[#F5F5F4]">
+                                                <span className="block text-sm font-medium text-[#FFFFFF]">
                                                     {step.title}
                                                 </span>
-                                                <span className="mt-0.5 block text-xs leading-relaxed text-[#969690]">
+                                                <span className="mt-0.5 block text-xs leading-relaxed text-[#8A8F98]">
                                                     {step.body}
                                                 </span>
                                             </span>
@@ -1091,7 +1091,7 @@ export default function Community() {
                                             >
                                                 <div className="flex items-start justify-between gap-3">
                                                     <span
-                                                        className={`flex h-10 w-10 items-center justify-center rounded-[2px] border ${phase.tone.icon}`}
+                                                        className={`flex h-10 w-10 items-center justify-center rounded-md border ${phase.tone.icon}`}
                                                     >
                                                         <Icon
                                                             className="h-5 w-5"
@@ -1104,7 +1104,7 @@ export default function Community() {
                                                         {phase.status}
                                                     </span>
                                                 </div>
-                                                <h3 className="mt-5 text-lg font-semibold tracking-tight text-[#F5F5F4]">
+                                                <h3 className="mt-5 text-lg font-semibold tracking-tight text-[#FFFFFF]">
                                                     {phase.title}
                                                 </h3>
                                                 <p className="mt-2 text-sm leading-relaxed text-[#B3B3AF]">
@@ -1114,7 +1114,7 @@ export default function Community() {
                                                     {phase.items.map((item) => (
                                                         <li
                                                             key={item}
-                                                            className="flex items-start gap-2.5 text-sm text-[#C8C8C4]"
+                                                            className="flex items-start gap-2.5 text-sm text-[#EDEDEF]"
                                                         >
                                                             <ItemIcon
                                                                 className={`mt-0.5 h-4 w-4 shrink-0 ${phase.tone.marker}`}
@@ -1130,14 +1130,14 @@ export default function Community() {
                                 </div>
                             </div>
                         </Reveal>
-                        <p className="mt-4 text-xs leading-relaxed text-[#969690]">
+                        <p className="mt-4 text-xs leading-relaxed text-[#8A8F98]">
                             Roadmap labels reflect the project&apos;s current direction. Refer to
                             the repository and{' '}
                             <a
                                 href={RELEASES_URL}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="rounded font-medium text-[#C8C8C4] transition-colors hover:text-[#FFFFFF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFFFFF]/60"
+                                className="rounded font-medium text-[#EDEDEF] transition-colors hover:text-[#FFFFFF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFFFFF]/60"
                             >
                                 release notes
                             </a>{' '}
@@ -1167,7 +1167,7 @@ export default function Community() {
                                 >
                                     <article className="mkt-card mkt-card-hover h-full p-6">
                                         <div className="flex items-start justify-between gap-3">
-                                            <span className="flex h-10 w-10 items-center justify-center rounded-[2px] border border-white/[0.08] bg-white/[0.03]">
+                                            <span className="flex h-10 w-10 items-center justify-center rounded-md border border-white/[0.08] bg-white/[0.03]">
                                                 <Icon
                                                     className="h-5 w-5 text-[#FFFFFF]"
                                                     aria-hidden="true"
@@ -1177,7 +1177,7 @@ export default function Community() {
                                                 {String(index + 1).padStart(2, '0')}
                                             </span>
                                         </div>
-                                        <h3 className="mt-5 text-base font-semibold tracking-tight text-[#F5F5F4]">
+                                        <h3 className="mt-5 text-base font-semibold tracking-tight text-[#FFFFFF]">
                                             {guideline.title}
                                         </h3>
                                         <p className="mt-2 text-sm leading-relaxed text-[#B3B3AF]">
@@ -1190,7 +1190,7 @@ export default function Community() {
                     </div>
 
                     <Reveal className="mt-6">
-                        <div className="flex flex-col items-start justify-between gap-4 rounded-[2px] border border-white/[0.07] bg-white/[0.02] p-5 sm:flex-row sm:items-center sm:p-6">
+                        <div className="flex flex-col items-start justify-between gap-4 rounded-md border border-white/[0.07] bg-white/[0.02] p-5 sm:flex-row sm:items-center sm:p-6">
                             <p className="max-w-2xl text-sm leading-relaxed text-[#B3B3AF]">
                                 By participating, you agree to follow the project&apos;s
                                 contribution guidelines and code of conduct.
@@ -1237,7 +1237,7 @@ export default function Community() {
                                     improvement, or simply a question, the best place to begin is
                                     the project&apos;s GitHub repository.
                                 </p>
-                                <p className="mt-3 text-sm text-[#969690]">
+                                <p className="mt-3 text-sm text-[#8A8F98]">
                                     Explore the code. Share feedback. Make your first contribution.
                                 </p>
                                 <div className="mt-8 flex flex-wrap justify-center gap-3">

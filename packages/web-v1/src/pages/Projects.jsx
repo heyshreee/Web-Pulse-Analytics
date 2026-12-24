@@ -295,7 +295,7 @@ export default function Projects() {
                         onClick={() => setViewMode('grid')}
                         className={`h-6 px-2 rounded text-[11px] flex items-center justify-center transition-colors ${
                             viewMode === 'grid'
-                                ? 'bg-[var(--wp-bg-active)] text-[var(--wp-text-primary)]'
+                                ? 'bg-[var(--wp-bg-active)] text-[var(--wp-text-primary)] border-b border-b-[#5e6ad2]'
                                 : 'text-[var(--wp-text-muted)] hover:text-[var(--wp-text-primary)]'
                         }`}
                         title="Grid View"
@@ -306,7 +306,7 @@ export default function Projects() {
                         onClick={() => setViewMode('list')}
                         className={`h-6 px-2 rounded text-[11px] flex items-center justify-center transition-colors ${
                             viewMode === 'list'
-                                ? 'bg-[var(--wp-bg-active)] text-[var(--wp-text-primary)]'
+                                ? 'bg-[var(--wp-bg-active)] text-[var(--wp-text-primary)] border-b border-b-[#5e6ad2]'
                                 : 'text-[var(--wp-text-muted)] hover:text-[var(--wp-text-primary)]'
                         }`}
                         title="List View"

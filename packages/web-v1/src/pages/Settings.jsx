@@ -60,7 +60,7 @@ export default function Settings() {
                                     onClick={() => navigate(`/dashboard/settings/${t.id}`)}
                                     className={`flex w-full items-center gap-2 rounded px-2.5 py-1.5 text-xs transition-colors ${
                                         activeTab === t.id
-                                            ? 'bg-[var(--wp-bg-active)] text-[var(--wp-text-primary)] font-medium border border-[var(--wp-border-default)]'
+                                            ? 'bg-[var(--wp-bg-active)] text-[var(--wp-text-primary)] border-b border-b-[#5e6ad2] font-medium border border-[var(--wp-border-default)]'
                                             : 'text-[var(--wp-text-secondary)] hover:text-[var(--wp-text-primary)] hover:bg-[var(--wp-bg-hover)]'
                                     }`}
                                 >

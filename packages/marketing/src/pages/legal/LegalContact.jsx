@@ -37,9 +37,9 @@ const PAGE_CHANNELS = {
 };
 
 const inputClass =
-    'w-full rounded-[2px] border border-white/[0.09] bg-white/[0.03] px-3 py-2 text-sm text-[#F5F5F4] placeholder:text-[#969690] transition-colors focus:border-[#FFFFFF]/50 focus:outline-none focus:ring-2 focus:ring-[#FFFFFF]/50';
+    'w-full rounded-md border border-white/[0.09] bg-white/[0.03] px-3 py-2 text-sm text-[#FFFFFF] placeholder:text-[#8A8F98] transition-colors focus:border-[#FFFFFF]/50 focus:outline-none focus:ring-2 focus:ring-[#FFFFFF]/50';
 
-const labelClass = 'mb-1.5 block text-xs font-semibold uppercase tracking-[0.12em] text-[#969690]';
+const labelClass = 'mb-1.5 block text-xs font-semibold uppercase tracking-[0.12em] text-[#8A8F98]';
 
 /**
  * Private contact channel for the legal pages.
@@ -116,16 +116,16 @@ export default function LegalContact({ kind = 'support', meta }) {
             </div>
 
             {status === 'sent' ? (
-                <div className="rounded-[2px] border border-[#FFFFFF]/30 bg-[#FFFFFF]/[0.06] p-4 text-sm leading-relaxed text-[#F5F5F4]">
+                <div className="rounded-md border border-[#FFFFFF]/30 bg-[#FFFFFF]/[0.06] p-4 text-sm leading-relaxed text-[#FFFFFF]">
                     <p className="font-semibold">Message sent.</p>
-                    <p className="mt-1 text-[#C8C8C4]">
+                    <p className="mt-1 text-[#EDEDEF]">
                         We have it, and we will reply to the address you gave us. If your request is urgent,
                         use the direct mailbox below.
                     </p>
                     <button
                         type="button"
                         onClick={() => setStatus('idle')}
-                        className="mt-3 text-sm font-semibold text-[#F5F5F4] underline underline-offset-4 hover:text-[#F5F5F4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFFFFF]/60"
+                        className="mt-3 text-sm font-semibold text-[#FFFFFF] underline underline-offset-4 hover:text-[#FFFFFF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFFFFF]/60"
                     >
                         Send another message
                     </button>
@@ -149,7 +149,7 @@ export default function LegalContact({ kind = 'support', meta }) {
                                     </option>
                                 ))}
                             </select>
-                            <p className="mt-1.5 text-xs leading-relaxed text-[#969690]">{active.description}</p>
+                            <p className="mt-1.5 text-xs leading-relaxed text-[#8A8F98]">{active.description}</p>
                         </div>
                     )}
 
@@ -197,7 +197,7 @@ export default function LegalContact({ kind = 'support', meta }) {
                                 placeholder="The address your WebPulse account uses"
                                 className={inputClass}
                             />
-                            <p className="mt-1.5 text-xs leading-relaxed text-[#969690]">
+                            <p className="mt-1.5 text-xs leading-relaxed text-[#8A8F98]">
                                 Include this so we can find your account and verify the request.
                             </p>
                         </div>
@@ -238,7 +238,7 @@ export default function LegalContact({ kind = 'support', meta }) {
                         <p
                             id={`contact-error-${kind}`}
                             role="alert"
-                            className="rounded-[2px] border border-amber-400/20 bg-amber-500/[0.06] px-3 py-2 text-sm leading-relaxed text-amber-200"
+                            className="rounded-md border border-amber-400/20 bg-amber-500/[0.06] px-3 py-2 text-sm leading-relaxed text-amber-200"
                         >
                             {error}
                         </p>
@@ -258,7 +258,7 @@ export default function LegalContact({ kind = 'support', meta }) {
             <div className="space-y-3 border-t border-white/[0.07] pt-5">
                 {mailbox && (
                     <p className="flex items-start gap-2 text-sm leading-relaxed text-[#B3B3AF]">
-                        <Mail className="mt-0.5 h-4 w-4 shrink-0 text-[#969690]" aria-hidden="true" />
+                        <Mail className="mt-0.5 h-4 w-4 shrink-0 text-[#8A8F98]" aria-hidden="true" />
                         <span>
                             Prefer email? Write to{' '}
                             <a
@@ -274,7 +274,7 @@ export default function LegalContact({ kind = 'support', meta }) {
 
                 {advisoriesUrl && (
                     <p className="flex items-start gap-2 text-sm leading-relaxed text-[#B3B3AF]">
-                        <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[#969690]" aria-hidden="true" />
+                        <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[#8A8F98]" aria-hidden="true" />
                         <span>
                             Found a security problem? Do not post it publicly — use the{' '}
                             <a
@@ -293,7 +293,7 @@ export default function LegalContact({ kind = 'support', meta }) {
 
                 {issuesUrl && (
                     <p className="flex items-start gap-2 text-sm leading-relaxed text-[#B3B3AF]">
-                        <ExternalLink className="mt-0.5 h-4 w-4 shrink-0 text-[#969690]" aria-hidden="true" />
+                        <ExternalLink className="mt-0.5 h-4 w-4 shrink-0 text-[#8A8F98]" aria-hidden="true" />
                         <span>
                             Reporting a public bug or asking for a feature?{' '}
                             <a

@@ -22,8 +22,8 @@ const variants = {
     },
     info: {
         icon: Info,
-        iconColor: 'text-[#F5F5F4]',
-        bar: 'bg-[#969690]',
+        iconColor: 'text-[#FFFFFF]',
+        bar: 'bg-[#8A8F98]',
         title: 'Info',
     },
     security: {
@@ -62,7 +62,7 @@ export default function Toast({ message, type = 'info', onClose, duration = 5000
                 isVisible ? 'translate-y-0 opacity-100' : 'translate-y-3 opacity-0'
             }`}
         >
-            <div className="relative flex min-w-[300px] max-w-md items-start gap-3.5 overflow-hidden rounded-[2px] border border-white/[0.16] bg-[#0A0A0A] p-4 pr-11 font-sans text-[#F5F5F4] shadow-[0_20px_60px_rgba(0,0,0,0.92)]">
+            <div className="relative flex min-w-[300px] max-w-md items-start gap-3.5 overflow-hidden rounded-md border border-white/[0.16] bg-[#0E0E11] p-4 pr-11 font-sans text-[#FFFFFF] shadow-[0_20px_60px_rgba(0,0,0,0.92)]">
                 <div className={`absolute bottom-0 left-0 top-0 w-[2px] ${variant.bar}`} aria-hidden="true" />
 
                 <div className={`ml-1 mt-0.5 shrink-0 ${variant.iconColor}`}>
@@ -73,7 +73,7 @@ export default function Toast({ message, type = 'info', onClose, duration = 5000
                     <h4 className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#FFFFFF]">
                         {variant.title}
                     </h4>
-                    <p className="mt-1 text-sm leading-snug text-[#C8C8C4]">
+                    <p className="mt-1 text-sm leading-snug text-[#EDEDEF]">
                         {message}
                     </p>
                     {action && (
@@ -99,7 +99,7 @@ export default function Toast({ message, type = 'info', onClose, duration = 5000
                         setIsVisible(false);
                         setTimeout(onClose, 260);
                     }}
-                    className="absolute top-3.5 right-3.5 text-[#8C8C87] hover:text-[#F5F5F4] transition-colors"
+                    className="absolute top-3.5 right-3.5 text-[#8C8C87] hover:text-[#FFFFFF] transition-colors"
                 >
                     <X className="h-4 w-4" aria-hidden="true" />
                 </button>

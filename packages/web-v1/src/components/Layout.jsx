@@ -389,7 +389,7 @@ export default function Layout() {
                         </button>
                     )}
                     <Link to="/dashboard" className="flex items-center gap-2 group">
-                        <img src="/logo-48.png" alt="" width="24" height="24" className="rounded-md ring-1 ring-white/20" />
+                        <img src="/pulse.svg" alt="" width="24" height="24" className="rounded-md ring-1 ring-white/20" />
                         <span className="text-[13px] font-semibold tracking-tight text-[var(--wp-text-primary)]">
                             WebPulse
                         </span>
@@ -497,7 +497,7 @@ export default function Layout() {
                                                 aria-current={isActive ? 'page' : undefined}
                                                 onClick={() => setSidebarOpen(false)}
                                                 className={`h-[30px] px-2 rounded-md text-[12.5px] font-medium flex items-center gap-2 transition-colors ${isActive
-                                                    ? 'bg-[var(--wp-bg-active)] text-[var(--wp-text-primary)]'
+                                                    ? 'bg-[var(--wp-bg-active)] text-[var(--wp-text-primary)] [&_svg]:text-[#5e6ad2]'
                                                     : 'text-[var(--wp-text-secondary)] hover:text-[var(--wp-text-primary)] hover:bg-[var(--wp-bg-hover)]'
                                                     }`}
                                             >
