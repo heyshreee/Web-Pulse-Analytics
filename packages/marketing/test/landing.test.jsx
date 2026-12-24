@@ -27,6 +27,9 @@ test('landing page offers both deployment guides directly after the dashboard de
   expect(html).toContain('Ingestion probe');
   expect(html).toContain('Traffic momentum');
   expect(html).toContain('Sample data');
+  const preview = html.split('id="preview"')[1].split('</section>')[0];
+  expect(preview).toContain('Manage plan');
+  expect(preview).not.toMatch(/<a\b|href=/);
   for (const label of ['Global Insights', 'Live visitors', 'Events tracked', 'Unique sessions', 'Capacity',
     'Live geography', 'Recent activity', 'Top ingress sources', 'Simulated traffic']) {
     expect(html).toContain(label);
