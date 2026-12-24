@@ -47,7 +47,7 @@ export function AuthTabs({ active }) {
   );
 }
 
-export default function AuthShell({ children, legal = true, showGlobe = false }) {
+export default function AuthShell({ children, legal = true, showGlobe = false, useDemoColors = false }) {
   const marketingUrl = getCanonicalAppUrl('marketing');
   const year = new Date().getFullYear();
 
@@ -56,7 +56,7 @@ export default function AuthShell({ children, legal = true, showGlobe = false })
       <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
         {showGlobe && (
           <div className="noir-globe-stage absolute inset-x-0 bottom-0 h-[260px] sm:h-[360px] lg:h-[460px] overflow-hidden">
-            <EditorialGlobe className="h-full w-full" />
+            <EditorialGlobe useDemoColors={useDemoColors} className="h-full w-full" />
           </div>
         )}
       </div>
