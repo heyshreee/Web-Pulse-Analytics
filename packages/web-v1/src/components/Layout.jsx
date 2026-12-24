@@ -457,7 +457,7 @@ export default function Layout() {
             {/* Left Control Rail (224px) */}
             {!isSettingsPage && (
                 <aside className={`
-                    fixed lg:static inset-y-[46px] left-0 z-40 w-[224px] min-w-[224px] max-w-[224px] bg-[var(--wp-bg-canvas)] border-r border-[var(--wp-border-default)] transform transition-transform duration-200 ease-in-out flex flex-col justify-between p-2.5 h-full min-h-0 overflow-hidden
+                    fixed lg:static top-[46px] bottom-0 left-0 z-40 w-[224px] min-w-[224px] max-w-[224px] bg-[var(--wp-bg-canvas)] border-r border-[var(--wp-border-default)] transform transition-transform duration-200 ease-in-out flex flex-col justify-between p-2.5 lg:h-full min-h-0 overflow-hidden
                     ${sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
                 `}>
                     <div className="flex-1 min-h-0 overflow-y-auto space-y-4 pr-1">
