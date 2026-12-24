@@ -122,7 +122,37 @@ jobs:
             cat supabase/tests/apply_captured_payment.sql
           } | docker exec -i "${{ job.services.billingdb.id }}" psql -X -U postgres -v ON_ERROR_STOP=1
 
+  acceptance-images:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Set up Buildx for layer caching
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build isolated test images
+        uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
+        with:
+          source: .
+          files: scripts/acceptance/docker-bake.hcl
+          load: true
+          push: false
+
+      - name: Package acceptance images
+        shell: bash
+        run: docker save wp-accept-server wp-accept-frontend wp-accept-tracker | zstd -1 -T2 -o "$RUNNER_TEMP/images.tar.zst"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: acceptance-images
+          path: ${{ runner.temp }}/images.tar.zst
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+          overwrite: true
+
   acceptance:
+    needs: acceptance-images
     name: Two-node acceptance (${{ matrix.edition }})
     strategy:
       fail-fast: false
@@ -142,19 +172,12 @@ jobs:
           printf '%s\n' postgres:17-alpine postgrest/postgrest:v13.0.7 nginx:alpine redis:7-alpine |
             xargs -n 1 -P 4 docker pull
 
-      - name: Set up Buildx for layer caching
-        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-
-      - name: Build isolated test images
-        uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
-        env:
-          # All editions build the same images. Only one runner updates the shared caches.
-          WP_EXPORT_CACHE: ${{ matrix.edition == 'community' && 'true' || 'false' }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          source: .
-          files: scripts/acceptance/docker-bake.hcl
-          load: true
-          push: false
+          name: acceptance-images
+          path: ${{ runner.temp }}
+      - name: Load acceptance images
+        run: docker load -i "$RUNNER_TEMP/images.tar.zst"
 
       - name: Test distributed access, database permissions and isolated billing
         run: bash scripts/acceptance/run.sh "${{ matrix.edition }}"
