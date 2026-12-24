@@ -49,7 +49,7 @@ class ErrorBoundary extends React.Component {
 
             return (
                 <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-[#070A10] transition-colors duration-500 p-4">
-                    <div className="text-center p-8 sm:p-12 bg-white dark:bg-slate-900/90 backdrop-blur-xl border border-slate-200 dark:border-slate-800 rounded-2xl shadow-lift max-w-md w-full">
+                    <div className="text-center p-8 sm:p-12 bg-white dark:bg-slate-900/90 backdrop-blur-xl border border-slate-200 dark:border-slate-800 rounded-lg max-w-md w-full">
                         <div className="w-14 h-14 bg-rose-500/10 text-rose-500 rounded-2xl flex items-center justify-center mx-auto mb-5">
                             <AlertCircle className="h-7 w-7" />
                         </div>

@@ -54,6 +54,10 @@
     ],
     "rewrites": [
         {
+            "source": "/platform-status.json",
+            "destination": "https://status.webpulseanalytics.tech/api/v1/platform/status"
+        },
+        {
             "source": "/((?!tracker\\.js$|assets/).*)",
             "destination": "/index.html"
         }

@@ -415,7 +415,7 @@ export default function Security() {
                     <Reveal>
                         <div className="max-w-3xl">
                             <p className="mkt-eyebrow mb-4">WebPulse security</p>
-                            <h1 className="mkt-h1 !text-4xl sm:!text-5xl">
+                            <h1 className="mkt-h1">
                                 Security, built into the way{' '}
                                 <span className="mkt-accent-text">WebPulse works.</span>
                             </h1>
@@ -1051,7 +1051,7 @@ Missing CSRF header  ->  403 on state-changing API routes`}
                                 className="mkt-glow left-1/2 top-[-160px] h-[320px] w-[560px] max-w-[110vw] -translate-x-1/2 bg-[#FFFFFF]/10"
                             />
                             <div className="relative">
-                                <h2 className="mkt-h3 !text-2xl sm:!text-3xl">Build with confidence.</h2>
+                                <h2 className="mkt-h3">Build with confidence.</h2>
                                 <p className="mkt-body mx-auto mt-3 max-w-md">
                                     Protect your credentials, control your tracking configuration, and keep your
                                     analytics projects isolated.

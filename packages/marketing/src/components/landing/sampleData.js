@@ -5,12 +5,12 @@
  */
 
 export const SAMPLE_STREAMS = [
-  { id: 'ev_01', time: '09:42:18', path: '/pricing', referrer: 'github.com', country: 'IN', city: 'Bengaluru', device: 'Desktop · Chrome', status: '202', latency: '18ms' },
-  { id: 'ev_02', time: '09:42:14', path: '/docs/getting-started', referrer: 'google.com', country: 'DE', city: 'Berlin', device: 'Desktop · Firefox', status: '202', latency: '22ms' },
-  { id: 'ev_03', time: '09:42:09', path: '/', referrer: 'direct', country: 'US', city: 'San Francisco', device: 'Mobile · Safari', status: '202', latency: '19ms' },
-  { id: 'ev_04', time: '09:42:03', path: '/docs/api', referrer: 'news.ycombinator.com', country: 'GB', city: 'London', device: 'Desktop · Chrome', status: '202', latency: '21ms' },
-  { id: 'ev_05', time: '09:41:56', path: '/integrations', referrer: 'github.com', country: 'JP', city: 'Tokyo', device: 'Desktop · Edge', status: '202', latency: '24ms' },
-  { id: 'ev_06', time: '09:41:49', path: '/security', referrer: 'duckduckgo.com', country: 'CA', city: 'Toronto', device: 'Desktop · Safari', status: '202', latency: '17ms' },
+  { id: 'ev_01', pop: 'maa1', time: '09:42:18', path: '/pricing', referrer: 'github.com', country: 'IN', city: 'Bengaluru', device: 'Desktop · Chrome', status: '202', latency: '18ms' },
+  { id: 'ev_02', pop: 'fra1', time: '09:42:14', path: '/docs/getting-started', referrer: 'google.com', country: 'DE', city: 'Berlin', device: 'Desktop · Firefox', status: '202', latency: '22ms' },
+  { id: 'ev_03', pop: 'sfo1', time: '09:42:09', path: '/', referrer: 'direct', country: 'US', city: 'San Francisco', device: 'Mobile · Safari', status: '202', latency: '19ms' },
+  { id: 'ev_04', pop: 'iad1', time: '09:42:03', path: '/docs/api', referrer: 'news.ycombinator.com', country: 'GB', city: 'London', device: 'Desktop · Chrome', status: '202', latency: '21ms' },
+  { id: 'ev_05', pop: 'sin1', time: '09:41:56', path: '/integrations', referrer: 'github.com', country: 'JP', city: 'Tokyo', device: 'Desktop · Edge', status: '202', latency: '24ms' },
+  { id: 'ev_06', pop: 'iad1', time: '09:41:49', path: '/security', referrer: 'duckduckgo.com', country: 'CA', city: 'Toronto', device: 'Desktop · Safari', status: '202', latency: '17ms' },
 ];
 
 export const SAMPLE_PAYLOAD = `{

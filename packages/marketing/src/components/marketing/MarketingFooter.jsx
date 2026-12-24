@@ -1,9 +1,69 @@
+import { useEffect, useRef, useState } from 'react';
 import { documentationUrl } from '@webpulse/utilities';
 import { Link } from 'react-router-dom';
 import { ArrowUpRight } from 'lucide-react';
 import Logo from '../Logo';
+import { platformLabel } from '../../utils/platformLabel';
 
 export const REPO_URL = 'https://github.com/heyshreee/Web-Pulse-Analytics';
+
+function PlatformStatus() {
+  const link = useRef(null);
+  const [label, setLabel] = useState(null);
+
+  useEffect(() => {
+    if (!import.meta.env.PROD || !['www.webpulseanalytics.tech', 'webpulseanalytics.tech'].includes(location.hostname)) return;
+    let timer;
+    let request;
+    async function refresh() {
+      if (document.hidden) return;
+      request = new AbortController();
+      const { signal } = request;
+      try {
+        const response = await fetch('/platform-status.json', {
+          credentials: 'omit',
+          signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]),
+        });
+        const result = response.ok && await response.json();
+        if (!signal.aborted) setLabel(platformLabel(result));
+      } catch {
+        if (!signal.aborted) setLabel(null);
+      }
+    }
+    const stop = () => {
+      clearInterval(timer);
+      request?.abort();
+    };
+    const update = () => {
+      stop();
+      if (document.hidden) return;
+      refresh();
+      timer = setInterval(refresh, 120000);
+    };
+    const observer = new IntersectionObserver(([entry]) => {
+      stop();
+      document.removeEventListener('visibilitychange', update);
+      if (entry.isIntersecting) {
+        document.addEventListener('visibilitychange', update);
+        update();
+      }
+    });
+    observer.observe(link.current);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener('visibilitychange', update);
+      stop();
+    };
+  }, []);
+
+  return (
+    <span className="inline-flex items-center gap-2">
+      <span aria-hidden="true" className={label ? 'mkt-live-dot' : 'h-2 w-2 rounded-full bg-[#52525B]'} />
+      <a ref={link} href="https://status.webpulseanalytics.tech/" className="hover:text-white">Status</a>
+      {label && <span>{label}</span>}
+    </span>
+  );
+}
 
 export default function MarketingFooter() {
   const year = new Date().getFullYear();
@@ -45,8 +105,8 @@ export default function MarketingFooter() {
   return (
     <footer className="relative border-t border-white/[0.08]">
       <div className="mkt-container py-14 lg:py-20">
-        <div className="grid grid-cols-2 gap-x-8 gap-y-10 md:grid-cols-4 lg:grid-cols-10">
-          <div className="col-span-2 md:col-span-4 lg:col-span-4">
+        <div className="grid grid-cols-2 gap-x-8 gap-y-10 md:grid-cols-10">
+          <div className="col-span-2 md:col-span-4">
             <Logo />
             <p className="mt-4 max-w-sm text-sm leading-relaxed text-[#B3B3AF]">
               WebPulse Analytics. Fast, cookie-conscious web telemetry built for developers
@@ -66,7 +126,7 @@ export default function MarketingFooter() {
           </div>
 
           {columns.map((col) => (
-            <nav key={col.heading} aria-label={col.heading} className="lg:col-span-2">
+            <nav key={col.heading} aria-label={col.heading} className="md:col-span-2">
               <h2 className="mb-4 text-[13px] font-medium text-[#8A8F98]">
                 {col.heading}
               </h2>
@@ -110,7 +170,7 @@ export default function MarketingFooter() {
             &copy; {year} WebPulse Analytics &middot; Built in the open
           </p>
           <p className="text-[13px] text-[#8A8F98]">
-            <a href="https://status.webpulseanalytics.tech/" className="hover:text-white">Status</a>
+            <PlatformStatus />
           </p>
         </div>
       </div>

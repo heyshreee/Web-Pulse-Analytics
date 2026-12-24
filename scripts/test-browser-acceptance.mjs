@@ -535,6 +535,16 @@ async function run() {
             await page.locator('body').innerText(),
             /Something went wrong|An unexpected client error occurred/i,
           );
+          if (label === 'marketing') {
+            const sizes = await page.locator('#preview .tour-metrics strong').evaluateAll(nodes =>
+              nodes.map(node => getComputedStyle(node).fontSize));
+            assert.deepEqual(sizes, ['24px', '24px', '24px'], 'Preview KPI scale at ' + vp.width);
+          }
+          if (label === 'dashboard') {
+            const sizes = await page.locator('.wp-kpi-value').evaluateAll(nodes =>
+              nodes.map(node => getComputedStyle(node).fontSize));
+            assert.ok(sizes.length >= 4 && sizes.every(size => size === '24px'), 'V1 KPI scale at ' + vp.width);
+          }
           if (!dashboard) assert.equal(state.dark, true);
           if (dashboard) {
             assert.equal(state.theme, theme);

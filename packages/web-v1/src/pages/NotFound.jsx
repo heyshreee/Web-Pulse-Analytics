@@ -4,7 +4,7 @@ import Logo from '../components/Logo';
 
 export default function NotFound() {
   return (
-    <div className="min-h-screen bg-black text-ink wp-studio-canvas flex flex-col justify-between p-6">
+    <div className="min-h-screen bg-[var(--wp-bg-canvas)] text-ink wp-studio-canvas flex flex-col justify-between p-6">
       <header className="max-w-5xl w-full mx-auto py-2">
         <Logo to="/dashboard" />
       </header>

@@ -46,7 +46,7 @@ export default function Deployments() {
   return (
     <section id="deployments" aria-labelledby="deployment-title" className="scroll-mt-16 bg-[#09090B] pt-20 sm:pt-24">
       <div className="mkt-container">
-        <div className="border-b border-white/10 pb-16 sm:pb-20">
+        <div className="pb-20 sm:pb-24">
           <p className="mb-4 font-mono text-xs uppercase tracking-widest text-[#B3B3AF]">
             Cloud vs Self-Hosted
           </p>

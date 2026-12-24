@@ -378,7 +378,7 @@ export default function ActivityLog() {
                                         </td>
                                         <td className="px-4 py-3">
                                             <div className="flex items-center gap-3">
-                                                <div className="p-2 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm">
+                                                <div className="p-2 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
                                                     {getIcon(log.action)}
                                                 </div>
                                                 <div>
@@ -462,7 +462,7 @@ export default function ActivityLog() {
                         <button
                             onClick={() => setPage(p => Math.max(1, p - 1))}
                             disabled={page === 1}
-                            className="p-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white shadow-sm disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                            className="p-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white disabled:opacity-50 disabled:cursor-not-allowed transition-all"
                         >
                             <ChevronLeft className="h-4 w-4" />
                         </button>
@@ -475,8 +475,8 @@ export default function ActivityLog() {
                                         key={p}
                                         onClick={() => setPage(p)}
                                         className={`w-9 h-9 rounded-lg text-sm font-semibold transition-all ${page === p
-                                            ? 'bg-slate-900 dark:bg-neutral-500 text-white shadow-sm'
-                                            : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white shadow-sm'
+                                            ? 'bg-slate-900 dark:bg-neutral-500 text-white'
+                                            : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white'
                                             }`}
                                     >
                                         {p}
@@ -488,7 +488,7 @@ export default function ActivityLog() {
                         <button
                             onClick={() => setPage(p => Math.min(totalPages, p + 1))}
                             disabled={page === totalPages}
-                            className="p-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white shadow-sm disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                            className="p-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white disabled:opacity-50 disabled:cursor-not-allowed transition-all"
                         >
                             <ChevronRight className="h-4 w-4" />
                         </button>

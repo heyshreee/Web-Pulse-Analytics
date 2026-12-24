@@ -55,7 +55,7 @@ export default function Architecture() {
             </p>
           </div>
 
-          <div className="space-y-4 lg:col-span-8">
+          <div className="divide-y divide-white/[0.08] overflow-hidden rounded-lg border border-white/[0.08] lg:col-span-8">
             {PIPELINE_STAGES.map((node) => (
               <div
                 key={node.stage}
