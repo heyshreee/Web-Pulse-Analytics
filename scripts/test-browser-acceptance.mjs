@@ -543,6 +543,19 @@ async function run() {
             await page.locator('body').innerText(),
             /Something went wrong|An unexpected client error occurred/i,
           );
+          if (label === 'login' || label === 'register') {
+            const layout = await page.locator('.noir-auth-horizon').evaluate(el => {
+              const box = el.getBoundingClientRect();
+              return {
+                fixed: getComputedStyle(el).position === 'fixed',
+                clear: box.height >= 120 &&
+                  el.previousElementSibling.getBoundingClientRect().bottom <= box.top + 1 &&
+                  box.bottom <= el.nextElementSibling.getBoundingClientRect().top + 1,
+              };
+            });
+            assert.equal(layout.fixed, vp.width >= 768, label + ' globe placement');
+            if (vp.width < 768) assert.ok(layout.clear, label + ' globe must clear the form and footer');
+          }
           if (label === 'marketing') {
             const sizes = await page.locator('#preview .tour-metrics strong').evaluateAll(nodes =>
               nodes.map(node => getComputedStyle(node).fontSize));

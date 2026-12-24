@@ -804,6 +804,23 @@
   }
 }
 
+@media (width < 768px) {
+  #auth-main:has(+ .noir-auth-horizon) {
+    padding-block: 1rem 0;
+  }
+
+  /* Keep the globe below the form even when validation messages add height. */
+  .noir-auth-horizon {
+    position: relative;
+    flex: none;
+    height: clamp(144px, 42vw, 200px);
+  }
+
+  .noir-auth-horizon .noir-globe-stage {
+    height: 132%;
+  }
+}
+
 /* ===========================================================================
    SITE-WIDE MOTION
    ---------------------------------------------------------------------------

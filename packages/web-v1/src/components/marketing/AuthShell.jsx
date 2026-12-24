@@ -53,14 +53,6 @@ export default function AuthShell({ children, legal = true, showGlobe = false, u
 
   return (
     <div className="mkt-shell relative flex min-h-dvh flex-col bg-[#09090B] text-[#FFFFFF] selection:bg-[#FFFFFF] selection:text-[#09090B]">
-      <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
-        {showGlobe && (
-          <div className="noir-globe-stage absolute inset-x-0 bottom-0 h-[260px] sm:h-[360px] lg:h-[460px] overflow-hidden">
-            <EditorialGlobe useDemoColors={useDemoColors} className="h-full w-full" />
-          </div>
-        )}
-      </div>
-
       <header className="relative z-10 border-b border-white/[0.08] bg-[#09090B]/85 backdrop-blur-sm">
         <div className="noir-auth-header-inner mx-auto flex h-14 w-full max-w-[1160px] items-center justify-between gap-4 px-5 sm:px-8">
           <Logo
@@ -88,6 +80,14 @@ export default function AuthShell({ children, legal = true, showGlobe = false, u
           {children}
         </PageTransition>
       </main>
+
+      {showGlobe && (
+        <div className="noir-auth-horizon pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
+          <div className="noir-globe-stage absolute inset-x-0 bottom-0 h-[260px] sm:h-[360px] lg:h-[460px] overflow-hidden">
+            <EditorialGlobe useDemoColors={useDemoColors} className="h-full w-full" />
+          </div>
+        </div>
+      )}
 
       <footer className="relative z-10 border-t border-white/[0.08] bg-[#09090B]/80 backdrop-blur-sm">
         <div className="mx-auto flex w-full max-w-[1160px] flex-col items-center justify-between gap-2.5 px-5 py-4 text-center text-xs text-[#8A8F98] sm:flex-row sm:px-8 sm:text-left">
