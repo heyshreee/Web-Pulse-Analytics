@@ -54,7 +54,7 @@ function Guide({ self }) {
   function field(label, value, change, placeholder) {
     return (
       <label className="block text-sm">{label}
-        <input className="mt-2 block w-full border border-[#444] bg-[#050505] p-3 font-mono text-sm"
+        <input className="mt-2 block w-full border border-[#444] bg-[#09090B] p-3 font-mono text-sm"
           autoComplete="off" spellCheck={false} value={value} placeholder={placeholder}
           onChange={event => change(event.target.value)} />
       </label>
@@ -80,7 +80,7 @@ function Guide({ self }) {
           <Link className="mkt-link" to="/integrations">Integration guides</Link>
         </div>
       </div>
-      <div className="min-w-0 border border-[#222] bg-[#050505]">
+      <div className="min-w-0 border border-[#222] bg-[#09090B]">
         <div className="space-y-4 bg-[#101010] p-5">
           {self && <>
             {field('Tracker origin', site, setSite)}

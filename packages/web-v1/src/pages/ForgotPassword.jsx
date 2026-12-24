@@ -58,14 +58,14 @@ export default function ForgotPassword() {
                 specs={recoverySpecs}
             >
                 <div className="mkt-panel p-6 text-center sm:p-8">
-                    <div className="mx-auto mb-4 flex h-11 w-11 items-center justify-center rounded-[2px] border border-white/[0.14] bg-[#050505]">
-                        <Mail className="h-5 w-5 text-[#F5F5F4]" aria-hidden="true" />
+                    <div className="mx-auto mb-4 flex h-11 w-11 items-center justify-center rounded-md border border-white/[0.14] bg-[#09090B]">
+                        <Mail className="h-5 w-5 text-[#FFFFFF]" aria-hidden="true" />
                     </div>
                     <h1 className="text-xl font-semibold tracking-tight text-[#FFFFFF]">Check your email</h1>
-                    <p className="mb-6 mt-2 text-xs leading-relaxed text-[#969690]">
+                    <p className="mb-6 mt-2 text-xs leading-relaxed text-[#8A8F98]">
                         If an account exists, check this address for a link valid for 15 minutes.
                         <br />
-                        <span className="font-mono text-[#F5F5F4]">{email}</span>
+                        <span className="font-mono text-[#FFFFFF]">{email}</span>
                     </p>
                     <Link to="/login" className="mkt-btn mkt-btn-primary mkt-btn-lg w-full">
                         Back to sign in
@@ -85,9 +85,9 @@ export default function ForgotPassword() {
         >
             <div className="mkt-panel p-6 sm:p-8">
                 <div className="mb-6">
-                    <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#969690]">01 // RECOVERY</p>
+                    <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#8A8F98]">01 // RECOVERY</p>
                     <h1 className="mt-1 text-2xl font-semibold tracking-[-0.025em] text-[#FFFFFF]">Reset password</h1>
-                    <p className="mt-1.5 text-sm text-[#969690]">
+                    <p className="mt-1.5 text-sm text-[#8A8F98]">
                         Enter your email address and we&apos;ll send you a reset link.
                     </p>
                 </div>
@@ -107,7 +107,7 @@ export default function ForgotPassword() {
                                 placeholder="name@company.com"
                             />
                             <Mail
-                                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#969690] transition-colors peer-focus:text-[#FFFFFF]"
+                                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8A8F98] transition-colors peer-focus:text-[#FFFFFF]"
                                 aria-hidden="true"
                             />
                         </div>
@@ -126,7 +126,7 @@ export default function ForgotPassword() {
                 <div className="mt-6 text-center">
                     <Link
                         to="/login"
-                        className="inline-flex items-center gap-1.5 font-mono text-xs text-[#969690] transition-colors hover:text-[#FFFFFF]"
+                        className="inline-flex items-center gap-1.5 font-mono text-xs text-[#8A8F98] transition-colors hover:text-[#FFFFFF]"
                     >
                         <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
                         Back to sign in

@@ -2,12 +2,10 @@ import { documentationUrl } from '@webpulse/utilities';
 import { Link } from 'react-router-dom';
 import { ArrowUpRight } from 'lucide-react';
 import Logo from '../Logo';
-import { getCanonicalAppUrl } from '../../utils/urls';
 
 export const REPO_URL = 'https://github.com/heyshreee/Web-Pulse-Analytics';
 
 export default function MarketingFooter() {
-  const v1Url = getCanonicalAppUrl('v1');
   const year = new Date().getFullYear();
 
   const columns = [
@@ -18,7 +16,6 @@ export default function MarketingFooter() {
         { to: '/integrations', label: 'Integrations' },
         { to: '/pricing', label: 'Pricing' },
         { to: '/api', label: 'REST API' },
-        { to: 'https://status.webpulseanalytics.tech/', label: 'Status', externalSameTab: true },
       ],
     },
     {
@@ -31,16 +28,9 @@ export default function MarketingFooter() {
         { to: REPO_URL, label: 'GitHub repository', external: true },
       ],
     },
+
     {
-      heading: 'Console',
-      links: [
-        { to: `${v1Url}/login`, label: 'V1 Console login', externalSameTab: true },
-        { to: `${v1Url}/register`, label: 'Create V1 account', externalSameTab: true },
-        { to: '/security', label: 'Security disclosure' },
-      ],
-    },
-    {
-      heading: 'Company & Legal',
+      heading: 'Legal',
       links: [
         { to: '/blog', label: 'Engineering blog' },
         { to: '/community', label: 'Community' },
@@ -53,9 +43,9 @@ export default function MarketingFooter() {
   ];
 
   return (
-    <footer className="relative bg-[#0A0A0A]">
+    <footer className="relative border-t border-white/[0.08]">
       <div className="mkt-container py-14 lg:py-20">
-        <div className="grid grid-cols-2 gap-x-8 gap-y-10 md:grid-cols-4 lg:grid-cols-12">
+        <div className="grid grid-cols-2 gap-x-8 gap-y-10 md:grid-cols-4 lg:grid-cols-10">
           <div className="col-span-2 md:col-span-4 lg:col-span-4">
             <Logo />
             <p className="mt-4 max-w-sm text-sm leading-relaxed text-[#B3B3AF]">
@@ -77,7 +67,7 @@ export default function MarketingFooter() {
 
           {columns.map((col) => (
             <nav key={col.heading} aria-label={col.heading} className="lg:col-span-2">
-              <h2 className="mb-4 text-[13px] font-medium text-[#969690]">
+              <h2 className="mb-4 text-[13px] font-medium text-[#8A8F98]">
                 {col.heading}
               </h2>
               <ul className="space-y-2.5">
@@ -88,7 +78,7 @@ export default function MarketingFooter() {
                         href={item.to}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-sm text-[#C8C8C4] transition-colors hover:text-[#FFFFFF]"
+                        className="inline-flex items-center gap-1 text-sm text-[#EDEDEF] transition-colors hover:text-[#FFFFFF]"
                       >
                         {item.label}
                         <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
@@ -96,14 +86,14 @@ export default function MarketingFooter() {
                     ) : item.externalSameTab ? (
                       <a
                         href={item.to}
-                        className="inline-block text-sm text-[#C8C8C4] transition-colors hover:text-[#FFFFFF]"
+                        className="inline-block text-sm text-[#EDEDEF] transition-colors hover:text-[#FFFFFF]"
                       >
                         {item.label}
                       </a>
                     ) : (
                       <Link
                         to={item.to}
-                        className="inline-block text-sm text-[#C8C8C4] transition-colors hover:text-[#FFFFFF]"
+                        className="inline-block text-sm text-[#EDEDEF] transition-colors hover:text-[#FFFFFF]"
                       >
                         {item.label}
                       </Link>
@@ -115,12 +105,12 @@ export default function MarketingFooter() {
           ))}
         </div>
 
-        <div className="mt-14 flex flex-col items-start justify-between gap-4 pt-6 sm:flex-row sm:items-center">
-          <p className="text-[13px] text-[#969690]">
+        <div className="mt-14 border-t border-white/[0.08] flex flex-col items-start justify-between gap-4 pt-6 sm:flex-row sm:items-center">
+          <p className="text-[13px] text-[#8A8F98]">
             &copy; {year} WebPulse Analytics &middot; Built in the open
           </p>
-          <p className="text-[13px] text-[#969690]">
-            Zero client cookies &middot; Socket.IO + REST telemetry
+          <p className="text-[13px] text-[#8A8F98]">
+            <a href="https://status.webpulseanalytics.tech/" className="hover:text-white">Status</a>
           </p>
         </div>
       </div>

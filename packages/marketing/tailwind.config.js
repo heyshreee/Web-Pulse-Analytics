@@ -8,14 +8,14 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['"Geist"', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'sans-serif'],
-        display: ['"Geist"', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'sans-serif'],
-        mono: ['"Geist Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
+        sans: ['"Inter"', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'sans-serif'],
+        display: ['"Inter"', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'sans-serif'],
+        mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
       },
       colors: {
         noir: {
-          950: '#050505',
-          900: '#0A0A0A',
+          950: '#09090B',
+          900: '#0E0E11',
           850: '#101010',
           800: '#141414',
           700: '#1D1D1D',
@@ -24,7 +24,7 @@ export default {
         mono: {
           white: '#FFFFFF',
           silver: '#D4D4D4',
-          muted: '#969690',
+          muted: '#8A8F98',
         },
         pulse: {
           accent: '#FFFFFF',

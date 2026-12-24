@@ -71,11 +71,11 @@ export default function ResetPassword() {
                 description="Sign back in with your new password to access your projects."
             >
                 <div className="mkt-panel p-6 text-center sm:p-8">
-                    <div className="mx-auto mb-4 flex h-11 w-11 items-center justify-center rounded-[2px] border border-white/[0.14] bg-[#050505]">
+                    <div className="mx-auto mb-4 flex h-11 w-11 items-center justify-center rounded-md border border-white/[0.14] bg-[#09090B]">
                         <CheckCircle2 className="h-5 w-5 text-emerald-400" aria-hidden="true" />
                     </div>
                     <h1 className="text-xl font-semibold tracking-tight text-[#FFFFFF]">Password updated</h1>
-                    <p className="mb-6 mt-2 text-xs leading-relaxed text-[#969690]">
+                    <p className="mb-6 mt-2 text-xs leading-relaxed text-[#8A8F98]">
                         Your password has been reset. You can now sign in with your new credentials.
                     </p>
                     <Link to="/login" className="mkt-btn mkt-btn-primary mkt-btn-lg w-full">
@@ -95,9 +95,9 @@ export default function ResetPassword() {
         >
             <div className="mkt-panel p-6 sm:p-8">
                 <div className="mb-6">
-                    <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#969690]">01 // CREDENTIALS</p>
+                    <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#8A8F98]">01 // CREDENTIALS</p>
                     <h1 className="mt-1 text-2xl font-semibold tracking-[-0.025em] text-[#FFFFFF]">Create new password</h1>
-                    <p className="mt-1.5 text-sm text-[#969690]">Choose a strong password for your account.</p>
+                    <p className="mt-1.5 text-sm text-[#8A8F98]">Choose a strong password for your account.</p>
                 </div>
 
                 <form onSubmit={handleSubmit} className="space-y-5">
@@ -114,13 +114,13 @@ export default function ResetPassword() {
                                 placeholder="••••••••"
                             />
                             <Lock
-                                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#969690] transition-colors peer-focus:text-[#FFFFFF]"
+                                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8A8F98] transition-colors peer-focus:text-[#FFFFFF]"
                                 aria-hidden="true"
                             />
                             <button
                                 type="button"
                                 onClick={() => setShowPassword(!showPassword)}
-                                className="absolute inset-y-0 right-3 flex items-center rounded-[2px] text-[#969690] transition-colors hover:text-[#FFFFFF]"
+                                className="absolute inset-y-0 right-3 flex items-center rounded-md text-[#8A8F98] transition-colors hover:text-[#FFFFFF]"
                                 aria-label={showPassword ? "Hide password" : "Show password"}
                             >
                                 {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -134,8 +134,8 @@ export default function ResetPassword() {
                                     <div className={`flex-1 rounded-[1px] transition-colors ${strength.score >= 2 ? strength.color : 'bg-white/[0.11]'}`} />
                                     <div className={`flex-1 rounded-[1px] transition-colors ${strength.score >= 3 ? strength.color : 'bg-white/[0.11]'}`} />
                                 </div>
-                                <p className="font-mono text-[10px] text-[#969690]">
-                                    Strength: <span className="font-semibold text-[#F5F5F4]">{strength.label}</span>
+                                <p className="font-mono text-[10px] text-[#8A8F98]">
+                                    Strength: <span className="font-semibold text-[#FFFFFF]">{strength.label}</span>
                                 </p>
                             </div>
                         )}
@@ -154,13 +154,13 @@ export default function ResetPassword() {
                                 placeholder="••••••••"
                             />
                             <Lock
-                                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#969690] transition-colors peer-focus:text-[#FFFFFF]"
+                                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8A8F98] transition-colors peer-focus:text-[#FFFFFF]"
                                 aria-hidden="true"
                             />
                             <button
                                 type="button"
                                 onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                                className="absolute inset-y-0 right-3 flex items-center rounded-[2px] text-[#969690] transition-colors hover:text-[#FFFFFF]"
+                                className="absolute inset-y-0 right-3 flex items-center rounded-md text-[#8A8F98] transition-colors hover:text-[#FFFFFF]"
                                 aria-label={showConfirmPassword ? "Hide confirm password" : "Show confirm password"}
                             >
                                 {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -181,7 +181,7 @@ export default function ResetPassword() {
                 <div className="mt-6 text-center">
                     <Link
                         to="/login"
-                        className="inline-flex items-center gap-1.5 font-mono text-xs text-[#969690] transition-colors hover:text-[#FFFFFF]"
+                        className="inline-flex items-center gap-1.5 font-mono text-xs text-[#8A8F98] transition-colors hover:text-[#FFFFFF]"
                     >
                         <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
                         Back to sign in

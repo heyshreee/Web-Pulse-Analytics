@@ -102,7 +102,7 @@ const tableCell = (value) => {
   if (value === 'Planned') {
     return (
       <span
-        className="inline-flex items-center border border-white/20 bg-white/[0.04] px-2.5 py-0.5 font-mono text-[13px] text-[#C8C8C4]"
+        className="inline-flex items-center border border-white/20 bg-white/[0.04] px-2.5 py-0.5 font-mono text-[13px] text-[#EDEDEF]"
         title="Planned, not available today"
       >
         Planned
@@ -110,7 +110,7 @@ const tableCell = (value) => {
       </span>
     );
   }
-  return <span className="metric-num font-mono text-[13px] text-[#F5F5F4]">{value}</span>;
+  return <span className="metric-num font-mono text-[13px] text-[#FFFFFF]">{value}</span>;
 };
 
 const faqs = [
@@ -174,7 +174,7 @@ export default function Pricing() {
               <div
                 role="tablist"
                 aria-label="Pricing category"
-                className="inline-flex border border-white/15 bg-[#0A0A0A]"
+                className="inline-flex rounded-md overflow-hidden border border-white/15 bg-[#0E0E11]"
               >
                 <button
                   type="button"
@@ -183,8 +183,8 @@ export default function Pricing() {
                   onClick={() => setCategory('individual')}
                   className={`px-5 py-2.5 font-mono text-[13px] transition-colors ${
                     category === 'individual'
-                      ? 'bg-[#FFFFFF] font-semibold text-[#050505]'
-                      : 'text-[#C8C8C4] hover:text-[#F5F5F4]'
+                      ? 'bg-[#141418] font-medium text-white'
+                      : 'text-[#EDEDEF] hover:text-[#FFFFFF]'
                   }`}
                 >
                   Individual (4 tiers)
@@ -196,8 +196,8 @@ export default function Pricing() {
                   onClick={() => setCategory('enterprise')}
                   className={`border-l border-white/15 px-5 py-2.5 font-mono text-[13px] transition-colors ${
                     category === 'enterprise'
-                      ? 'bg-[#FFFFFF] font-semibold text-[#050505]'
-                      : 'text-[#C8C8C4] hover:text-[#F5F5F4]'
+                      ? 'bg-[#141418] font-medium text-white'
+                      : 'text-[#EDEDEF] hover:text-[#FFFFFF]'
                   }`}
                 >
                   Business &amp; Enterprise
@@ -207,7 +207,7 @@ export default function Pricing() {
           </Reveal>
 
           {category === 'individual' && (
-            <div className="mt-12 grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-4">
+            <div className="mt-12 grid grid-cols-1 gap-px rounded-lg overflow-hidden border border-white/[0.08] bg-white/[0.08] md:grid-cols-2 lg:grid-cols-4">
               {individualPlans.map((plan, i) => {
                 const isPrimary = plan.kind === 'primary';
                 const isNano = plan.id === 'nano';
@@ -225,29 +225,29 @@ export default function Pricing() {
                 return (
                   <Reveal key={plan.id} delay={i * 40} className="h-full">
                     <div
-                      className={`flex h-full flex-col justify-between border p-6 transition-colors ${
+                      className={`flex h-full flex-col justify-between p-6 transition-colors ${
                         isPrimary
-                          ? 'border-[#FFFFFF] bg-[#0F0F0F]'
-                          : 'border-white/[0.13] bg-[#0B0B0B] hover:border-white/25'
+                          ? 'bg-[#141418]'
+                          : 'bg-[#0E0E11] hover:bg-[#141418]'
                       }`}
                     >
                       <div>
                         <div className="flex min-h-[28px] items-center justify-between gap-2">
-                          <h2 className="text-base font-semibold text-[#F5F5F4]">
+                          <h2 className="text-base font-semibold text-[#FFFFFF]">
                             {plan.name}
                           </h2>
                           {isPrimary && (
-                            <span className="bg-[#FFFFFF] px-2.5 py-0.5 font-mono text-[13px] font-semibold text-[#050505]">
-                              Most popular
+                            <span className="text-[13px] text-[#a5afff]">
+                              Cloud Pro
                             </span>
                           )}
                         </div>
 
                         <div className="mt-5 flex items-baseline gap-1.5 border-t border-white/[0.08] pt-5">
-                          <span className="metric-num text-3xl font-semibold text-[#F5F5F4]">
+                          <span className="metric-num font-mono text-4xl font-medium text-[#FFFFFF]">
                             {formatINR(plan.amount)}
                           </span>
-                          <span className="font-mono text-[13px] text-[#969690]">/ month</span>
+                          <span className="font-mono text-[13px] text-[#8A8F98]">/ month</span>
                         </div>
 
                         <p className="mt-2.5 min-h-[2.75rem] text-sm leading-relaxed text-[#B3B3AF]">
@@ -256,7 +256,7 @@ export default function Pricing() {
 
                         <div className="my-5 border-t border-white/[0.08]" />
 
-                        <ul className="space-y-3 text-sm text-[#C8C8C4]">
+                        <ul className="space-y-3 text-sm text-[#EDEDEF]">
                           {plan.benefits.map((benefit) => (
                             <li key={benefit} className="flex items-start gap-2.5 leading-snug">
                               <Check
@@ -289,8 +289,8 @@ export default function Pricing() {
           {category === 'enterprise' && enterprisePlan && (
             <div className="mt-12 max-w-4xl">
               <Reveal>
-                <div className="border border-white/15 bg-[#0B0B0B] p-8 sm:p-10">
-                  <div className="flex flex-col justify-between gap-6 border-b border-white/[0.11] pb-8 md:flex-row md:items-start">
+                <div className="border border-white/15 bg-[#0E0E11] p-8 sm:p-10">
+                  <div className="flex flex-col justify-between gap-6 border-b border-white/[0.08] pb-8 md:flex-row md:items-start">
                     <div>
                       <p className="noir-meta mb-3 text-[#FFFFFF]">Enterprise intelligence</p>
                       <h2 className="mkt-h2">Business &amp; Enterprise</h2>
@@ -301,10 +301,10 @@ export default function Pricing() {
                     </div>
 
                     <div className="flex shrink-0 flex-col items-start md:items-end">
-                      <span className="text-3xl font-semibold text-[#F5F5F4]">
+                      <span className="text-3xl font-semibold text-[#FFFFFF]">
                         Custom pricing
                       </span>
-                      <span className="mt-1 font-mono text-[13px] text-[#969690]">
+                      <span className="mt-1 font-mono text-[13px] text-[#8A8F98]">
                         Commercial capacity agreement
                       </span>
                       {billing && <a
@@ -317,7 +317,7 @@ export default function Pricing() {
                   </div>
 
                   <div className="mt-8">
-                    <h3 className="noir-meta mb-5 text-[#969690]">
+                    <h3 className="noir-meta mb-5 text-[#8A8F98]">
                       Included enterprise capabilities
                     </h3>
                     <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -357,14 +357,14 @@ export default function Pricing() {
                         return (
                           <div
                             key={item.title}
-                            className="flex items-start gap-3.5 border border-white/[0.09] bg-[#050505] p-4"
+                            className="flex items-start gap-3.5 border border-white/[0.09] bg-[#09090B] p-4"
                           >
                             <ItemIcon
                               className="mt-0.5 h-4 w-4 shrink-0 text-[#FFFFFF]"
                               aria-hidden="true"
                             />
                             <div>
-                              <h4 className="text-sm font-semibold text-[#F5F5F4]">{item.title}</h4>
+                              <h4 className="text-sm font-semibold text-[#FFFFFF]">{item.title}</h4>
                               <p className="mt-1 text-sm leading-relaxed text-[#B3B3AF]">
                                 {item.desc}
                               </p>
@@ -375,7 +375,7 @@ export default function Pricing() {
                     </div>
                   </div>
 
-                  {billing && <div className="mt-8 flex flex-col justify-between gap-4 border-t border-white/[0.11] pt-6 text-sm text-[#B3B3AF] sm:flex-row sm:items-center">
+                  {billing && <div className="mt-8 flex flex-col justify-between gap-4 border-t border-white/[0.08] pt-6 text-sm text-[#B3B3AF] sm:flex-row sm:items-center">
                     <p>Need custom procurement, invoicing, or security assessment documentation?</p>
                     <a
                       href="mailto:sales@webpulseanalytics.tech?subject=WebPulse%20Security%20and%20Compliance%20Inquiry"
@@ -390,7 +390,7 @@ export default function Pricing() {
             </div>
           )}
 
-          <p className="mt-8 font-mono text-[13px] leading-relaxed text-[#969690]">
+          <p className="mt-8 font-mono text-[13px] leading-relaxed text-[#8A8F98]">
             Prices are in INR per month of allowance. Paid plans are one-time Razorpay orders with no
             automatic renewal; monthly allowances reset on the 1st of each calendar month.
           </p>
@@ -406,14 +406,14 @@ export default function Pricing() {
             description="Detailed quotas across all WebPulse tiers, from Nano to Enterprise deployments."
           />
 
-          <div className="mt-10 border border-white/[0.11] bg-[#050505] overflow-x-auto">
+          <div className="mt-10 border border-white/[0.08] bg-[#09090B] overflow-x-auto">
             <table className="w-full min-w-[760px] border-collapse text-left">
               <caption className="sr-only">Comparison of WebPulse plan features and limits</caption>
               <thead>
-                <tr className="border-b border-white/[0.11]">
+                <tr className="border-b border-white/[0.08]">
                   <th
                     scope="col"
-                    className="px-6 py-5 font-mono text-[13px] font-medium text-[#969690]"
+                    className="px-6 py-5 font-mono text-[13px] font-medium text-[#8A8F98]"
                   >
                     Feature
                   </th>
@@ -425,8 +425,8 @@ export default function Pricing() {
                         plan.id === 'pro' ? 'bg-[#FFFFFF]/[0.04]' : ''
                       }`}
                     >
-                      <div className="text-sm font-semibold text-[#F5F5F4]">{plan.name}</div>
-                      <div className="mt-0.5 font-mono text-[13px] font-normal text-[#969690]">
+                      <div className="text-sm font-semibold text-[#FFFFFF]">{plan.name}</div>
+                      <div className="mt-0.5 font-mono text-[13px] font-normal text-[#8A8F98]">
                         {formatINR(plan.amount)}
                         {plan.amount === 'custom' ? '' : ' / month'}
                       </div>
@@ -436,7 +436,7 @@ export default function Pricing() {
               </thead>
               {comparisonGroups.map((group) => (
                 <tbody key={group.label} className="divide-y divide-white/[0.08]">
-                  <tr className="bg-[#0B0B0B]">
+                  <tr className="bg-[#0E0E11]">
                     <th
                       colSpan={6}
                       scope="rowgroup"
@@ -447,7 +447,7 @@ export default function Pricing() {
                   </tr>
                   {group.rows.map((row) => (
                     <tr key={row.feature} className="transition-colors hover:bg-white/[0.02]">
-                      <th scope="row" className="px-6 py-4 text-sm font-medium text-[#C8C8C4]">
+                      <th scope="row" className="px-6 py-4 text-sm font-medium text-[#EDEDEF]">
                         {row.feature}
                       </th>
                       {plans.map((plan) => (
@@ -467,11 +467,11 @@ export default function Pricing() {
             </table>
           </div>
 
-          <div className="mt-8 border border-white/[0.11] bg-[#050505] p-5 sm:p-6">
+          <div className="mt-8 border border-white/[0.08] bg-[#09090B] p-5 sm:p-6">
             <div className="flex items-start gap-3">
               <Info className="mt-0.5 h-5 w-5 shrink-0 text-[#FFFFFF]" aria-hidden="true" />
               <div>
-                <h2 className="text-base font-semibold text-[#F5F5F4]">
+                <h2 className="text-base font-semibold text-[#FFFFFF]">
                   What the dashboard refresh interval means
                 </h2>
                 <p className="mt-1.5 text-sm leading-relaxed text-[#B3B3AF]">
@@ -485,7 +485,7 @@ export default function Pricing() {
       </section>
 
       {/* FAQs */}
-      <section className="noir-section bg-[#050505]">
+      <section className="noir-section bg-[#09090B]">
         <div className="mkt-container max-w-4xl">
           <SectionHead
             eyebrow="Questions"
@@ -493,10 +493,10 @@ export default function Pricing() {
             description="Details on WebPulse plans, monthly event limits, and billing cadence."
           />
 
-          <div className="mt-10 divide-y divide-white/[0.11] border-y border-white/[0.11]">
+          <div className="mt-10 divide-y divide-white/[0.11] border-y border-white/[0.08]">
             {faqs.map((faq) => (
               <div key={faq.q} className="py-6">
-                <h3 className="text-base font-semibold text-[#F5F5F4]">{faq.q}</h3>
+                <h3 className="text-base font-semibold text-[#FFFFFF]">{faq.q}</h3>
                 <p className="mt-2 text-sm leading-relaxed text-[#B3B3AF]">{faq.a}</p>
               </div>
             ))}

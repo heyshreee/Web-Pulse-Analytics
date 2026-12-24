@@ -153,8 +153,8 @@ export default function Register() {
                 ) : (
                     <>
                         {selectedPlan && (
-                            <div className="mb-5 flex items-center justify-between rounded-[2px] border border-white/20 bg-[#141414] px-3 py-2 font-mono text-[11px]">
-                                <span className="uppercase tracking-[0.12em] text-[#969690]">Selected plan</span>
+                            <div className="mb-5 flex items-center justify-between rounded-md border border-white/20 bg-[#141414] px-3 py-2 font-mono text-[11px]">
+                                <span className="uppercase tracking-[0.12em] text-[#8A8F98]">Selected plan</span>
                                 <span className="font-semibold uppercase tracking-[0.12em] text-[#FFFFFF]">
                                     {selectedPlan}
                                 </span>
@@ -165,7 +165,7 @@ export default function Register() {
                             <h1 className="text-2xl font-semibold tracking-[-0.025em] text-[#FFFFFF]">
                                 Create account
                             </h1>
-                            <p className="mt-1.5 text-sm text-[#969690]">
+                            <p className="mt-1.5 text-sm text-[#8A8F98]">
                                 {community ? 'Create an account on this self-hosted Community Edition server.' : cloud ? 'Start tracking with a free Nano workspace on WebPulse Cloud.' : 'Create your WebPulse account.'}
                             </p>
                         </div>
@@ -186,7 +186,7 @@ export default function Register() {
                                             placeholder="Jane Doe"
                                         />
                                         <User
-                                            className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#969690] transition-colors peer-focus:text-[#FFFFFF]"
+                                            className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8A8F98] transition-colors peer-focus:text-[#FFFFFF]"
                                             aria-hidden="true"
                                         />
                                     </div>
@@ -205,7 +205,7 @@ export default function Register() {
                                             placeholder="name@company.com"
                                         />
                                         <Mail
-                                            className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#969690] transition-colors peer-focus:text-[#FFFFFF]"
+                                            className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8A8F98] transition-colors peer-focus:text-[#FFFFFF]"
                                             aria-hidden="true"
                                         />
                                     </div>
@@ -225,14 +225,14 @@ export default function Register() {
                                             placeholder="Minimum 6 characters"
                                         />
                                         <Lock
-                                            className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#969690] transition-colors peer-focus:text-[#FFFFFF]"
+                                            className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8A8F98] transition-colors peer-focus:text-[#FFFFFF]"
                                             aria-hidden="true"
                                         />
                                         <button
                                             type="button"
                                             onClick={() => setShowPassword(!showPassword)}
                                             aria-label={showPassword ? "Hide password" : "Show password"}
-                                            className="absolute right-3 top-1/2 -translate-y-1/2 rounded-[2px] p-1 text-[#969690] transition-colors hover:text-[#FFFFFF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFFFFF]"
+                                            className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-[#8A8F98] transition-colors hover:text-[#FFFFFF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFFFFF]"
                                         >
                                             {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                                         </button>

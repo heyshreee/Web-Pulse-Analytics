@@ -541,7 +541,7 @@ async function run() {
             assert.equal(state.dark, theme === 'dark');
             assert.equal(
               state.bg,
-              label === 'beta' ? (state.dark ? '#09090b' : '#fafafa') : state.dark ? '#000000' : '#ffffff',
+              label === 'beta' ? (state.dark ? '#09090b' : '#fafafa') : state.dark ? '#09090b' : '#ffffff',
             );
           }
           const ov = await checkOverflow(page, key);

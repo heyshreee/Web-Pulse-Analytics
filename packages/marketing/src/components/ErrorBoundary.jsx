@@ -18,12 +18,12 @@ class ErrorBoundary extends React.Component {
     render() {
         if (this.state.hasError) {
             return (
-                <div className="min-h-screen flex items-center justify-center bg-[#050505] text-[#F5F5F4] px-5">
-                    <div className="text-center p-8 sm:p-10 bg-[#0B0B0B] border border-[#262626] rounded-[4px] max-w-md w-full">
+                <div className="min-h-screen flex items-center justify-center bg-[#09090B] text-[#FFFFFF] px-5">
+                    <div className="text-center p-8 sm:p-10 bg-[#0E0E11] border border-[#262626] rounded-[4px] max-w-md w-full">
                         <div className="w-12 h-12 border border-[#EF4444]/40 bg-[#EF4444]/10 rounded-[4px] flex items-center justify-center mx-auto mb-6">
                             <AlertTriangle className="w-5 h-5 text-[#EF4444]" aria-hidden="true" />
                         </div>
-                        <h2 className="text-2xl font-semibold text-[#F5F5F4] mb-3 tracking-tight">
+                        <h2 className="text-2xl font-semibold text-[#FFFFFF] mb-3 tracking-tight">
                             Something went wrong
                         </h2>
                         <p className="text-[#B3B3AF] text-base mb-8 leading-relaxed">

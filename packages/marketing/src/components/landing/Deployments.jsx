@@ -44,7 +44,7 @@ const comparison = [
 
 export default function Deployments() {
   return (
-    <section id="deployments" aria-labelledby="deployment-title" className="scroll-mt-16 bg-[#050505] pt-20 sm:pt-24">
+    <section id="deployments" aria-labelledby="deployment-title" className="scroll-mt-16 bg-[#09090B] pt-20 sm:pt-24">
       <div className="mkt-container">
         <div className="border-b border-white/10 pb-16 sm:pb-20">
           <p className="mb-4 font-mono text-xs uppercase tracking-widest text-[#B3B3AF]">
@@ -55,10 +55,10 @@ export default function Deployments() {
             Use the same tracker with managed hosting or your own server.
           </p>
 
-          <div className="mt-10 grid gap-5 md:grid-cols-2">
+          <div className="mt-10 grid rounded-lg overflow-hidden border border-white/[0.08] bg-white/[0.08] gap-px md:grid-cols-2">
             {options.map(({ name, edition, icon, description, features, guide, action }) => (
-              <article key={guide} className="flex flex-col border border-white/10 bg-[#0A0A0A] p-5 sm:p-8">
-                <div className="flex items-center justify-between text-[#C8C8C4]">
+              <article key={guide} className="flex flex-col bg-[#0E0E11] p-5 sm:p-8">
+                <div className="flex items-center justify-between text-[#EDEDEF]">
                   {icon}
                   <span className="font-mono text-xs uppercase tracking-widest">{edition}</span>
                 </div>
@@ -72,7 +72,7 @@ export default function Deployments() {
                     </li>
                   ))}
                 </ul>
-                <Link className="mkt-btn mkt-btn-primary mkt-btn-md mt-auto self-start" to={guide}>
+                <Link className={`mkt-btn mkt-btn-md mt-auto self-start ${guide === '/cloud' ? 'mkt-btn-primary' : 'mkt-btn-secondary'}`} to={guide}>
                   {action}
                   <ArrowRight size={16} aria-hidden="true" />
                 </Link>
@@ -80,7 +80,7 @@ export default function Deployments() {
             ))}
           </div>
 
-          <details className="group mt-5 bg-[#0A0A0A] px-4 sm:px-8">
+          <details className="group mt-5 bg-[#0E0E11] px-4 sm:px-8">
             <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-5 text-sm font-medium focus-visible:outline-white">
               Compare hosting, costs and responsibilities
               <ChevronDown size={16} className="shrink-0 group-open:rotate-180" aria-hidden="true" />

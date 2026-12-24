@@ -29,7 +29,7 @@ export default function LandingFaq() {
   const [openIndex, setOpenIndex] = useState(0);
 
   return (
-    <section id="faq" className="py-20 sm:py-24 bg-[#050505]">
+    <section id="faq" className="py-20 sm:py-24 bg-[#09090B]">
       <div className="mkt-container">
         <div className="grid grid-cols-1 gap-12 lg:grid-cols-12">
           <div className="lg:col-span-4">
@@ -53,20 +53,20 @@ export default function LandingFaq() {
             {FAQS.map((item, idx) => {
               const isOpen = openIndex === idx;
               return (
-                <div key={item.q} className="bg-[#0B0B0B] px-6">
+                <div key={item.q} className="bg-[#0E0E11] px-6">
                   <button
                     type="button"
                     aria-expanded={isOpen}
                     onClick={() => setOpenIndex(isOpen ? -1 : idx)}
                     className="flex w-full items-center justify-between gap-4 py-5 text-left transition-colors hover:text-[#FFFFFF]"
                   >
-                    <span className="text-base font-medium text-[#F5F5F4]">
+                    <span className="text-base font-medium text-[#FFFFFF]">
                       {item.q}
                     </span>
                     {isOpen ? (
                       <Minus className="h-4 w-4 shrink-0 text-[#FFFFFF]" aria-hidden="true" />
                     ) : (
-                      <Plus className="h-4 w-4 shrink-0 text-[#969690]" aria-hidden="true" />
+                      <Plus className="h-4 w-4 shrink-0 text-[#8A8F98]" aria-hidden="true" />
                     )}
                   </button>
                   {isOpen && (

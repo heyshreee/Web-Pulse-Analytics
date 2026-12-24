@@ -5,7 +5,7 @@ export default function FinalCta() {
   const v1Url = getCanonicalAppUrl('v1');
 
   return (
-    <section className="py-20 sm:py-24 bg-[#050505]">
+    <section className="py-20 sm:py-24 bg-[#09090B]">
       <div className="mkt-container">
         <div className="grid grid-cols-1 gap-8 bg-[#111111] p-8 sm:p-12 lg:grid-cols-12 lg:items-center">
           <div className="lg:col-span-8">

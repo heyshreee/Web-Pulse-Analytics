@@ -19,7 +19,7 @@ export default function ProjectTabs({ shared, activeTab, onTabChange }) {
             onClick={() => onTabChange(tab.id)}
             className={`h-6 px-3 rounded text-[11px] font-mono transition-colors focus-visible:outline-2 focus-visible:outline-[var(--wp-focus-ring)] ${
               isActive
-                ? 'bg-[var(--wp-bg-active)] text-[var(--wp-text-primary)] font-medium'
+                ? 'bg-[var(--wp-bg-active)] text-[var(--wp-text-primary)] border-b border-[#5e6ad2] font-medium'
                 : 'text-[var(--wp-text-secondary)] hover:text-[var(--wp-text-primary)]'
             }`}
           >

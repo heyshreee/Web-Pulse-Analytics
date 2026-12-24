@@ -34,7 +34,7 @@ const PIPELINE_STAGES = [
 
 export default function Architecture() {
   return (
-    <section id="architecture" className="py-20 sm:py-24 bg-[#050505]">
+    <section id="architecture" className="py-20 sm:py-24 bg-[#09090B]">
       <div className="mkt-container">
         <div className="grid grid-cols-1 gap-12 lg:grid-cols-12">
           <div className="lg:col-span-4">
@@ -49,8 +49,8 @@ export default function Architecture() {
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
             </div>
-            <p className="mt-8 bg-[#0B0B0B] p-5 text-sm leading-relaxed text-[#B3B3AF]">
-              <strong className="font-medium text-[#F5F5F4]">IP storage disclosure:</strong>{' '}
+            <p className="mt-8 bg-[#0E0E11] p-5 text-sm leading-relaxed text-[#B3B3AF]">
+              <strong className="font-medium text-[#FFFFFF]">IP storage disclosure:</strong>{' '}
               Tracked browsers hold zero cookies. Our server records currently persist visitor IP strings on visitor rows alongside hashed daily session signatures.
             </p>
           </div>
@@ -59,7 +59,7 @@ export default function Architecture() {
             {PIPELINE_STAGES.map((node) => (
               <div
                 key={node.stage}
-                className="grid grid-cols-1 gap-4 bg-[#0A0A0A] p-6 sm:grid-cols-12"
+                className="grid grid-cols-1 gap-4 bg-[#0E0E11] p-6 sm:grid-cols-12"
               >
                 <div className="sm:col-span-5">
                   <h3 className="mkt-h3">{node.stage}</h3>
@@ -69,7 +69,7 @@ export default function Architecture() {
                 </div>
                 <div className="sm:col-span-7">
                   <p className="text-sm leading-relaxed text-[#B3B3AF]">{node.summary}</p>
-                  <p className="mt-3 text-sm text-[#C8C8C4]">{node.notes}</p>
+                  <p className="mt-3 text-sm text-[#EDEDEF]">{node.notes}</p>
                 </div>
               </div>
             ))}
