@@ -613,6 +613,14 @@ test('dashboard snapshot is scoped to the signed-in account and excludes raw vis
   assert.equal(res.status, 200);
   assert.match(res.headers.get('cache-control'), /no-store/);
   const data = await res.json();
+  assert.equal(data.user, undefined);
+  const first = await fetch(url + '?initial=1', { headers: makeAuthHeaders(db, OWNER_ID) });
+  assert.match(first.headers.get('server-timing'), /ip;dur=.*session;dur=.*plan;dur=.*views;dur=/);
+  assert.match(first.headers.get('cache-control'), /no-store/);
+  const initial = await first.json();
+  assert.equal(initial.user.id, OWNER_ID);
+  assert.equal(initial.ranges['24h'].eventsCount, 2);
+  assert.doesNotMatch(JSON.stringify(initial.user), /password_hash|otp_code|reset_token/);
   assert.equal(data.ranges['24h'].eventsCount, 2);
   assert.equal(data.ranges['24h'].organizationEvents, undefined);
   assert.doesNotMatch(JSON.stringify(data.ranges), /ip_address|visitor_id|session_id|visitor_hash/);
