@@ -17,7 +17,7 @@ import { REPO_URL } from '../components/marketing/MarketingFooter';
 import Reveal from '../components/marketing/Reveal';
 
 const DEV_PROFILE_URL = 'https://dev.to/sriram_sriram_b5d5526a7b8';
-const CHANGELOG_URL = `${REPO_URL}/blob/main/CHANGELOG.md`;
+const CHANGELOG_URL = '/changelog';
 const RELEASES_URL = `${REPO_URL}/releases`;
 const SECURITY_POLICY_URL = `${REPO_URL}/blob/main/SECURITY.md`;
 
@@ -553,8 +553,6 @@ export default function Blog() {
                                 <div className="flex shrink-0 flex-wrap gap-3">
                                     <a
                                         href={CHANGELOG_URL}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
                                         className="mkt-btn mkt-btn-primary mkt-btn-md"
                                     >
                                         Read the changelog
@@ -593,8 +591,6 @@ export default function Blog() {
                                 <span className="mkt-chip">Unreleased</span>
                                 <a
                                     href={CHANGELOG_URL}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
                                     className="mkt-link !text-sm"
                                 >
                                     Full changelog

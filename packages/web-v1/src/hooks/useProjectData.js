@@ -78,7 +78,8 @@ export default function useProjectData(idOrName, timeRange) {
       setAllowedOrigins(projectData.allowed_origins ? projectData.allowed_origins.split(',').map(o => o.trim()) : []);
       setTargetUrl(projectData.target_url || '');
       setIsActive(projectData.is_active !== false);
-      setShareToken(projectData.share_token || '');
+      // Only show freshly issued snapshot credentials, never a legacy project UUID.
+      setShareToken('');
       if (projectData.timezone) setTimezone(projectData.timezone);
       if (projectData.notifications) setNotifications(projectData.notifications);
     } catch (err) {

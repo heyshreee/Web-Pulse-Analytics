@@ -105,7 +105,7 @@ describe('Marketing Site Smoke & Contract Tests', () => {
       '/features',
       'https://www.docs.webpulseanalytics.tech/',
       '/pricing',
-      'https://github.com/heyshreee/Web-Pulse-Analytics/blob/main/CHANGELOG.md',
+      '/changelog',
     ]);
     expect(docsNav.length).toBeGreaterThanOrEqual(6);
     expect(resolveActiveTo('/docs/api', '', null, [])).toBe('/docs/api');

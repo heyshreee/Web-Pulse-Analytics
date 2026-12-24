@@ -264,7 +264,6 @@ export default function Layout() {
         { path: '/dashboard/api-key', label: 'API Keys', icon: Key },
         ...(cloud ? [{ path: '/dashboard/billing', label: 'Billing', icon: CreditCard }] : []),
         ...(canManageBilling(deployment,user) ? [{ path: '/dashboard/admin', label: 'Administration', icon: Key }] : []),
-        { path: documentationUrl(), label: 'Help & Docs', icon: BookOpen },
     ];
 
     const formatUsagePercent = (used, limit) => {
@@ -607,6 +606,10 @@ export default function Layout() {
                             </>
                         )}
                     </div>}
+                    <a href={documentationUrl()} target="_blank" rel="noopener noreferrer"
+                        className="flex shrink-0 items-center gap-2 mt-2 px-2 h-8 text-xs text-[var(--wp-text-secondary)] hover:text-[var(--wp-text-primary)]">
+                        <BookOpen size={15} aria-hidden="true" /> Help &amp; Docs
+                    </a>
                 </aside>
             )}
 

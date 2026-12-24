@@ -5,7 +5,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useOutletContext, useNavigate, Link } from 'react-router-dom';
 import { Plus, ArrowUpRight, Loader2, Copy, X, Lock, AlertTriangle } from 'lucide-react';
 import { projectSlug, projectNameHint, nameHint } from '../utils/projectName';
-import { apiRequest, optionalMetric } from '../utils/api';
+import { apiRequest } from '../utils/api';
 import Modal from '../components/Modal';
 import ErrorBoundary from '../components/ErrorBoundary';
 import { useToast } from '../context/ToastContext';
@@ -82,7 +82,7 @@ export default function Dashboard() {
   const { community } = useDeployment();
   const { user, loadUser, usageStats, socket, setIsPageLoading } = useOutletContext();
   const [projects, setProjects] = useState([]);
-  const [stats, setStats] = useState(null);
+  const [displayRange, setDisplayRange] = useState(null);
   const [showModal, setShowModal] = useState(false);
   const [registerDomain, setRegisterDomain] = useState(false);
   const [loadError, setLoadError] = useState(null);
@@ -111,7 +111,8 @@ export default function Dashboard() {
   const [orgSummary, setOrgSummary] = useState(null);
   const [alphaFeatures, setAlphaFeatures] = useState([]);
   const [recentAuditLogs, setRecentAuditLogs] = useState([]);
-  const inFlightRef = useRef(false);
+  const requestRef = useRef(0);
+  const projectsRef = useRef(null);
   const overviewCacheRef = useRef(new Map());
   const loadUserRef = useRef(loadUser);
   useEffect(() => {
@@ -123,87 +124,80 @@ export default function Dashboard() {
     Number(usageStats?.limits?.dashboard_refresh_seconds || 60) * 1000
   );
 
-  const loadData = useCallback(async (showLoading = true) => {
-    if (inFlightRef.current) return;
-    inFlightRef.current = true;
+  const expanded = community || ['max', 'enterprise'].includes(
+    String(usageStats?.plan || user?.normalized_plan || '').toLowerCase()
+  );
 
-    const cached = overviewCacheRef.current.get(timeRange);
-    if (cached && showLoading) {
-      setDashboardStats(cached);
+  // Project membership and audit data don't depend on the selected chart range.
+  const loadProjects = useCallback(async () => {
+    const list = await apiRequest('/projects');
+    projectsRef.current = list;
+    setProjects(list);
+    if (expanded) {
+      apiRequest('/alpha/features').then(data => setAlphaFeatures(data.features || [])).catch(() => {});
+      apiRequest('/audit-logs?limit=5').then(data => setRecentAuditLogs(data.logs || [])).catch(() => {});
     }
-    if (showLoading && !cached) setLoading(true);
+  }, [expanded]);
+
+  const loadData = useCallback(async (refreshProjects = true) => {
+    const request = ++requestRef.current;
+    const cached = overviewCacheRef.current.get(timeRange);
+    setLoadError(null);
+    if (cached) {
+      setDashboardStats(cached);
+      setDisplayRange(timeRange);
+    }
+    if (!refreshProjects) setOrgSummary(null);
+    if (expanded) {
+      apiRequest(`/analytics/organization?range=${timeRange}`).then(org => {
+        if (request === requestRef.current) setOrgSummary(org);
+      }).catch(() => {});
+    }
     try {
-      const [projectsData, statsData] = await Promise.all([
-        apiRequest('/projects'),
-        apiRequest(`/analytics/overview?range=${timeRange}`).catch(optionalMetric)
+      const [overview] = await Promise.all([
+        apiRequest(`/analytics/overview?range=${timeRange}`),
+        refreshProjects || !projectsRef.current ? loadProjects() : null,
       ]);
-
-      if ((community || ['max', 'enterprise'].includes(String(usageStats?.plan || user?.normalized_plan || '').toLowerCase()))) {
-        Promise.all([
-          apiRequest(`/analytics/organization?range=${timeRange}`).catch(() => null),
-          apiRequest('/alpha/features').catch(() => null),
-          apiRequest('/audit-logs?limit=5').catch(() => null),
-        ]).then(([org, alpha, audit]) => {
-          if (org) setOrgSummary(org);
-          if (alpha?.features) setAlphaFeatures(alpha.features);
-          if (audit?.logs) setRecentAuditLogs(audit.logs);
-        }).catch(() => {});
-      }
-
-      setGlobeError(!statsData);
-      setLoadError(null);
-      setProjects(projectsData);
-
-      if (statsData) {
-        overviewCacheRef.current.set(timeRange, statsData);
-        setDashboardStats(statsData);
-      }
-
-      if (projectsData.length > 0) {
-        const statsPromises = projectsData.map(p =>
-          apiRequest(`/analytics/projects/${p.id}/overview`).catch(optionalMetric)
-        );
-        const allStats = await Promise.all(statsPromises);
-
-        const projectStats = projectsData.map((p, i) => ({
-          ...p,
-          views: allStats[i]?.current_month_views || 0,
-          sessions: allStats[i]?.sessionCount || 0,
-          storageUsed: allStats[i]?.storageUsed || 0,
-        }));
-
-        projectStats.sort((a, b) => b.views - a.views);
-        setStats(projectStats);
-      } else {
-        setStats([]);
-      }
+      if (request !== requestRef.current) return;
+      overviewCacheRef.current.set(timeRange, overview);
+      setDashboardStats(overview);
+      setDisplayRange(timeRange);
+      setGlobeError(false);
     } catch (err) {
-      setLoadError(err);
+      if (request === requestRef.current) {
+        setGlobeError(!cached);
+        setLoadError(err);
+      }
     } finally {
-      inFlightRef.current = false;
-      if (showLoading) {
+      if (request === requestRef.current) {
         setLoading(false);
         setIsPageLoading?.(false);
       }
     }
-  }, [timeRange, setIsPageLoading, community, usageStats?.plan, user?.normalized_plan]);
+  }, [timeRange, expanded, loadProjects, setIsPageLoading]);
 
   useEffect(() => {
-    if (!user?.id) return;
-    loadData();
+    projectsRef.current = null;
+    overviewCacheRef.current.clear();
+    setLoading(true);
+    return () => { requestRef.current++; };
+  }, [user?.id]);
+
+  useEffect(() => {
+    if (user?.id) loadData(false);
   }, [user?.id, loadData]);
 
   useEffect(() => {
     if (!user?.id) return;
     const interval = setInterval(() => {
       if (typeof document === 'undefined' || !document.hidden) {
-        loadData(false);
+        loadData();
       }
     }, refreshIntervalMs);
 
     const handleVisibilityChange = () => {
       if (typeof document !== 'undefined' && !document.hidden) {
-        loadData(false);
+        loadData();
       }
     };
     if (typeof document !== 'undefined') {
@@ -215,7 +209,7 @@ export default function Dashboard() {
       const handleVisitorUpdate = () => {
         if (document.hidden || Date.now() - lastRefresh < refreshIntervalMs) return;
         lastRefresh = Date.now();
-        loadData(false);
+        loadData();
       };
       const handleUsageUpdate = () => loadUserRef.current?.();
 
@@ -371,7 +365,6 @@ export default function Dashboard() {
     );
   }
 
-  const totalViewsUsed = stats?.reduce((acc, curr) => acc + (Number(curr.views) || 0), 0) || 0;
   const viewLimit = usageStats?.monthlyLimit;
   const ownedProjects = projects.filter(p => p.isOwner !== false);
   const quotaUsed = usageStats?.totalViews;
@@ -418,15 +411,15 @@ export default function Dashboard() {
   };
 
   const { realTimeVisitors = 0, trafficData = [], liveActivity = [] } = dashboardStats || {};
-  const totalSessionsCount = stats?.reduce((acc, curr) => acc + (Number(curr.sessions) || 0), 0) || Number(dashboardStats?.sessions) || totalViewsUsed || 0;
-  const rangeLabel = timeRange === 'realtime' ? 'Live' : timeRange;
+  const rangeLabel = displayRange === 'realtime' ? 'Live' : displayRange;
+  const switching = !loadError && displayRange !== timeRange;
   const customEvents = (dashboardStats?.eventsSummary || []).reduce(
     (sum, event) => sum + Number(event.occurrences), 0
   );
   const eventsCount = dashboardStats?.viewsTotal !== undefined
     ? Number(dashboardStats.viewsTotal) + customEvents
-    : totalViewsUsed;
-  const sessionsCount = dashboardStats?.sessions !== undefined ? Number(dashboardStats.sessions) || 0 : totalSessionsCount;
+    : '—';
+  const sessionsCount = dashboardStats?.sessions !== undefined ? Number(dashboardStats.sessions) || 0 : '—';
 
   return (
     <div className="space-y-3 font-sans">
@@ -437,7 +430,7 @@ export default function Dashboard() {
             <span>Global Insights</span>
           </h1>
           <p className="text-[11.5px] text-[var(--wp-text-muted)] mt-0.5">
-            Real-time visitor telemetry across connected domains.
+            <span role="status">{switching ? 'Updating traffic…' : 'Real-time visitor telemetry across connected domains.'}</span>
           </p>
         </div>
 
@@ -450,6 +443,7 @@ export default function Dashboard() {
                 <button
                   key={range}
                   type="button"
+                  aria-pressed={active}
                   onClick={() => setTimeRange(range)}
                   className={`h-6 px-2.5 rounded text-[11px] font-mono capitalize transition-colors ${
                     active
@@ -481,6 +475,7 @@ export default function Dashboard() {
       </div>
 
       {/* Disrupted Telemetry Notice */}
+
       {loadError && <ProjectLoadError error={loadError} onRetry={() => loadData()} />}
       {globeError && !loadError && (
         <div className="p-2.5 rounded-md border border-amber-500/30 bg-amber-500/5 text-amber-400 text-xs flex items-center justify-between">
@@ -743,7 +738,7 @@ export default function Dashboard() {
             <div className="flex items-center gap-2">
               <span className="wp-title-card">Traffic momentum</span>
               <span className="text-[10.5px] font-mono text-[var(--wp-text-muted)] px-1.5 py-0.5 rounded bg-[var(--wp-bg-subtle)] border border-[var(--wp-border-subtle)] uppercase">
-                {timeRange}
+                {rangeLabel}
               </span>
             </div>
             <div className="text-[11px] font-mono text-[var(--wp-text-muted)]">
@@ -785,7 +780,7 @@ export default function Dashboard() {
                       domain={[0, (dataMax) => Math.max(dataMax, 5)]}
                     />
                     <Tooltip content={<CustomTrafficTooltip />} />
-                    <Area
+                    <Area isAnimationActive={false}
                       type="monotone"
                       dataKey="views"
                       name="Events"

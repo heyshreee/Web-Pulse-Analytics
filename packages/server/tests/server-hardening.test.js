@@ -602,6 +602,30 @@ test('Socket.IO join_project permits owner and active project_members while reje
   assert.ok(!outsiderRes.joined.includes(`project_${PROJECT_ID}`));
 });
 
+test('legacy share URLs only allow an authenticated owner preview', async (t) => {
+  const db = createMemoryDb({ plan: 'pro' });
+  const project = db.tables.projects.find(p => p.id === PROJECT_ID);
+  project.share_token = 'abc12345-6789-4123-8abc-123456789abc';
+  project.archived_at = null;
+  project.is_public_shared = false;
+  const base = await startServer(t, db) + '/api/v1/projects';
+  const preview = base + '/share-preview/' + project.share_token;
+  assert.equal((await fetch(base + '/share/' + project.share_token)).status, 404);
+  assert.equal((await fetch(preview)).status, 401);
+  assert.equal((await fetch(preview, { headers: makeAuthHeaders(db, MEMBER_ID) })).status, 404);
+  const headers = makeAuthHeaders(db, OWNER_ID);
+  const result = await fetch(preview, { headers });
+  assert.equal(result.status, 200);
+  assert.match(result.headers.get('cache-control'), /no-store/);
+  const body = await result.json();
+  assert.equal(body.report.ownerPreview, true);
+  assert.equal(body.stats.trafficData.length, 7);
+  assert.deepEqual(body.project, { name: project.name });
+  assert.equal(db.tables.shared_reports.length, 0);
+  project.share_token = null;
+  assert.equal((await fetch(preview, { headers })).status, 404);
+});
+
 test('Project pin toggle, share token regeneration, and createProject origin checks work cleanly', async (t) => {
   const db = createMemoryDb({ plan: 'pro' });
   const baseUrl = await startServer(t, db);

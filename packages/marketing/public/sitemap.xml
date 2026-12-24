@@ -42,6 +42,10 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://www.webpulseanalytics.tech/changelog</loc>
+    <changefreq>weekly</changefreq>
+  </url>
+  <url>
     <loc>https://www.webpulseanalytics.tech/blog</loc>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
