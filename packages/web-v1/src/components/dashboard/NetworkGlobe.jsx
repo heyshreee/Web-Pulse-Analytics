@@ -1,5 +1,6 @@
+import { pickSignal, signalDetails, mergeDetails, tooltipPosition } from './globeSignals';
 import { globe } from '../globePalette';
-import React, { useRef, useEffect, useEffectEvent, useMemo, useState, useCallback } from 'react';
+import React, { useRef, useLayoutEffect, useEffect, useEffectEvent, useMemo, useState, useCallback } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { MapPin, RefreshCw, Loader2, Globe, Plus, Minus } from 'lucide-react';
@@ -151,8 +152,9 @@ const NetworkGlobe = ({
   const stateRef = useRef({});
   const [dotsReady, setDotsReady] = useState(false);
 
-  // Compact tooltip read from renderer raycast
-  const [tooltip, setTooltip] = useState(null);
+  const [anchor, setAnchor] = useState(null);
+  const tooltipRef = useRef(null);
+  const press = useRef(null);
 
   // Whether we're running on a constrained device
   const isLowPower = useMemo(
@@ -190,6 +192,8 @@ const NetworkGlobe = ({
       if (!clusters.has(key)) {
         clusters.set(key, {
           ...d,
+          ...signalDetails(d),
+          key,
           lat: Math.round(d.lat * CLUSTER) / CLUSTER,
           lng: Math.round(d.lng * CLUSTER) / CLUSTER,
           count: 0,
@@ -197,12 +201,10 @@ const NetworkGlobe = ({
         });
       }
       const c = clusters.get(key);
+      mergeDetails(c, signalDetails(d));
       c.count += 1;
       c.ids.push(d.id);
-      // Prefer most recent / non-empty location display
-      if (!d.location || d.location === 'Unknown Location') {
-        c.location = d.location || c.location;
-      } else if (!c.location || c.location === 'Unknown Location') {
+      if ((!c.location || c.location === 'Unknown Location') && d.location) {
         c.location = d.location;
       }
     });
@@ -283,12 +285,21 @@ const NetworkGlobe = ({
       clearTimeout(rotateResumeTimer);
     };
     const resumeRotate = () => {
+      clearTimeout(rotateResumeTimer);
       rotateResumeTimer = setTimeout(() => {
         controls.autoRotate = true;
       }, 2500);
     };
-    controls.addEventListener('start', pauseRotate);
-    controls.addEventListener('end', resumeRotate);
+    const startDrag = () => {
+      stateRef.current.dragging = true;
+      pauseRotate();
+    };
+    const endDrag = () => {
+      stateRef.current.dragging = false;
+      if (!stateRef.current.inspecting) resumeRotate();
+    };
+    controls.addEventListener('start', startDrag);
+    controls.addEventListener('end', endDrag);
 
     // --- Grid lines and matte globe surface ---
     const gridMat = new THREE.LineBasicMaterial({
@@ -441,6 +452,7 @@ const NetworkGlobe = ({
     // Resize handling
     // -------------------------------------------------------------
     const resize = () => {
+      setAnchor(null);
       const w = container.clientWidth || 1;
       const h = container.clientHeight || 1;
       camera.aspect = w / h;
@@ -575,7 +587,7 @@ const NetworkGlobe = ({
       raf = requestAnimationFrame(animate);
       if (document.hidden || !inView) return;
       const now = performance.now();
-      if (controls.autoRotate && now - last < (isLowPower ? 65 : 32)) return;
+      if ((controls.autoRotate || stateRef.current.inspecting) && now - last < (isLowPower ? 65 : 32)) return;
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       timer.update(now);
@@ -636,7 +648,8 @@ const NetworkGlobe = ({
       }
       if (partsUsed) s.arcPartsPts.attributes.position.needsUpdate = true;
 
-      controls.update();
+      // Freeze residual orbit damping too, so the signal stays under its tooltip.
+      if (!s.inspecting) controls.update();
       renderer.render(scene, camera);
     };
     animate();
@@ -647,8 +660,8 @@ const NetworkGlobe = ({
       cancelled = true;
       timer.dispose();
       clearTimeout(rotateResumeTimer);
-      controls.removeEventListener('start', pauseRotate);
-      controls.removeEventListener('end', resumeRotate);
+      controls.removeEventListener('start', startDrag);
+      controls.removeEventListener('end', endDrag);
       controls.dispose();
       renderer.domElement.removeEventListener('wheel', blockWheel);
       ro.disconnect();
@@ -708,58 +721,67 @@ const NetworkGlobe = ({
   // -------------------------------------------------------------------------
   // Hover / click picking
   // -------------------------------------------------------------------------
-  const handlePointerMove = useCallback((e) => {
-    const container = containerRef.current;
-    const s = stateRef.current;
-    if (!container || !s || !s.nodesInst.count) {
-      setTooltip(null);
+  const hovered = anchor && !loading && !error
+    ? prepared.nodes.slice(0, isLowPower ? 24 : 48).find(node => node.key === anchor.key)
+    : null;
+
+  useLayoutEffect(() => {
+    if (!anchor) return;
+    if (!hovered) {
+      setAnchor(null);
       return;
     }
-    const rect = container.getBoundingClientRect();
-    const pointer = new THREE.Vector2(
-      ((e.clientX - rect.left) / rect.width) * 2 - 1,
-      -((e.clientY - rect.top) / rect.height) * 2 + 1
-    );
-    const raycaster = new THREE.Raycaster();
-    raycaster.setFromCamera(pointer, s.camera);
-    const hits = raycaster.intersectObject(s.nodesInst);
-    if (hits.length > 0) {
-      const idx = hits[0].instanceId;
-      const nodes = s.prepared?.nodes || [];
-      if (idx != null && idx < nodes.length) {
-        const n = nodes[idx];
-        setTooltip({ left: e.clientX - rect.left, top: e.clientY - rect.top, node: n });
-        container.style.cursor = 'pointer';
-        return;
-      }
-    }
-    setTooltip(null);
-    container.style.cursor = 'grab';
-  }, []);
+    const panel = containerRef.current.getBoundingClientRect();
+    const box = tooltipRef.current;
+    const pos = tooltipPosition(anchor, panel, box.getBoundingClientRect());
+    box.style.left = pos.left + 'px';
+    box.style.top = pos.top + 'px';
+  }, [anchor, hovered]);
 
-  const handlePointerLeave = useCallback(() => setTooltip(null), []);
-  const handleClick = useCallback((e) => {
-    const container = containerRef.current;
+  useEffect(() => {
     const s = stateRef.current;
-    if (!container || !s) return;
-    const rect = container.getBoundingClientRect();
-    const pointer = new THREE.Vector2(
-      ((e.clientX - rect.left) / rect.width) * 2 - 1,
-      -((e.clientY - rect.top) / rect.height) * 2 + 1
-    );
-    const raycaster = new THREE.Raycaster();
-    raycaster.setFromCamera(pointer, s.camera);
-    const hits = raycaster.intersectObject(s.nodesInst);
-    if (hits.length > 0) {
-      const idx = hits[0].instanceId;
-      const nodes = s.prepared?.nodes || [];
-      if (idx != null && idx < nodes.length) {
-        onSelectLocation?.(nodes[idx]);
-      }
+    if (!anchor || !s.controls) return;
+    s.inspecting = true;
+    s.pauseRotate();
+    const escape = event => {
+      if (event.key === 'Escape') setAnchor(null);
+    };
+    window.addEventListener('keydown', escape);
+    return () => {
+      window.removeEventListener('keydown', escape);
+      s.inspecting = false;
+      if (!s.dragging) s.resumeRotate();
+    };
+  }, [anchor]);
+
+  const pick = e => {
+    if (loading || error) return null;
+    const rect = containerRef.current.getBoundingClientRect();
+    return pickSignal(stateRef.current, e.clientX - rect.left, e.clientY - rect.top, rect.width, rect.height);
+  };
+
+  const handlePointerMove = e => {
+    if (e.buttons || e.pointerType === 'touch') {
+      const start = press.current;
+      if (start && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 4) start.dragged = true;
+      return;
     }
-  }, [onSelectLocation]);
+    const hit = pick(e);
+    if (!hit) {
+      if (anchor) setAnchor(null);
+    } else if (anchor?.key !== hit.node.key || anchor.left !== hit.left || anchor.top !== hit.top) {
+      setAnchor({ key: hit.node.key, left: hit.left, top: hit.top });
+    }
+  };
+
+  const handleClick = e => {
+    if (press.current?.dragged) return;
+    const hit = pick(e);
+    if (hit) onSelectLocation?.(hit.node);
+  };
 
   const handleZoom = useCallback((dir) => {
+    setAnchor(null);
     const s = stateRef.current;
     if (!s || !s.controls) return;
     const cam = s.camera;
@@ -781,14 +803,20 @@ const NetworkGlobe = ({
   // Render
   // -------------------------------------------------------------------------
   return (
-    <div
-      className="relative w-full h-full overflow-hidden"
-      style={{ cursor: 'grab' }}
-      onPointerMove={handlePointerMove}
-      onPointerLeave={handlePointerLeave}
-      onClick={handleClick}
-    >
-      <div ref={containerRef} className="absolute inset-0" />
+    <div className="relative w-full h-full overflow-hidden">
+      <div
+        ref={containerRef}
+        className="absolute inset-0"
+        style={{ cursor: hovered ? 'pointer' : 'grab' }}
+        onPointerDown={e => {
+          press.current = { x: e.clientX, y: e.clientY };
+          setAnchor(null);
+        }}
+        onPointerMove={handlePointerMove}
+        onPointerLeave={() => setAnchor(null)}
+        onPointerCancel={() => setAnchor(null)}
+        onClick={handleClick}
+      />
 
       {/* Zoom controls */}
       <div className="absolute top-3 right-3 z-20 flex flex-col gap-1.5">
@@ -841,41 +869,34 @@ const NetworkGlobe = ({
       )}
 
       {/* Compact hover tooltip */}
-      {tooltip && !loading && (
+      {hovered && (
         <div
-          className="absolute z-30 pointer-events-none will-change-transform"
-          style={{
-            left: tooltip.left,
-            top: tooltip.top,
-            transform: 'translate(-50%, calc(-100% - 12px))',
-          }}
+          ref={tooltipRef}
+          role="tooltip"
+          className="absolute z-30 pointer-events-none w-[208px] max-w-[calc(100%-16px)]"
         >
-          <div className="wp-panel bg-[var(--wp-bg-surface)] border border-[var(--wp-border-default)] rounded p-2.5 min-w-[180px] font-sans">
+          <div className="wp-panel bg-[var(--wp-bg-surface)] border border-[var(--wp-border-default)] rounded p-2.5 font-sans">
             <div className="flex items-center gap-1.5 mb-1.5 text-xs font-medium text-[var(--wp-text-primary)] truncate">
               <MapPin className="h-3 w-3 shrink-0" color={isDark ? globe.highlight : globe.accent} />
-              <span className="truncate">{tooltip.node.location || 'Unknown Location'}</span>
+              <span className="truncate">{hovered.location || 'Unknown Location'}</span>
             </div>
             <div className="space-y-1 text-[11px] font-mono">
               <div className="flex items-center justify-between text-[var(--wp-text-secondary)]">
-                <span>Active pulses</span>
-                <span className="text-[var(--wp-text-primary)] font-medium tabular-nums">{tooltip.node.count}</span>
+                <span>Signals</span>
+                <span className="text-[var(--wp-text-primary)] font-medium tabular-nums">{hovered.count}</span>
               </div>
-              {tooltip.node.path && (
+              {hovered.path && (
                 <div className="flex items-center justify-between text-[var(--wp-text-muted)]">
                   <span>Route</span>
-                  <span className="truncate max-w-[110px] text-[var(--wp-text-secondary)]">{tooltip.node.path}</span>
+                  <span className="truncate max-w-[110px] text-[var(--wp-text-secondary)]">{hovered.path}</span>
                 </div>
               )}
-              {tooltip.node.device && (
+              {hovered.device && (
                 <div className="flex items-center justify-between text-[var(--wp-text-muted)]">
                   <span>Device</span>
-                  <span className="capitalize text-[var(--wp-text-secondary)]">{tooltip.node.device}</span>
+                  <span className="truncate max-w-[110px] capitalize text-[var(--wp-text-secondary)]">{hovered.device}</span>
                 </div>
               )}
-              <div className="flex items-center gap-1.5 pt-1 text-[10.5px] text-emerald-400">
-                <span className="wp-live-dot" />
-                <span>Active now</span>
-              </div>
             </div>
           </div>
         </div>
