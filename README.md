@@ -29,21 +29,25 @@
 
 ## 1. Introduction
 
-WebPulse Analytics is an open-source, privacy-first web analytics platform organized as a unified **npm workspaces** monorepo (`packages/*` and `shared/*`). It separates public marketing, stable production analytics (**V1**), opt-in beta observability (**V2**), a zero-dependency browser collector (**`@webpulse/tracker`**), shared contracts (**`@webpulse/{types,constants,utilities}`**), and a persistent Express 5 + Socket.IO API (**`@webpulse/server`**) backed by Supabase PostgreSQL.
+WebPulse Analytics **v1.0.0** is the first stable release. Use the V1 dashboard to explore live traffic, visitor geography and events. A dependency-free browser tracker sends telemetry to an Express and Socket.IO API backed by PostgreSQL through Supabase.
+
+[Release notes](CHANGELOG.md#100---2026-12-24) · [Download v1.0.0](https://github.com/heyshreee/Web-Pulse-Analytics/releases/tag/v1.0.0) · [Install Community](docs/self-host-mode.md)
+
+The release includes separate archives for the V1 dashboard, marketing site and tracker. For a complete self-hosted installation, use the tagged source and follow the Community guide.
 
 ---
 
 ## 2. Product Overview
 
-WebPulse keeps stable customer operations isolated from experimental analytics while sharing one backend API, database, and entitlement model:
+The nine npm workspaces include six application packages and three shared packages.
 
-- **Marketing Site (`packages/marketing`):** Public **Editorial Noir** landing page, pricing, interactive documentation, blog, legal policies, and portal redirects (`/login` → V1, `/beta/*` → V2).
-- **Stable V1 Console (`packages/web-v1`):** Default production customer dashboard following the stark monochrome **v0 Playground Studio** design system ([DESIGN.md](DESIGN.md)), including projects, installation verification, Razorpay billing, share links, API keys, and session management.
-- **Beta V2 Observatory (`packages/web-v2`):** Opt-in Beta dashboard (gated by `v2_beta` entitlement on `Pro`, `Max`, and `Enterprise`) adding dedicated views for visitors, sessions, pages, custom events, sources, 3D Three.js geography, live Socket.IO streams, alerts, and integrations.
-- **Backend API & Realtime Server (`packages/server`):** Long-lived Node.js 22 service handling authentication, cross-subdomain `HttpOnly` SSO (`COOKIE_DOMAIN`), tracking ingestion, geo/UA enrichment, atomic quota checks, webhooks, PDF receipts, and Socket.IO broadcasts.
-- **Tracker SDK (`packages/tracker`):** Standalone browser SDK (`dist/tracker.min.js`, `~8.4 KB` minified) plus XSS-safe server rendering (`renderTrackerScript`).
+- **Marketing site** (`packages/marketing`) hosts the public website, pricing and documentation.
+- **V1 dashboard** (`packages/web-v1`) manages projects, installation verification, shared reports, API keys and sessions.
+- **Status page and worker** (`packages/status-web` and `packages/status-worker`) provide uptime monitoring, incident history and alerts.
+- **Backend API** (`packages/server`) handles authentication, event ingestion, quota checks, webhooks and real-time updates.
+- **Tracker SDK** (`packages/tracker`) supports explicit `trk_` Site IDs and automatic origin matching with `data-site="auto"`. See the [installation examples](packages/tracker/README.md).
 
-Screenshot capture conventions (`dashboard-v1.png`, `dashboard-v2.png`, `visitor-globe.png`) are documented in [docs/images/README.md](docs/images/README.md).
+Screenshot capture conventions (`dashboard-v1.png`, `visitor-globe.png`) are documented in [docs/images/README.md](docs/images/README.md).
 
 ---
 
@@ -58,8 +62,8 @@ Screenshot capture conventions (`dashboard-v1.png`, `dashboard-v2.png`, `visitor
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
 | **Nano** | `₹0` / `$0` | `10,000` | `1` | `3` | `1` | `7d` | `60s` | V1 Stable |
 | **Lite** | `₹199` / `$2.49` | `100,000` | `3` | `10` | `3` | `30d` | `30s` | V1 Stable, Globe, Exports |
-| **Pro** | `₹699` / `$8.99` | `1,000,000` | `10` | `10` | `3` | `90d` | `5s` | V1 + **V2 Beta**, Live Logs, Webhooks |
-| **Max** | `₹1,999` / `$24.99` | `2,000,000` | `25` | `50` | `25` | `365d` | `5s` | V1 + **V2 Beta & Alpha**, Org Analytics, Audit Logs |
+| **Pro** | `₹699` / `$8.99` | `1,000,000` | `10` | `10` | `3` | `90d` | `5s` | V1, Live Logs, Webhooks |
+| **Max** | `₹1,999` / `$24.99` | `2,000,000` | `25` | `50` | `25` | `365d` | `5s` | V1, Org Analytics, Audit Logs |
 | **Enterprise** | `Custom` | `Negotiated` | `Custom` | `Custom` | `Custom` | `Custom` | `1s` | Dedicated SLA & Custom Controls |
 
 See [docs/architecture/plans.md](docs/architecture/plans.md) for full rate-limit and feature matrices.
@@ -73,12 +77,10 @@ flowchart LR
     Site["Tracked Visitor Browser"] -->|"GET /api/v1/track/script.js or cdn.webpulseanalytics.tech/tracker.js"| SDK["@webpulse/tracker<br/>(Zero-Dep Browser SDK)"]
     Site -->|"POST /api/v1/track/events<br/>(fetch keepalive / sendBeacon)"| API["@webpulse/server<br/>(Express 5 + Socket.IO :3000)"]
 
-    Marketing["Marketing Site<br/>packages/marketing (:5174)"] -->|"Portals: /login, /beta/*"| V1
+    Marketing["Marketing Site<br/>packages/marketing (:5174)"] -->|"/login"| V1
     V1["Stable V1 Console<br/>packages/web-v1 (:5173)"] <-->|"REST /api/v1/* + Socket.IO WS"| API
-    V2["Beta V2 Observatory<br/>packages/web-v2 (:5175)"] <-->|"REST /api/v1/* + Socket.IO WS"| API
 
     Shared["shared/*<br/>(@webpulse/types, constants, utilities)"] -.-> V1
-    Shared -.-> V2
     Shared -.-> Marketing
     Shared -.-> API
     SDK -.->|"renderTrackerScript()"| API
@@ -94,7 +96,8 @@ flowchart LR
 Web-Pulse-Analytics/
 ├── packages/
 │   ├── web-v1/               # webpulse-v1: Stable V1 production dashboard (:5173)
-│   ├── web-v2/               # webpulse-v2: Beta V2 observatory dashboard (:5175)
+│   ├── status-web/           # Public service status and incident history
+│   ├── status-worker/        # Uptime checks and notification delivery
 │   ├── marketing/            # webpulse-marketing: Public website & docs (:5174)
 │   ├── server/               # @webpulse/server: Express 5 + Socket.IO API (:3000) & Dockerfile
 │   └── tracker/              # @webpulse/tracker: Standalone browser SDK & server renderer
@@ -138,7 +141,7 @@ Web-Pulse-Analytics/
 | **Frontend SPAs** | React `19.2`, Vite `7.3`, React Router `7.12`, Tailwind CSS `3.4`, Lucide React, Recharts `3.6`, Three.js `0.183`, Leaflet `1.9`, `socket.io-client` `4.8`, `@react-oauth/google` |
 | **Tracker SDK** | Pure ES browser SDK built via `esbuild` (`@webpulse/tracker`, zero runtime dependencies) |
 | **Shared Layer** | ESM + TypeScript declarations (`@webpulse/types`, `@webpulse/constants`, `@webpulse/utilities`) |
-| **Backend API** | Node.js `22 LTS` (`>=20`), Express `5.2`, Socket.IO `4.8`, Helmet `8.1`, `express-rate-limit` `8.2`, `jsonwebtoken`, `bcryptjs`, `geoip-lite`, `ua-parser-js`, `pdfkit`, Razorpay, Resend, Cloudinary |
+| **Backend API** | Node.js `>=24`, Express `5.2`, Socket.IO `4.8`, Helmet `8.1`, `express-rate-limit` `8.2`, `jsonwebtoken`, `bcryptjs`, `geoip-lite`, `ua-parser-js`, `pdfkit`, Razorpay, Resend, Cloudinary |
 | **Database** | Supabase PostgreSQL `17`, Row Level Security (`RLS`), versioned SQL RPCs |
 | **QA & Security** | Node native test runner (`node --test`), Vitest `5.1`, ESLint `9.39`, CodeQL, Gitleaks, Dependency Review, Docker |
 
@@ -150,12 +153,12 @@ Choose [self-hosted Community](docs/self-host-mode.md) for a private database an
 
 [Check Cloud and Community locally and on deployed hosts](docs/manual-testing.md).
 
-1. **Install prerequisites:** Node.js `>=20.0.0` (Node `22 LTS` recommended) and npm `>=10.0.0`.
+1. Install Node.js `>=24.0.0` and npm `>=10.0.0` as specified in [package.json](package.json).
 2. **Clone and install all workspaces from root:**
    ```bash
-   git clone https://github.com/heyshreee/Web-Pulse-Analytics.git
+   git clone --branch v1.0.0 https://github.com/heyshreee/Web-Pulse-Analytics.git
    cd Web-Pulse-Analytics
-   npm install
+   npm ci
    ```
 3. **Verify templates & build `@webpulse/tracker`:**
    ```bash
@@ -179,7 +182,6 @@ Launch any workspace from the repository root:
 npm run dev:server      # Express 5 + Socket.IO API -> http://localhost:3000
 npm run dev:v1          # Stable V1 Dashboard     -> http://localhost:5173
 npm run dev:marketing   # Marketing Website       -> http://localhost:5174
-npm run dev:v2          # Beta V2 Observatory     -> http://localhost:5175
 ```
 
 Embed `@webpulse/tracker` on any site:
@@ -197,7 +199,7 @@ Verify a running backend with `node scripts/health-check.js --url=http://localho
 ## 9. Environment Configuration
 
 - Root [`.env.example`](.env.example) distinguishes server settings and browser-visible `VITE_*` variables.
-- Package-level templates live in `packages/{server,web-v1,web-v2,marketing}/.env.example`.
+- Package-level templates live in `packages/{server,web-v1,marketing}/.env.example`.
 - Validate active environments safely without printing values:
   ```bash
   node scripts/check-env.js --mode=env --target=all
@@ -223,7 +225,6 @@ npm --workspace=@webpulse/constants test
 npm --workspace=@webpulse/utilities test
 npm run test:server   # runs node --test --test-concurrency=1 tests/*.test.js
 npm run test:v1       # Vitest suite in packages/web-v1
-npm run test:v2       # Vitest suite in packages/web-v2
 npm --workspace=webpulse-marketing test
 npm run lint
 npm run typecheck
@@ -259,7 +260,7 @@ docker compose up -d --build server
 # Backend + local @webpulse/tracker CDN simulator (http://localhost:8080/tracker.min.js)
 docker compose --profile cdn up -d --build
 
-# Full local stack (server + tracker-cdn + web-v1 + web-v2 + marketing)
+# Full local stack (server + tracker-cdn + web-v1 + marketing)
 docker compose --profile full up -d --build
 ```
 
@@ -292,14 +293,13 @@ Licensed under the **MIT License**. See [LICENSE](LICENSE) for full terms.
 
 ## 16. Project Status & Production Domains
 
-**Active Version:** `1.0.0` ([`VERSION`](VERSION)) · **Active Git Branches:** `main` (production) and `development` (integration); `beta` pre-configured in CI for V2 isolation.
+**Stable release** [v1.0.0](https://github.com/heyshreee/Web-Pulse-Analytics/releases/tag/v1.0.0) · **Release branch** `main` · **Integration branch** `development`
 
 | Surface | Package | Production Domain | Local Dev URL | Deployment Target |
 | :--- | :--- | :--- | :--- | :--- |
-| **Marketing Site** | `packages/marketing` (`webpulse-marketing`) | `https://webpulseanalytics.tech` | `http://localhost:5174` | Vercel (`web-pulse-analytics-marketting`) |
-| **Stable V1 Console** | `packages/web-v1` (`webpulse-v1`) | `https://app.webpulseanalytics.tech` | `http://localhost:5173` | Vercel (`web-pulse-analytics`) |
-| **Beta V2 Observatory** | `packages/web-v2` (`webpulse-v2`) | `https://beta.webpulseanalytics.tech` | `http://localhost:5175` | Vercel (`web-pulse-analytics-beta`) |
-| **Backend API & WS** | `packages/server` (`@webpulse/server`) | `https://api.webpulseanalytics.tech` | `http://localhost:3000` | Persistent Node 22 Host / Docker |
+| **Marketing Site** | `packages/marketing` (`webpulse-marketing`) | `https://webpulseanalytics.tech` | `http://localhost:5174` | Vercel (`webpulse-site`) |
+| **Stable V1 Console** | `packages/web-v1` (`webpulse-v1`) | `https://app.webpulseanalytics.tech` | `http://localhost:5173` | Vercel (`webpulse-v1`) |
+| **Backend API & WS** | `packages/server` (`@webpulse/server`) | `https://api.webpulseanalytics.tech` | `http://localhost:3000` | Node.js 24 / Docker |
 | **Tracker CDN** | `packages/tracker` (`@webpulse/tracker`) | `https://cdn.webpulseanalytics.tech/tracker.js` | Docker `--profile cdn` (`:8080`) | Static Edge CDN |
 
 ### Documentation Directory
