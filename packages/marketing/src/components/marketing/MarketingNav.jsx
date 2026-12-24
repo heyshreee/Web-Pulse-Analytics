@@ -2,7 +2,8 @@ import { documentationUrl } from '@webpulse/utilities';
 import DeployMenu from './DeployMenu';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Menu, X } from 'lucide-react';
+import { REPO_URL } from './MarketingFooter';
+import { Github, Menu, X } from 'lucide-react';
 import Logo from '../Logo';
 import { MARKETING_LINKS } from '../../data/marketingNav';
 import { getCanonicalAppUrl } from '../../utils/urls';
@@ -11,6 +12,20 @@ import { getCanonicalAppUrl } from '../../utils/urls';
  * Primary Editorial Noir top navigation bar.
  * Sticky, keyboard-accessible, preserves V1 login/register links.
  */
+function ProjectLinks() {
+  return (
+    <>
+      <a href="https://status.webpulseanalytics.tech/" className="mkt-navlink flex h-8 items-center gap-2 text-[13px]">
+        <span className="mkt-live-dot platform-pulse" aria-hidden="true" />Status
+      </a>
+      <a href={REPO_URL} target="_blank" rel="noopener noreferrer" aria-label="WebPulse on GitHub"
+        className="mkt-navlink inline-flex size-8 items-center justify-center">
+        <Github size={18} aria-hidden="true" />
+      </a>
+    </>
+  );
+}
+
 export default function MarketingNav() {
   const { pathname } = useLocation();
   const v1Url = getCanonicalAppUrl('v1');
@@ -64,7 +79,8 @@ export default function MarketingNav() {
           )}
         </nav>
 
-        <div className="hidden items-center gap-3 lg:flex">
+        <div className="hidden items-center gap-2 lg:flex">
+          <ProjectLinks />
           <a href={`${v1Url}/login`} className="mkt-btn mkt-btn-ghost mkt-btn-sm">
             Sign in
           </a>
@@ -114,7 +130,8 @@ export default function MarketingNav() {
               <a href={`${v1Url}/register`} className="mkt-btn mkt-btn-primary mkt-btn-lg w-full text-center">
                 Start free
               </a>
-              <div className="grid">
+              <div className="flex items-center justify-between gap-3">
+                <ProjectLinks />
                 <a href={`${v1Url}/login`} className="mkt-btn mkt-btn-secondary mkt-btn-md text-center">
                   Sign in
                 </a>

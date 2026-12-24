@@ -3,7 +3,7 @@ import { renderTrackerScript, isValidTrackingId } from '@webpulse/tracker';
 import { classifyHit } from '../utils/classifyHit.js';
 import { isSafeApiKey } from '@webpulse/utilities';
 import supabase from '../config/supabase.js';
-import { getHighAccuracyGeo } from '../services/geo.service.js';
+import { getDashboardCoordinates, getHighAccuracyGeo } from '../services/geo.service.js';
 import { UAParser } from 'ua-parser-js';
 import { isUuid } from '../utils/uuid.js';
 import { resolveAuthorizedProject } from '../utils/projectAuth.js';
@@ -435,21 +435,18 @@ export const getDashboardStats = asyncHandler(async (req, res) => {
         return q;
     };
 
-    const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000).toISOString();
-    const { count: realTimeVisitors } = await scope('visitors', '*', { count: 'exact', head: true })
-        .eq('is_active', true)
-        .gte('last_seen', fiveMinutesAgo);
-
-    const days = range === '24h' ? 1 : range === '7d' ? 7 : range === '90d' ? 90 : 30;
-    const startDate = new Date();
-    if (range === '24h') {
-        startDate.setHours(startDate.getHours() - 24);
-    } else {
-        startDate.setDate(startDate.getDate() - (days - 1));
-    }
-    const startDateStr = startDate.toISOString();
-    const spanMs = days * 24 * 60 * 60 * 1000;
-    const prevStartStr = new Date(startDate.getTime() - spanMs).toISOString();
+    const now = Date.now();
+    const fiveMinutesAgo = new Date(now - 5 * 60000).toISOString();
+    const thirtyMinutesAgo = new Date(now - 30 * 60000).toISOString();
+    const live = range === 'realtime';
+    const hourly = range === '24h';
+    const buckets = live ? 30 : hourly ? 24 : range === '7d' ? 7 : range === '90d' ? 90 : 30;
+    const step = live ? 60000 : hourly ? 3600000 : 86400000;
+    const spanMs = buckets * step;
+    const start = Math.floor(now / step) * step - spanMs + step;
+    const startDateStr = new Date(start).toISOString();
+    const prevStartStr = new Date(start - spanMs).toISOString();
+    const activityLimit = Math.min(parseInt(req.query.limit) || 20, 100);
 
     const computeSessionTotals = (rows) => {
         const byVisitor = new Map();
@@ -478,52 +475,35 @@ export const getDashboardStats = asyncHandler(async (req, res) => {
         };
     };
 
-    const [curSessRes, prevSessRes] = await Promise.all([
-        scope('page_views', 'visitor_id, created_at').gte('created_at', startDateStr).limit(50000),
-        scope('page_views', 'visitor_id, created_at').gte('created_at', prevStartStr).lt('created_at', startDateStr).limit(50000)
+    // Reuse the same scoped rows for the chart, session totals and page rankings.
+    // Independent reads share one round trip instead of blocking one another.
+    const [
+        { count: realTimeVisitors }, { data: dailyViews }, { data: prevDailyViews, count: prevViews },
+        { data: devices }, { data: recentActivity }, { data: recentViews },
+        { data: visitorsList }, { data: userProjects }
+    ] = await Promise.all([
+        scope('visitors', '*', { count: 'exact', head: true }).eq('is_active', true).gte('last_seen', fiveMinutesAgo),
+        scope('page_views', 'created_at, visitor_id, session_id, page_url, title').gte('created_at', startDateStr).limit(50000),
+        scope('page_views', 'created_at, visitor_id', { count: 'exact' })
+            .gte('created_at', prevStartStr).lt('created_at', startDateStr).limit(50000),
+        scope('visitors', 'device_type, browser, os, country, referrer').gte('last_seen', startDateStr).limit(50000),
+        scope('page_views', 'id, page_url, title, created_at, visitors(ip_address, device_type, browser, os, city, country)')
+            .gte('created_at', startDateStr).order('created_at', { ascending: false }).limit(activityLimit),
+        scope('page_views', 'created_at').gte('created_at', thirtyMinutesAgo).limit(50000),
+        scope('visitors', '*').gte('last_seen', startDateStr).order('last_seen', { ascending: false }).limit(50),
+        selected ? { data: [selected] } : supabase.from('projects').select('id').eq('user_id', userId)
     ]);
-    const curSessRows = curSessRes.data || [];
-    const prevRows = prevSessRes.data || [];
-
-    const { sessions, bounceRate, avgSessionDuration } = computeSessionTotals(curSessRows || []);
-    const prevTotals = computeSessionTotals(prevRows || []);
-
-    const { count: prevViews } = await scope('page_views', '*', { count: 'exact', head: true })
-        .gte('created_at', prevStartStr)
-        .lt('created_at', startDateStr);
-
-    const { data: dailyViews } = await scope('page_views', 'created_at, visitor_id, session_id')
-        .gte('created_at', startDateStr)
-        .limit(50000);
-
-    const { data: prevDailyViews } = await scope('page_views', 'created_at')
-        .gte('created_at', prevStartStr)
-        .lt('created_at', startDateStr)
-        .limit(50000);
-
-    // PostgREST may return offsets other than UTC. Match the UTC chart keys.
-    const bucketKey = (timestamp) => {
+    const { sessions, bounceRate, avgSessionDuration } = computeSessionTotals(dailyViews || []);
+    const prevTotals = computeSessionTotals(prevDailyViews || []);
+    const bucketKey = timestamp => {
         const iso = new Date(timestamp).toISOString();
-        return range === '24h' ? iso.slice(0, 13) + ':00:00.000Z' : iso.split('T')[0];
+        if (live) return iso.slice(0, 16) + ':00.000Z';
+        return hourly ? iso.slice(0, 13) + ':00:00.000Z' : iso.slice(0, 10);
     };
-    const bucketLabel = (iso) => (range === '24h'
+    const bucketLabel = iso => live || hourly
         ? new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-        : new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }));
-
-    const trafficKeys = [];
-    if (range === '24h') {
-        for (let i = 23; i >= 0; i--) {
-            const d = new Date();
-            d.setHours(d.getHours() - i);
-            trafficKeys.push(d.toISOString().slice(0, 13) + ':00:00.000Z');
-        }
-    } else {
-        for (let i = days - 1; i >= 0; i--) {
-            const d = new Date();
-            d.setDate(d.getDate() - i);
-            trafficKeys.push(d.toISOString().split('T')[0]);
-        }
-    }
+        : new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    const trafficKeys = Array.from({ length: buckets }, (_, index) => bucketKey(start + index * step));
 
     const trafficBuckets = trafficKeys.map(key => ({
         key,
@@ -565,13 +545,9 @@ export const getDashboardStats = asyncHandler(async (req, res) => {
         compare: b.compare
     }));
 
-    const { data: sources } = await scope('visitors', 'referrer')
-        .gte('last_seen', startDateStr)
-        .limit(50000);
-
     const sourceMap = {};
-    sources?.forEach(s => {
-        const ref = s.referrer ? new URL(s.referrer).hostname : 'Direct';
+    devices?.forEach(s => {
+        const ref = URL.canParse(s.referrer) ? new URL(s.referrer).hostname : 'Direct';
         sourceMap[ref] = (sourceMap[ref] || 0) + 1;
     });
 
@@ -580,12 +556,6 @@ export const getDashboardStats = asyncHandler(async (req, res) => {
         .sort((a, b) => b.value - a.value)
         .slice(0, 5)
         .map((s, i) => ({ ...s, color: ['#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6'][i] || '#CBD5E1' }));
-
-    const activityLimit = Math.min(parseInt(req.query.limit) || 20, 100);
-    const { data: recentActivity } = await scope('page_views', '*, visitors(ip_address, device_type, browser, os, city, country)')
-        .gte('created_at', startDateStr)
-        .order('created_at', { ascending: false })
-        .limit(activityLimit);
 
     const allowGlobe = !env.cloudMode || policyFor(req.user).features.globe_analyze;
     const liveActivity = await Promise.all((recentActivity || []).map(async v => {
@@ -607,7 +577,7 @@ export const getDashboardStats = asyncHandler(async (req, res) => {
         let lat = null;
         let lng = null;
         if (allowGlobe && visitor.ip_address) {
-            const geo = await getHighAccuracyGeo(visitor.ip_address);
+            const geo = await getDashboardCoordinates(visitor.ip_address);
             lat = geo.lat;
             lng = geo.lng;
         }
@@ -633,11 +603,6 @@ export const getDashboardStats = asyncHandler(async (req, res) => {
         };
     }));
 
-    const thirtyMinutesAgo = new Date(Date.now() - 30 * 60 * 1000).toISOString();
-    const { data: recentViews } = await scope('page_views', 'created_at')
-        .gte('created_at', thirtyMinutesAgo)
-        .limit(50000);
-
     const sparklineMap = {};
     for (let i = 29; i >= 0; i--) {
         const d = new Date();
@@ -654,10 +619,6 @@ export const getDashboardStats = asyncHandler(async (req, res) => {
     });
 
     const sparkline = Object.keys(sparklineMap).map(key => ({ name: key, value: sparklineMap[key] }));
-
-    const { data: devices } = await scope('visitors', 'device_type, browser, os, country')
-        .gte('last_seen', startDateStr)
-        .limit(50000);
 
     const deviceMap = {};
     const browserMap = {};
@@ -693,13 +654,9 @@ export const getDashboardStats = asyncHandler(async (req, res) => {
         .sort((a, b) => b.value - a.value)
         .slice(0, 10);
 
-    const { data: pages } = await scope('page_views', 'page_url, title, visitor_id, session_id')
-        .gte('created_at', startDateStr)
-        .limit(50000);
-
     const pageMap = {};
     const uniqueVisitorIds = new Set();
-    pages?.forEach(p => {
+    dailyViews?.forEach(p => {
         if (p.visitor_id) uniqueVisitorIds.add(p.visitor_id);
         let path = '/';
         try {
@@ -733,8 +690,6 @@ export const getDashboardStats = asyncHandler(async (req, res) => {
     const uniqueVisitors = uniqueVisitorIds.size;
     const viewsTotal = trafficData.reduce((acc, d) => acc + d.views, 0);
 
-    const { data: userProjects } = selected ? { data: [selected] } :
-        await supabase.from('projects').select('id').eq('user_id', userId);
     const projectIds = (userProjects || []).map(p => p.id);
 
     let eventsSummary = [];
@@ -771,11 +726,6 @@ export const getDashboardStats = asyncHandler(async (req, res) => {
 
         sessionsList = sessionsRes.data || [];
     }
-
-    const { data: visitorsList } = await scope('visitors', '*')
-        .gte('last_seen', startDateStr)
-        .order('last_seen', { ascending: false })
-        .limit(50);
 
     const sanitizedVisitorsList = (visitorsList || []).map(({ ip_address: _omittedIp, ...rest }) => rest);
 

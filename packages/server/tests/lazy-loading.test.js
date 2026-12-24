@@ -7,6 +7,16 @@ process.env.JWT_SECRET ||= 'lazy-load-test-jwt-secret-0123456789';
 process.env.SUPABASE_URL ||= 'https://example.supabase.co';
 process.env.SUPABASE_SERVICE_KEY ||= 'lazy-load-test-service-key';
 
+test('dashboard coordinates use no remote provider even on a cold read', async (t) => {
+  const { getDashboardCoordinates } = await import('../src/services/geo.service.js');
+  const remote = t.mock.method(globalThis, 'fetch', async () => { throw new Error('Unexpected remote request'); });
+  const coordinates = await getDashboardCoordinates('8.8.8.8');
+  assert.equal(typeof coordinates.lat, 'number');
+  assert.equal(typeof coordinates.lng, 'number');
+  assert.deepEqual(await getDashboardCoordinates('127.0.0.1'), { lat: null, lng: null });
+  assert.equal(remote.mock.callCount(), 0);
+});
+
 test('lazy-loaded GeoIP fallback handles first use and concurrent calls when remote provider fails', async (t) => {
   const { getHighAccuracyGeo } = await import('../src/services/geo.service.js');
 

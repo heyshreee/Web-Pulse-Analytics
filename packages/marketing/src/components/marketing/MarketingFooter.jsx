@@ -58,7 +58,7 @@ function PlatformStatus() {
 
   return (
     <span className="inline-flex items-center gap-2">
-      <span aria-hidden="true" className={label ? 'mkt-live-dot' : 'h-2 w-2 rounded-full bg-[#52525B]'} />
+      <span aria-hidden="true" className={label ? 'mkt-live-dot platform-pulse' : 'h-2 w-2 rounded-full bg-[#52525B]'} />
       <a ref={link} href="https://status.webpulseanalytics.tech/" className="hover:text-white">Status</a>
       {label && <span>{label}</span>}
     </span>
@@ -76,6 +76,7 @@ export default function MarketingFooter() {
         { to: '/integrations', label: 'Integrations' },
         { to: '/pricing', label: 'Pricing' },
         { to: '/api', label: 'REST API' },
+        { to: '/changelog', label: 'Changelog' },
       ],
     },
     {

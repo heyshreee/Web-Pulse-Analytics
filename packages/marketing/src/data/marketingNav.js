@@ -7,5 +7,5 @@ export const MARKETING_LINKS = [
   { to: '/features', label: 'Product' },
   { to: documentationUrl(), label: 'Docs' },
   { to: '/pricing', label: 'Pricing' },
-  { to: 'https://github.com/heyshreee/Web-Pulse-Analytics/blob/main/CHANGELOG.md', label: 'Changelog' },
+  { to: '/changelog', label: 'Changelog' },
 ];

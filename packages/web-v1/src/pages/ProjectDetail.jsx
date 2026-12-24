@@ -147,23 +147,33 @@ function ProjectView() {
     }
   };
 
+  const [shareBusy, setShareBusy] = useState(false);
+
   const handleDisableSharing = async () => {
+    if (shareBusy) return;
+    setShareBusy(true);
     try {
       await apiRequest(`/projects/${project.id}/share-token`, { method: 'DELETE' });
       setShareToken(null);
       showToast('Sharing disabled', 'success');
     } catch (err) {
-      showToast('Failed to disable sharing', 'error');
+      showToast(err.message || 'Failed to disable sharing', 'error');
+    } finally {
+      setShareBusy(false);
     }
   };
 
   const handleGenerateLink = async () => {
+    if (shareBusy) return;
+    setShareBusy(true);
     try {
       const data = await apiRequest(`/projects/${project.id}/share-token`, { method: 'POST' });
       setShareToken(data.share_token);
       showToast('New link generated', 'success');
     } catch (err) {
-      showToast('Failed to generate link', 'error');
+      showToast(err.message || 'Failed to generate link', 'error');
+    } finally {
+      setShareBusy(false);
     }
   };
 
@@ -380,6 +390,7 @@ function ProjectView() {
       <ShareModal 
         isOpen={showShareModal} 
         onClose={() => setShowShareModal(false)}
+        busy={shareBusy}
         shareToken={shareToken}
         onDisableSharing={handleDisableSharing}
         onGenerateLink={handleGenerateLink}

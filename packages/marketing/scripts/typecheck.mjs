@@ -25,7 +25,9 @@ function walk(dir) {
   });
 }
 
-function resolveModuleTarget(specifier, fromFile) {
+function resolveModuleTarget(importPath, fromFile) {
+  // Vite loads ?raw imports as strings. Resolve and check the underlying file.
+  const specifier = importPath.replace(/\?raw$/, '');
   let base;
   if (specifier.startsWith('@/')) {
     base = resolve(PKG_ROOT, 'src', specifier.slice(2));
