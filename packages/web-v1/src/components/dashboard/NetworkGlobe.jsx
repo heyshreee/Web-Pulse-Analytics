@@ -1,18 +1,9 @@
+import { globe } from '../globePalette';
 import React, { useRef, useEffect, useEffectEvent, useMemo, useState, useCallback } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { MapPin, RefreshCw, Loader2, Globe, Plus, Minus } from 'lucide-react';
 
-// ---------------------------------------------------------------------------
-// Shared constants (v0 Studio Tokens)
-// ---------------------------------------------------------------------------
-const LIVE_EMERALD = 0x10b981;
-const STUDIO_WHITE = 0xededed;
-const STUDIO_GRID = 0x222222;
-const STUDIO_SURFACE = 0x050505;
-const STUDIO_SLATE = 0x525252;
-
-// A visitor is considered "active" if they were seen within this window.
 const ACTIVE_WINDOW = 10 * 60 * 1000; // 10 minutes
 
 const GEOJSON_URL =
@@ -93,10 +84,12 @@ function generateLandDots(features, stepDeg = 2) {
 function createLatLngGrid(radius = 1, segments = 24) {
   const points = [];
   const step = 360 / segments;
+  // Subdivide grid lines so the chords stay above the depth-tested sphere.
+  const samples = 96;
   for (let i = 0; i < segments; i++) {
     const lng = i * step;
     const a = new THREE.Vector3(); const b = new THREE.Vector3();
-    for (let lat = -90; lat <= 90; lat += 180 / (segments / 2)) {
+    for (let lat = -90; lat <= 90; lat += 360 / samples) {
       const pol = (Math.PI / 2) - toRad(lat);
       const te = toRad(lng);
       a.set(
@@ -112,30 +105,30 @@ function createLatLngGrid(radius = 1, segments = 24) {
     const lat = j * step - 90;
     const pol = Math.PI / 2 - toRad(lat);
     const pointsRow = [];
-    for (let i = 0; i < segments; i++) {
-      const te = toRad(i * step);
+    for (let i = 0; i < samples; i++) {
+      const te = toRad(i * 360 / samples);
       pointsRow.push(new THREE.Vector3(
         -radius * Math.sin(pol) * Math.cos(te),
         radius * Math.cos(pol),
         radius * Math.sin(pol) * Math.sin(te)
       ));
     }
-    for (let i = 0; i < segments; i++) {
-      points.push(pointsRow[i].clone(), pointsRow[(i + 1) % segments].clone());
+    for (let i = 0; i < samples; i++) {
+      points.push(pointsRow[i].clone(), pointsRow[(i + 1) % samples].clone());
     }
   }
   return points;
 }
 
-function createGlowTexture(color) {
+function createGlowTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 64;
   const ctx = canvas.getContext('2d');
   const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
-  const c = new THREE.Color(color);
-  g.addColorStop(0, `rgba(${(c.r * 255) | 0},${(c.g * 255) | 0},${(c.b * 255) | 0},1)`);
-  g.addColorStop(0.4, `rgba(${(c.r * 255) | 0},${(c.g * 255) | 0},${(c.b * 255) | 0},0.35)`);
-  g.addColorStop(1, 'rgba(0,0,0,0)');
+  // Tint the white alpha mask once in the sprite material.
+  g.addColorStop(0, '#fff');
+  g.addColorStop(0.4, 'rgba(255,255,255,0.35)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 64, 64);
   const tex = new THREE.CanvasTexture(canvas);
@@ -261,12 +254,6 @@ const NetworkGlobe = ({
     const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
     camera.position.set(0, 1.4, 4.6);
 
-    // Ambient + subtle directional to keep the transparent sphere readable
-    scene.add(new THREE.AmbientLight(0xffffff, 0.5));
-    const dir = new THREE.DirectionalLight(0xffffff, 0.6);
-    dir.position.set(3, 5, 4);
-    scene.add(dir);
-
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.08;
@@ -303,25 +290,23 @@ const NetworkGlobe = ({
     controls.addEventListener('start', pauseRotate);
     controls.addEventListener('end', resumeRotate);
 
-    // --- Grid lines + transparent globe surface ---
+    // --- Grid lines and matte globe surface ---
     const gridMat = new THREE.LineBasicMaterial({
-      color: darkAtCreation ? STUDIO_GRID : 0xe5e5e5,
+      color: darkAtCreation ? globe.grid : 0xc9c9d4,
       transparent: true,
-      opacity: darkAtCreation ? 0.35 : 0.5,
     });
     const grid = new THREE.LineSegments(
-      new THREE.BufferGeometry().setFromPoints(createLatLngGrid(1, isLowPower ? 16 : 24)),
+      new THREE.BufferGeometry().setFromPoints(createLatLngGrid(1.001, isLowPower ? 16 : 24)),
       gridMat
     );
     grid.renderOrder = 2;
     sceneGroup.add(grid);
 
-    const surfaceMat = new THREE.MeshPhongMaterial({
-      color: darkAtCreation ? STUDIO_SURFACE : 0xfcfcfc,
+    const surfaceMat = new THREE.MeshBasicMaterial({
+      color: darkAtCreation ? globe.surface : 0xfcfcfc,
       transparent: true,
-      opacity: darkAtCreation ? 0.65 : 0.25,
-      depthWrite: false,
-      side: THREE.DoubleSide,
+      depthWrite: true,
+      side: THREE.FrontSide,
     });
     const surface = new THREE.Mesh(
       new THREE.SphereGeometry(1, isLowPower ? 32 : 48, isLowPower ? 32 : 48),
@@ -330,15 +315,15 @@ const NetworkGlobe = ({
     surface.renderOrder = 1;
     sceneGroup.add(surface);
 
-    // --- Atmosphere halo (subtle monochrome) ---
+    // --- Thin outer rim ---
     const haloMat = new THREE.MeshBasicMaterial({
-      color: darkAtCreation ? 0xffffff : 0x000000,
+      color: darkAtCreation ? globe.rim : 0x000000,
       transparent: true,
-      opacity: darkAtCreation ? 0.03 : 0.02,
+      opacity: darkAtCreation ? 1 : 0.12,
       side: THREE.BackSide,
       depthWrite: false,
     });
-    const halo = new THREE.Mesh(new THREE.SphereGeometry(1.32, 48, 48), haloMat);
+    const halo = new THREE.Mesh(new THREE.SphereGeometry(1.009, 48, 48), haloMat);
     sceneGroup.add(halo);
 
     // --- Stars (background particles, minimal) ---
@@ -355,7 +340,7 @@ const NetworkGlobe = ({
     }
     starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
     const starMat = new THREE.PointsMaterial({
-      color: 0x555555, size: 0.018, transparent: true, opacity: 0.35, depthWrite: false,
+      color: globe.rim, size: 0.018, transparent: true, opacity: 0.35, depthWrite: false,
     });
     const stars = new THREE.Points(starGeo, starMat);
     scene.add(stars);
@@ -363,9 +348,9 @@ const NetworkGlobe = ({
     const MAX_LAND_DOTS = 8192;
     const dotGeo = new THREE.SphereGeometry(0.008, 5, 5);
     const dotMat = new THREE.MeshBasicMaterial({
-      color: darkAtCreation ? STUDIO_WHITE : STUDIO_SLATE,
+      color: globe.land,
       transparent: true,
-      opacity: darkAtCreation ? 0.65 : 0.5,
+      opacity: darkAtCreation ? 1 : 0.5,
       depthWrite: false
     });
     const landDots = new THREE.InstancedMesh(dotGeo, dotMat, MAX_LAND_DOTS);
@@ -391,21 +376,22 @@ const NetworkGlobe = ({
     }
     ambientGeo.setAttribute('position', new THREE.BufferAttribute(ambientPos, 3));
     const ambientMat = new THREE.PointsMaterial({
-      color: 0x666666, size: 0.012, transparent: true, opacity: 0.35, depthWrite: false,
+      color: globe.land, size: 0.012, transparent: true, opacity: 0.35, depthWrite: false,
     });
     const ambientPts = new THREE.Points(ambientGeo, ambientMat);
     sceneGroup.add(ambientPts);
 
     // --- Nodes (instanced spheres + additive glow sprites) ---
     const nodeGeo = new THREE.SphereGeometry(1, 12, 12);
-    const nodeMatInst = new THREE.MeshBasicMaterial({ color: LIVE_EMERALD, transparent: true, depthWrite: false });
+    const nodeMatInst = new THREE.MeshBasicMaterial({ color: globe.accent, transparent: true, depthWrite: false });
     const nodesInst = new THREE.InstancedMesh(nodeGeo, nodeMatInst, 64);
     nodesInst.frustumCulled = false;
+    nodesInst.renderOrder = 6;
     sceneGroup.add(nodesInst);
 
-    const glowTexture = createGlowTexture(LIVE_EMERALD);
+    const glowTexture = createGlowTexture();
     const nodeGlowMat = new THREE.SpriteMaterial({
-      map: glowTexture, color: LIVE_EMERALD, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      map: glowTexture, color: globe.accent, transparent: true, opacity: 0.5, depthWrite: false,
     });
     const glowSprites = [];
     const glowGroup = new THREE.Group();
@@ -413,6 +399,7 @@ const NetworkGlobe = ({
       const sp = new THREE.Sprite(nodeGlowMat);
       sp.visible = false;
       sp.scale.setScalar(0.001);
+      sp.renderOrder = 4;
       glowGroup.add(sp);
       glowSprites.push(sp);
     }
@@ -421,9 +408,10 @@ const NetworkGlobe = ({
     // --- Arcs ---
     const arcs = new THREE.LineSegments(
       new THREE.BufferGeometry(),
-      new THREE.LineBasicMaterial({ color: LIVE_EMERALD, transparent: true, opacity: 0.45, depthWrite: false })
+      new THREE.LineBasicMaterial({ color: globe.accent, transparent: true, opacity: 0.45, depthWrite: false })
     );
     arcs.frustumCulled = false;
+    arcs.renderOrder = 4;
     sceneGroup.add(arcs);
 
     // Arc particles (points travelling along arcs)
@@ -432,10 +420,11 @@ const NetworkGlobe = ({
     const arcPartsPos = new Float32Array(arcCount * 3);
     arcPartsPts.setAttribute('position', new THREE.BufferAttribute(arcPartsPos, 3));
     const arcPartsMat = new THREE.PointsMaterial({
-      color: 0x6ee7b7, size: 0.018, transparent: true, opacity: 0.9, depthWrite: false,
+      color: globe.highlight, size: 0.018, transparent: true, opacity: 0.9, depthWrite: false,
     });
     const arcParts = new THREE.Points(arcPartsPts, arcPartsMat);
     arcParts.visible = false;
+    arcParts.renderOrder = 5;
     sceneGroup.add(arcParts);
 
     stateRef.current = {
@@ -443,7 +432,7 @@ const NetworkGlobe = ({
       haloMat, landDots, dotDummy, dotGeo, dotMat,
       nodeGeo, nodeMatInst, nodesInst, nodeGlowMat, glowSprites,
       arcs, arcsGeo: arcs.geometry, arcParts, arcPartsPos, arcPartsPts,
-      ambientPts, ambientPos, ambientVel, ambientSeed, stars, dir,
+      ambientPts, ambientPos, ambientVel, ambientSeed, stars,
       gridMat, surface, surfaceMat, starMat,
       pauseRotate, resumeRotate, prepared: [], rebuild,
     };
@@ -692,29 +681,27 @@ const NetworkGlobe = ({
     const s = stateRef.current;
     if (!s) return;
     if (s.gridMat) {
-      s.gridMat.color.set(isDark ? STUDIO_GRID : 0xe5e5e5);
-      s.gridMat.opacity = isDark ? 0.35 : 0.5;
+      s.gridMat.color.set(isDark ? globe.grid : 0xc9c9d4);
     }
     if (s.surfaceMat) {
-      s.surfaceMat.color.set(isDark ? STUDIO_SURFACE : 0xfcfcfc);
-      s.surfaceMat.opacity = isDark ? 0.65 : 0.25;
+      s.surfaceMat.color.set(isDark ? globe.surface : 0xfcfcfc);
     }
     if (s.dotMat) {
-      s.dotMat.color.set(isDark ? STUDIO_WHITE : STUDIO_SLATE);
-      s.dotMat.opacity = isDark ? 0.55 : 0.45;
+      s.dotMat.color.set(globe.land);
+      s.dotMat.opacity = isDark ? 1 : 0.5;
       s.dotMat.needsUpdate = true;
     }
     if (s.haloMat) {
-      s.haloMat.color.set(isDark ? 0xffffff : 0x000000);
-      s.haloMat.opacity = isDark ? 0.03 : 0.02;
+      s.haloMat.color.set(isDark ? globe.rim : 0x000000);
+      s.haloMat.opacity = isDark ? 1 : 0.12;
     }
     if (s.stars) {
       s.stars.visible = isDark;
-      if (s.starMat) s.starMat.color.set(0x555555);
+      if (s.starMat) s.starMat.color.set(globe.rim);
     }
     if (s.ambientPts) {
       s.ambientPts.visible = isDark;
-      if (s.ambientMat) s.ambientMat.color.set(0x666666);
+      if (s.ambientMat) s.ambientMat.color.set(globe.land);
     }
   }, [isDark]);
 
@@ -865,7 +852,7 @@ const NetworkGlobe = ({
         >
           <div className="wp-panel bg-[var(--wp-bg-surface)] border border-[var(--wp-border-default)] rounded p-2.5 min-w-[180px] font-sans">
             <div className="flex items-center gap-1.5 mb-1.5 text-xs font-medium text-[var(--wp-text-primary)] truncate">
-              <MapPin className="h-3 w-3 text-emerald-400 shrink-0" />
+              <MapPin className="h-3 w-3 shrink-0" color={isDark ? globe.highlight : globe.accent} />
               <span className="truncate">{tooltip.node.location || 'Unknown Location'}</span>
             </div>
             <div className="space-y-1 text-[11px] font-mono">
