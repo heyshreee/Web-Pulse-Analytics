@@ -123,7 +123,11 @@ jobs:
           } | docker exec -i "${{ job.services.billingdb.id }}" psql -X -U postgres -v ON_ERROR_STOP=1
 
   acceptance:
-    name: Two-node Community and Cloud acceptance
+    name: Two-node acceptance (${{ matrix.edition }})
+    strategy:
+      fail-fast: false
+      matrix:
+        edition: [community, cloud, upgraded-cloud]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -143,6 +147,9 @@ jobs:
 
       - name: Build isolated test images
         uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
+        env:
+          # All editions build the same images. Only one runner updates the shared caches.
+          WP_EXPORT_CACHE: ${{ matrix.edition == 'community' && 'true' || 'false' }}
         with:
           source: .
           files: scripts/acceptance/docker-bake.hcl
@@ -150,7 +157,7 @@ jobs:
           push: false
 
       - name: Test distributed access, database permissions and isolated billing
-        run: bash scripts/acceptance/run.sh
+        run: bash scripts/acceptance/run.sh "${{ matrix.edition }}"
 
   tracker:
     name: Tracker SDK (@webpulse/tracker)
