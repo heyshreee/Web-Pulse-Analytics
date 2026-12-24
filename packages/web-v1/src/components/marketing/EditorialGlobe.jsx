@@ -1,3 +1,4 @@
+import { globe } from '../globePalette';
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import worldTopology from '../../assets/world-110m.json';
@@ -81,9 +82,9 @@ function createGraticulePositions(radius = 1.001, meridians = 24, parallels = 12
 }
 
 /**
- * Monochrome orthographic SVG fallback rendered only when WebGL is unavailable.
+ * Orthographic SVG fallback rendered only when WebGL is unavailable.
  */
-function WireframeFallbackSvg() {
+function WireframeFallbackSvg({ useDemoColors }) {
   return (
     <svg
       viewBox="0 0 600 320"
@@ -92,8 +93,8 @@ function WireframeFallbackSvg() {
     >
       <defs>
         <radialGradient id="noir-globe-fill" cx="50%" cy="62%" r="60%">
-          <stop offset="0%" stopColor="#0A0A0A" />
-          <stop offset="100%" stopColor="#050505" />
+          <stop offset="0%" stopColor={useDemoColors ? globe.surface : '#0A0A0A'} />
+          <stop offset="100%" stopColor={useDemoColors ? globe.surface : '#050505'} />
         </radialGradient>
       </defs>
       <circle
@@ -101,7 +102,7 @@ function WireframeFallbackSvg() {
         cy="340"
         r="270"
         fill="url(#noir-globe-fill)"
-        stroke="rgba(255,255,255,0.72)"
+        stroke={useDemoColors ? globe.accent : 'rgba(255,255,255,0.72)'}
         strokeWidth="1.5"
       />
       <ellipse
@@ -110,7 +111,7 @@ function WireframeFallbackSvg() {
         rx="200"
         ry="270"
         fill="none"
-        stroke="rgba(255,255,255,0.12)"
+        stroke={useDemoColors ? globe.grid : 'rgba(255,255,255,0.12)'}
         strokeWidth="1"
       />
       <ellipse
@@ -119,7 +120,7 @@ function WireframeFallbackSvg() {
         rx="105"
         ry="270"
         fill="none"
-        stroke="rgba(255,255,255,0.12)"
+        stroke={useDemoColors ? globe.grid : 'rgba(255,255,255,0.12)'}
         strokeWidth="1"
       />
       <ellipse
@@ -128,7 +129,7 @@ function WireframeFallbackSvg() {
         rx="246"
         ry="42"
         fill="none"
-        stroke="rgba(255,255,255,0.14)"
+        stroke={useDemoColors ? globe.grid : 'rgba(255,255,255,0.14)'}
         strokeWidth="1"
       />
       <ellipse
@@ -137,7 +138,7 @@ function WireframeFallbackSvg() {
         rx="192"
         ry="26"
         fill="none"
-        stroke="rgba(255,255,255,0.16)"
+        stroke={useDemoColors ? globe.grid : 'rgba(255,255,255,0.16)'}
         strokeWidth="1"
       />
     </svg>
@@ -145,10 +146,9 @@ function WireframeFallbackSvg() {
 }
 
 /**
- * Slowly rotating monochrome wireframe Earth with crisp white vector borders on
- * a pure #050505 sphere and Fresnel horizon rim glow.
+ * Rotating wireframe Earth with a Fresnel horizon.
  */
-export default function EditorialGlobe({ className = '' }) {
+export default function EditorialGlobe({ className = '', useDemoColors = false }) {
   const containerRef = useRef(null);
   const [webglFailed, setWebglFailed] = useState(false);
 
@@ -197,7 +197,7 @@ export default function EditorialGlobe({ className = '' }) {
     // 1. Matte obsidian core sphere occludes far-side borders cleanly.
     const sphereGeo = new THREE.SphereGeometry(1, 64, 64);
     const sphereMat = new THREE.MeshBasicMaterial({
-      color: 0x050505,
+      color: useDemoColors ? globe.surface : 0x050505,
       polygonOffset: true,
       polygonOffsetFactor: 2,
       polygonOffsetUnits: 2,
@@ -206,13 +206,13 @@ export default function EditorialGlobe({ className = '' }) {
     coreSphere.renderOrder = 1;
     globeGroup.add(coreSphere);
 
-    // 2. Subtle monochrome white Fresnel silhouette rim on sphere edge.
+    // 2. Subtle Fresnel silhouette rim on sphere edge.
     const rimGeo = new THREE.SphereGeometry(1.003, 72, 72);
     const rimMat = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
       uniforms: {
-        uColor: { value: new THREE.Color(0xffffff) },
+        uColor: { value: new THREE.Color(useDemoColors ? globe.accent : 0xffffff) },
       },
       vertexShader: `
         varying vec3 vNormalDir;
@@ -233,6 +233,7 @@ export default function EditorialGlobe({ className = '' }) {
           float rim = pow(1.0 - ndotv, 4.6);
           float alpha = smoothstep(0.10, 0.94, rim) * 0.55;
           gl_FragColor = vec4(uColor, alpha);
+          #include <colorspace_fragment>
         }
       `,
     });
@@ -247,9 +248,9 @@ export default function EditorialGlobe({ className = '' }) {
       new THREE.BufferAttribute(createGraticulePositions(1.0012, 24, 12), 3)
     );
     const gridMat = new THREE.LineBasicMaterial({
-      color: 0xffffff,
+      color: useDemoColors ? globe.grid : 0xffffff,
       transparent: true,
-      opacity: 0.05,
+      opacity: useDemoColors ? 1 : 0.05,
       depthWrite: false,
     });
     const gridLines = new THREE.LineSegments(gridGeo, gridMat);
@@ -263,9 +264,9 @@ export default function EditorialGlobe({ className = '' }) {
       new THREE.BufferAttribute(buildTopologySegments(worldTopology, 1.003), 3)
     );
     const borderMat = new THREE.LineBasicMaterial({
-      color: 0xffffff,
+      color: useDemoColors ? globe.land : 0xffffff,
       transparent: true,
-      opacity: 0.52,
+      opacity: useDemoColors ? 1 : 0.52,
       depthWrite: false,
     });
     const borderLines = new THREE.LineSegments(borderGeo, borderMat);
@@ -310,6 +311,7 @@ export default function EditorialGlobe({ className = '' }) {
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h, false);
+      if (reducedMotion) renderer.render(scene, camera);
     };
     updateSize();
 
@@ -336,11 +338,7 @@ export default function EditorialGlobe({ className = '' }) {
       frameId = requestAnimationFrame(animate);
     };
 
-    if (reducedMotion) {
-      renderer.render(scene, camera);
-    } else {
-      frameId = requestAnimationFrame(animate);
-    }
+    if (!reducedMotion) frameId = requestAnimationFrame(animate);
 
     return () => {
       if (frameId != null) cancelAnimationFrame(frameId);
@@ -361,12 +359,12 @@ export default function EditorialGlobe({ className = '' }) {
         container.removeChild(el);
       }
     };
-  }, []);
+  }, [useDemoColors]);
 
   if (webglFailed) {
     return (
       <div className={`relative w-full overflow-hidden ${className}`} aria-hidden="true">
-        <WireframeFallbackSvg />
+        <WireframeFallbackSvg useDemoColors={useDemoColors} />
       </div>
     );
   }

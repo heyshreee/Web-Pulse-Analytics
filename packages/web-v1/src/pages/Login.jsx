@@ -124,6 +124,7 @@ export default function Login() {
     return (
         <AuthShell
             showGlobe
+            useDemoColors
             eyebrow="01 // SIGN IN"
             headline="Understand your traffic, not your users."
             description="Real-time web analytics in one lightweight script. Sign in to inspect active visitors, referrers, and event logs."
