@@ -10,6 +10,7 @@ const sendEmail = async (options) => {
     }
     return resend.emails.send(options);
 };
+const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const FROM_EMAIL = env.resendFromEmail || 'onboarding@resend.dev';
 const FRONTEND_URL = env.frontendUrl;
 
@@ -42,7 +43,7 @@ class EmailService {
      */
     static async sendContactRequest({ name = 'Anonymous', email, subject = 'General question', message }) {
         const to = env.supportEmail || FROM_EMAIL;
-        const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
         try {
             const html = EmailService.getBaseTemplate(`
                 <h2 style="color: #111827; margin-bottom: 20px;">New message from the contact form</h2>
@@ -229,16 +230,16 @@ class EmailService {
         try {
             const html = EmailService.getBaseTemplate(`
                 <h2 style="color: #111827; margin-bottom: 20px;">Security Alert: New Sign-in to Your WebPulse Analytics Account</h2>
-                <p>Dear ${name},</p>
+                <p>Dear ${esc(name)},</p>
                 <p>We noticed a new sign-in to your WebPulse Analytics account.</p>
                 
                 <div style="background-color: #f9fafb; padding: 20px; border-radius: 8px; margin: 20px 0; border: 1px solid #e5e7eb;">
                     <h3 style="margin-top: 0; color: #374151;">Sign-in Details:</h3>
                     <ul style="list-style: none; padding: 0; margin: 0;">
-                        <li style="padding: 5px 0;"><strong>Date & Time:</strong> ${loginDetails.time}</li>
-                        <li style="padding: 5px 0;"><strong>IP Address:</strong> ${loginDetails.ip}</li>
-                        <li style="padding: 5px 0;"><strong>Location:</strong> ${loginDetails.location}</li>
-                        <li style="padding: 5px 0;"><strong>Device/Browser:</strong> ${loginDetails.device}</li>
+                        <li style="padding: 5px 0;"><strong>Date & Time:</strong> ${esc(loginDetails.time)}</li>
+                        <li style="padding: 5px 0;"><strong>IP Address:</strong> ${esc(loginDetails.ip)}</li>
+                        <li style="padding: 5px 0;"><strong>Approximate location:</strong> ${esc(loginDetails.location)}</li>
+                        <li style="padding: 5px 0;"><strong>Device/Browser:</strong> ${esc(loginDetails.device)}</li>
                     </ul>
                 </div>
 

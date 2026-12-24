@@ -6,6 +6,7 @@ import bcrypt from 'bcryptjs';
 import env from '../config/env.js';
 import { generateToken, generateResetToken, verifyToken, TOKEN_PURPOSE } from '../utils/jwt.js';
 import { validateEmail, validatePassword } from '../utils/validators.js';
+import { signInLocation } from '../services/geo.service.js';
 import EmailService from '../services/email.service.js';
 import { logAction } from '../services/audit.service.js';
 import ActivityLogService from '../services/activity.service.js';
@@ -15,6 +16,20 @@ import { randomUUID } from 'crypto';
 import asyncHandler from '../utils/asyncHandler.js';
 import AppError from '../errors/AppError.js';
 import { resolveSession } from '../middlewares/auth.js';
+
+async function notifySignIn(user, req) {
+    try {
+        const ip = getClientIp(req);
+        await EmailService.sendNewLoginEmail(user.email, {
+            time: new Date().toLocaleString(),
+            ip,
+            device: req.headers['user-agent'],
+            location: await signInLocation(ip, req.headers),
+        }, user.name || 'User');
+    } catch {
+        console.warn('[Auth] New login email delivery failed');
+    }
+}
 
 const SESSION_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000; // 7 days (matches JWT TTL)
 
@@ -181,14 +196,7 @@ export const login = asyncHandler(async (req, res) => {
     );
 
     // Send New Login Email
-    const loginDetails = {
-        time: new Date().toLocaleString(),
-        ip: req.ip,
-        location: 'Unknown Location',
-        device: req.headers['user-agent']
-    };
-    EmailService.sendNewLoginEmail(user.email, loginDetails, user.name || 'User')
-        .catch(() => console.warn('[Auth] New login email delivery failed'));
+    notifySignIn(user, req);
 
     setSessionCookie(res, token);
 
@@ -550,14 +558,7 @@ export const googleLogin = asyncHandler(async (req, res) => {
             if (error) throw error;
         }
 
-        const loginDetails = {
-            time: new Date().toLocaleString(),
-            ip: req.ip,
-            location: 'Unknown Location',
-            device: req.headers['user-agent']
-        };
-        EmailService.sendNewLoginEmail(user.email, loginDetails, user.name || 'User')
-        .catch(() => console.warn('[Auth] New login email delivery failed'));
+        notifySignIn(user, req);
     } else {
         const { data: newUser, error } = await supabase
             .from('users')
