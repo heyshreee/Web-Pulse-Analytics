@@ -63,6 +63,7 @@ services:
   peer:
     <<: *api
     healthcheck:
+      start_period: 15s
       start_interval: 1s
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>{if(!r.ok)process.exit(1)})"]
       interval: 1s
