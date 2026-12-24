@@ -1,4 +1,4 @@
-import { TRACKER_URL } from '../../utils/urls';
+import { API_DOMAIN, TRACKER_URL } from '../../utils/urls';
 import { SAMPLE_STREAMS } from './sampleData';
 
 export default function PlatformFeatures() {
@@ -14,6 +14,7 @@ export default function PlatformFeatures() {
             </p>
             <pre className="mt-6 p-4 bg-[#09090b] overflow-auto text-[13px]">{`<script defer
   src="${TRACKER_URL}"
+  data-api="${API_DOMAIN}/api/v1"
   data-site="YOUR_TRACKING_ID"></script>`}</pre>
           </article>
           <article className="md:col-span-5 bg-[#0e0e11] p-7">
