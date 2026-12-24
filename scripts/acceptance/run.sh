@@ -42,7 +42,8 @@ dc() {
     docker compose --env-file /dev/null -p "$project" -f docker-compose.yml -f scripts/acceptance/compose.yaml \
       --profile full --profile proxy --profile redis "$@"
 }
-cleanup() { dc down --volumes --remove-orphans --timeout 5; }
+# Use service-specific grace periods, including the fixture API's shorter limit.
+cleanup() { dc down --volumes --remove-orphans; }
 phase_done() {
   printf 'Acceptance [%s] %s: %ds\n' "$edition" "$1" "$((SECONDS - phase_start))"
   phase_start=$SECONDS
@@ -117,7 +118,7 @@ SQL
   dc up --wait --wait-timeout 150 --no-build --pull never
   test "$(dc exec -T redis redis-cli ping)" = PONG
   phase_done "Redis restart"
-  dc down --timeout 5
+  dc down
   phase_done "Stack shutdown"
   dc up --wait --wait-timeout 150 --no-build --pull never
   test "$(owner_id)" = "$before"
