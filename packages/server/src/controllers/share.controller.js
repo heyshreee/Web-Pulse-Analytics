@@ -1,3 +1,6 @@
+import AppError from '../errors/AppError.js';
+import supabase from '../config/supabase.js';
+import { isUuid } from '../utils/uuid.js';
 import { resolveAuthorizedProject } from '../utils/projectAuth.js';
 import shareService from '../services/share.service.js';
 import usageService from '../services/usage.service.js';
@@ -47,7 +50,24 @@ export const getPublicSharedReport = asyncHandler(async (req, res) => {
   res.json(result);
 });
 
+// Legacy UUIDs are project preferences, not public snapshot credentials.
+export const previewLegacyReport = asyncHandler(async (req, res) => {
+  const { shareToken } = req.params;
+  const missing = () => AppError.notFound('Report unavailable', 'REPORT_NOT_FOUND');
+  if (!isUuid(shareToken)) throw missing();
+  const { data, error } = await supabase.from('projects').select('id, name')
+    .eq('user_id', req.user.id).eq('share_token', shareToken).maybeSingle();
+  if (error) throw error;
+  if (!data) throw missing();
+  const project = await resolveAuthorizedProject(data.id, req.user.id);
+  if (project.memberRole !== 'owner' || project.archived_at) throw missing();
+  const stats = await shareService.buildAnonymizedReportSnapshot(project, { range: '7d' });
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.json({ project: { name: data.name }, report: { ownerPreview: true, range: '7d' }, stats });
+});
+
 export default {
+  previewLegacyReport,
   listSharedReports,
   createSharedReport,
   revokeSharedReport,

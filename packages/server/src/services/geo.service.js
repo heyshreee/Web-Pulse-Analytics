@@ -97,6 +97,22 @@ const lookupRemoteGeo = async (ip) => {
     }
 };
 
+// Overview reads must not wait on the external IP providers. Prefer the
+// ingestion result and use the local database on a cold dashboard instance.
+export const getDashboardCoordinates = async (ip) => {
+    const cached = getCachedGeo(ip);
+    if (cached) return { lat: cached.lat, lng: cached.lng };
+    if (ip && !isLocalAddress(ip)) {
+        try {
+            const geo = (await getGeoip()).lookup(ip);
+            if (geo?.ll) return { lat: geo.ll[0], lng: geo.ll[1] };
+        } catch {
+            // A missing optional database should not block the traffic chart.
+        }
+    }
+    return { lat: null, lng: null };
+};
+
 export const getHighAccuracyGeo = async (ip) => {
     const cached = getCachedGeo(ip);
     if (cached) return cached;

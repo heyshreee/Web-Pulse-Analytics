@@ -548,6 +548,13 @@ test('6. IP anonymization masks stored IPs and omits raw IPs from dashboard APIs
   });
   const live = await liveRes.json();
   assert.equal(live.visitorsList[0].ip_address, undefined);
+  for (const [range, size, step] of [['realtime', 30, 60000], ['24h', 24, 3600000], ['7d', 7, 86400000], ['30d', 30, 86400000]]) {
+    const response = await fetch(`${baseUrl}/api/v1/analytics/overview?range=${range}`, { headers: makeAuthHeader(db) });
+    assert.equal(response.status, 200);
+    const { trafficData } = await response.json();
+    assert.equal(trafficData.length, size);
+    assert.equal(Date.parse(trafficData[1].fullDate) - Date.parse(trafficData[0].fullDate), step);
+  }
 });
 
 test('saved allowlists restrict both collectors without granting verified ownership', async (t) => {

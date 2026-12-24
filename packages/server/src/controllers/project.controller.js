@@ -473,23 +473,27 @@ export const regenerateShareToken = asyncHandler(async (req, res) => {
 export const revokeShareToken = asyncHandler(async (req, res) => {
     const { id } = req.params;
     const userId = req.user.id;
+    const project = await resolveAuthorizedProject(id, userId);
+    if (project.memberRole !== 'owner') throw AppError.notFound('Project not found');
     const reportId = req.body?.reportId || req.query?.reportId || null;
 
     if (reportId) {
-        await shareService.revokeSharedReport({ projectId: id, userId, reportId });
+        await shareService.revokeSharedReport({ projectId: project.id, userId, reportId });
     } else {
-        await supabase
+        const { error } = await supabase
             .from('shared_reports')
             .update({ revoked_at: new Date().toISOString() })
-            .eq('project_id', id)
+            .eq('project_id', project.id)
             .is('revoked_at', null);
+        if (error) throw error;
     }
 
-    await supabase
+    const { error } = await supabase
         .from('projects')
         .update({ share_token: null })
-        .eq('id', id)
+        .eq('id', project.id)
         .eq('user_id', userId);
+    if (error) throw error;
 
     // Emit usage update
     if (global.io) {

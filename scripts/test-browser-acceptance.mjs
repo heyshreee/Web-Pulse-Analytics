@@ -543,7 +543,7 @@ async function run() {
           if (label === 'dashboard') {
             const sizes = await page.locator('.wp-kpi-value').evaluateAll(nodes =>
               nodes.map(node => getComputedStyle(node).fontSize));
-            assert.ok(sizes.length >= 4 && sizes.every(size => size === '24px'), 'V1 KPI scale at ' + vp.width);
+            assert.ok(sizes.length >= (IS_CLOUD ? 4 : 3) && sizes.every(size => size === '24px'), 'V1 KPI scale at ' + vp.width);
           }
           if (!dashboard) assert.equal(state.dark, true);
           if (dashboard) {
@@ -632,6 +632,14 @@ async function run() {
     assert.equal(await page.locator('a[href*=":5175"], a[href*="beta.webpulseanalytics.tech"]').count(), 0);
     assert.doesNotMatch(await page.locator('body').innerText(), /\bBeta\b/i);
     record('Marketing homepage', true, await page.title());
+    const header = page.locator('[data-marketing-nav]');
+    assert.equal(await header.getByRole('link', { name: 'WebPulse on GitHub' }).getAttribute('href'),
+      'https://github.com/heyshreee/Web-Pulse-Analytics');
+    await header.getByRole('link', { name: 'Status' }).waitFor();
+    await header.getByRole('link', { name: 'Changelog' }).click();
+    await page.getByRole('heading', { name: 'Changelog', exact: true }).waitFor();
+    await page.locator('article h2').first().waitFor();
+    assert.equal(page.url(), MKT_URL + '/changelog');
 
     await page.goto(`${MKT_URL}/pricing`, { waitUntil: 'networkidle' });
     await responsive('pricing', false);
@@ -966,6 +974,60 @@ async function run() {
           );
       };
       await validate();
+      if (route === '/dashboard') {
+        const requests = [];
+        const watch = req => {
+          if (req.method() === 'GET') requests.push(new URL(req.url()).pathname);
+        };
+        page.on('request', watch);
+        for (const [name, points] of [['Live', 30], ['24h', 24], ['7d', 7], ['30d', 30]]) {
+          const selector = button(new RegExp('^' + name + '$', 'i'));
+          await selector.click();
+          assert.equal(await selector.getAttribute('aria-pressed'), 'true');
+          await page.getByText('Recorded telemetry hits (' + name + ')', { exact: true }).waitFor();
+          await page.getByText(points + ' data points', { exact: true }).waitFor();
+        }
+        await settle();
+        page.off('request', watch);
+        assert.equal(requests.filter(p => p.endsWith('/analytics/overview')).length, 4);
+        assert.equal(requests.some(p => p.includes('/analytics/projects/')), false);
+        await page.locator('aside').getByRole('link', { name: 'Help & Docs' }).waitFor();
+
+        // Hold a real 24h response behind a newer selection to exercise late arrivals.
+        const slow = API_URL + '/api/v1/analytics/overview?range=24h';
+        let release;
+        const held = new Promise(resolve => { release = resolve; });
+        await page.route(slow, async route => {
+          await held;
+          await route.continue();
+        }, { times: 1 });
+        const late = page.waitForResponse(slow);
+        try {
+          await Promise.all([page.waitForRequest(slow), button(/^24h$/i).click()]);
+          await button(/^7d$/i).click();
+          await page.getByText('7 data points', { exact: true }).waitFor();
+        } finally {
+          release();
+        }
+        assert.equal((await late).status(), 200);
+        await settle();
+        assert.ok(await page.getByText('7 data points', { exact: true }).isVisible());
+      }
+      if (route === detail) {
+        await button('Share').click();
+        const created = await action(path + '/share-token', () => button('Generate Link').click());
+        const url = V1_URL + '/share/' + created.share_token;
+        await page.waitForFunction(value => Array.from(document.querySelectorAll('input[readonly]'))
+          .some(el => el.value === value), url);
+        const guest = await monitored();
+        const reportPage = await guest.newPage();
+        await reportPage.goto(url);
+        await reportPage.getByText('Public Report', { exact: true }).waitFor();
+        await reportPage.getByText('Traffic Momentum', { exact: true }).waitFor();
+        await guest.close();
+        await action(path + '/share-token', () => button('Disable all links').click());
+        await go(V1_URL + route);
+      }
       await responsive(route === detail + '/settings' ? 'team' : route.split('/').pop());
       await validate();
       if (route.endsWith('/integration')) {

@@ -11,6 +11,7 @@ import './App.css';
 const Landing = lazy(() => import('./pages/Landing'));
 const Deployment = lazy(() => import('./pages/Deployment'));
 const Pricing = lazy(() => import('./pages/Pricing'));
+const Changelog = lazy(() => import('./pages/Changelog'));
 const Blog = lazy(() => import('./pages/Blog'));
 const Legal = lazy(() => import('./pages/Legal'));
 const Features = lazy(() => import('./pages/Features'));
@@ -61,6 +62,7 @@ function App() {
                             <Route path="/self-hosted" element={<Deployment selfHosted />} />
                             <Route path="/pricing" element={<Pricing />} />
                             <Route path="/features" element={<Features />} />
+                            <Route path="/changelog" element={<Changelog />} />
                             <Route path="/blog" element={<Blog />} />
                             <Route path="/about" element={<Navigate to="/community" replace />} />
                             <Route path="/contact" element={<Navigate to="/help" replace />} />

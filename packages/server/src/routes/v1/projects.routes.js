@@ -18,6 +18,7 @@ router.use(dashboardIpLimiter);
 router.use(auth);
 router.use(apiPlanLimiter);
 router.use(requireSurfaceAccess());
+router.get('/share-preview/:shareToken', shareController.previewLegacyReport);
 
 router.post('/', projectController.createProject);
 router.get('/', projectController.getProjects);
