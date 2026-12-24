@@ -660,7 +660,7 @@ function ContributorsCard() {
                                     ) : (
                                         <span
                                             aria-hidden="true"
-                                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#FFFFFF]/30 to-[#FFFFFF]/5 text-xs font-semibold text-[#FFFFFF] ring-2 ring-white/10"
+                                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#141418] text-xs font-semibold text-[#FFFFFF] ring-2 ring-white/10"
                                         >
                                             {initials(contributor.login)}
                                         </span>

@@ -5,6 +5,7 @@ import Deployment from '../src/pages/Deployment';
 import Landing from '../src/pages/Landing';
 import MarketingNav from '../src/components/marketing/MarketingNav';
 import PricingTeaser from '../src/components/landing/PricingTeaser';
+import { platformLabel } from '../src/utils/platformLabel';
 import { individualPlans } from '../src/data/plans';
 import { docsContent } from '../src/pages/docs/docsContent';
 import * as commerce from '../src/utils/useCommerce';
@@ -26,8 +27,8 @@ test('landing page offers both deployment guides directly after the dashboard de
   expect(html).toContain('Ingestion probe');
   expect(html).toContain('Traffic momentum');
   expect(html).toContain('Sample data');
-  expect(html).toContain('Load time (p95)');
-  expect(html).toContain('Bounce rate');
+  expect(html).toContain('Avg. Load (p95)');
+  expect(html).toContain('Bounce Rate');
   expect(html).toContain('<canvas');
   expect(html).toContain('Next.js');
   for (const route of ['/integrations', '/blog']) expect(html.split('<footer')[1]).toContain('href="' + route + '"');
@@ -58,6 +59,11 @@ test('Cloud pricing reflects the catalog and holds checkout until enabled', () =
   const enabled = render(<PricingTeaser />);
   vi.restoreAllMocks();
   expect(held).toContain('Compare editions');
+  expect(held).toContain('Self-Hosted');
+  expect(held).toContain('View on GitHub');
+  expect(held).toContain('Cloud Pro');
+  expect(held).toContain('Start free on Nano');
+  expect(held).not.toContain('14-day trial');
   expect(held).not.toContain('/register?plan=');
   expect(held).toContain('do not auto-renew');
   for (const plan of individualPlans) {
@@ -84,4 +90,17 @@ test('deployment pages keep setup links and Cloud prices separate', () => {
   expect(community).not.toContain('Cloud plans');
   expect(community).toContain('Docker Compose v2');
   expect(community).toContain('/docs/backup-restore.md');
+});
+
+test('footer only labels fresh public observations with a recognized state', () => {
+  const now = Date.now();
+  const reading = (status, age = 0) => ({
+    success: true,
+    data: { summary: { status, last_observation_at: new Date(now - age).toISOString() } },
+  });
+  expect(platformLabel(reading('operational'), now)).toBe('Public checks passing');
+  expect(platformLabel(reading('partial_outage'), now)).toBe('Partial outage');
+  expect(platformLabel(reading('operational', 300001), now)).toBeNull();
+  expect(platformLabel(reading('unknown'), now)).toBeNull();
+  expect(platformLabel({ success: false }, now)).toBeNull();
 });

@@ -126,7 +126,6 @@ function Rankings({ tab, current }) {
   ));
 }
 
-const regions = ['maa1', 'fra1', 'sfo1', 'iad1', 'sin1', 'iad1'];
 const examples = {
   '24h': [
     ['1,940', '+12%'],
@@ -203,9 +202,9 @@ export default function ProductPreview() {
         <div className="tour-head">
           <div className="flex items-center gap-2">
             <Globe size={15} /> webpulseanalytics.tech{' '}
-            <span className="hidden sm:inline text-[#8a8f98]">/ production</span>
+            <span className="text-[#8a8f98]">/ production</span>
           </div>
-          <span className="text-[#8a8f98]">Sample data</span>
+          <span className="inline-flex items-center gap-2 text-[#8a8f98]"><span className="mkt-live-dot" aria-hidden="true" />Sample data</span>
           <button
             className="flex gap-2 items-center"
             onClick={() => {
@@ -235,7 +234,7 @@ export default function ProductPreview() {
           </div>
         </div>
         <div className="tour-metrics">
-          {['Unique visitors', 'Load time (p95)', 'Bounce rate'].map((label, i) => (
+          {['Unique Visitors', 'Avg. Load (p95)', 'Bounce Rate'].map((label, i) => (
             <div key={label}>
               {label}
               <div>
@@ -290,7 +289,7 @@ export default function ProductPreview() {
                           }}
                         >
                           <code>{row.path}</code>
-                          <span>{regions[i]}</span>
+                          <span>{row.pop}</span>
                           <span>{row.latency}</span>
                         </button>
                       );

@@ -408,7 +408,7 @@ export default function Legal({ type }) {
                             <p className="mkt-eyebrow mb-3">{policy.eyebrow}</p>
                             <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
                                 <div className="max-w-2xl">
-                                    <h1 className="mkt-h1 !text-4xl sm:!text-5xl">{policy.headline}</h1>
+                                    <h1 className="mkt-h1">{policy.headline}</h1>
                                     <p className="mkt-lead mt-5">{policy.lead || policy.intro}</p>
                                     {policy.lead && (
                                         <p className="mkt-body mt-4 max-w-2xl text-sm">{policy.intro}</p>

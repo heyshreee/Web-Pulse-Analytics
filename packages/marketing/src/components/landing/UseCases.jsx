@@ -44,7 +44,7 @@ export default function UseCases() {
             </p>
           </div>
 
-          <div className="space-y-4 lg:col-span-8">
+          <div className="divide-y divide-white/[0.08] overflow-hidden rounded-lg border border-white/[0.08] lg:col-span-8">
             {USE_CASES.map((item) => (
               <article
                 key={item.audience}

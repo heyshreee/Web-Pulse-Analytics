@@ -68,7 +68,7 @@ const WorldMap = ({ activityData = [] }) => {
             }}
           >
             <Tooltip direction="top" offset={[0, -8]} opacity={1} permanent={false}>
-              <div className="bg-surface border border-line rounded p-2 text-center shadow-lg font-mono">
+              <div className="bg-surface border border-line rounded p-2 text-center font-mono">
                 <p className="text-[10px] text-emerald-500 uppercase tracking-wider mb-0.5">Incoming Hit</p>
                 <p className="text-xs text-ink font-medium mb-0.5">
                   {activity.ip}

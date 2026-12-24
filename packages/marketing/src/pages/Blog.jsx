@@ -255,11 +255,7 @@ function FeaturedCard({ post }) {
                 className="mkt-card mkt-card-hover group block overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFFFFF]/60"
             >
                 <div className="lg:grid lg:grid-cols-[0.92fr_1.35fr]">
-                    <div className="relative flex min-h-[19rem] flex-col justify-between overflow-hidden border-b border-white/[0.06] bg-[radial-gradient(circle_at_18%_12%,rgba(139,92,246,0.32),transparent_52%),linear-gradient(155deg,#151226_0%,#0B0F17_72%)] p-7 sm:p-9 lg:border-b-0 lg:border-r">
-                        <div
-                            aria-hidden="true"
-                            className="absolute inset-0 opacity-60 [background-image:linear-gradient(rgba(148,163,184,0.06)_1px,transparent_1px),linear-gradient(90deg,rgba(148,163,184,0.06)_1px,transparent_1px)] [background-size:40px_40px]"
-                        />
+                    <div className="relative flex min-h-[19rem] flex-col justify-between overflow-hidden border-b border-white/[0.06] bg-[#0E0E11] p-7 sm:p-9 lg:border-b-0 lg:border-r">
 
                         <div className="relative flex items-center justify-between gap-3">
                             <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#FFFFFF]">
@@ -283,7 +279,7 @@ function FeaturedCard({ post }) {
                                         {index < featuredPath.length - 1 && (
                                             <span
                                                 aria-hidden="true"
-                                                className="absolute left-[3px] top-2.5 h-full w-px bg-gradient-to-b from-[#FFFFFF]/50 to-[#FFFFFF]/10"
+                                                className="absolute left-[3px] top-2.5 h-full w-px bg-white/[0.14]"
                                             />
                                         )}
                                         <span className="relative h-1.5 w-1.5 shrink-0 rounded-full bg-[#FFFFFF] " />
@@ -651,7 +647,7 @@ export default function Blog() {
                             <div className="grid gap-8 lg:grid-cols-[0.82fr_1.18fr] lg:gap-12">
                                 <div>
                                     <p className="mkt-eyebrow">From reading to shipping</p>
-                                    <h2 className="mkt-h3 mt-4 !text-2xl">
+                                    <h2 className="mkt-h3 mt-4">
                                         Put the ideas to work.
                                     </h2>
                                     <p className="mkt-body mt-3">
@@ -712,7 +708,7 @@ export default function Blog() {
                                 className="mkt-glow left-1/2 top-[-160px] h-[320px] w-[560px] max-w-[110vw] -translate-x-1/2 bg-[#FFFFFF]/10"
                             />
                             <div className="relative">
-                                <h2 className="mkt-h3 !text-2xl sm:!text-3xl">
+                                <h2 className="mkt-h3">
                                     Curious about what we&apos;re building?
                                 </h2>
                                 <p className="mkt-lead mx-auto mt-4 max-w-2xl !text-base">

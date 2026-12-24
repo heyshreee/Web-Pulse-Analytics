@@ -45,7 +45,7 @@ export default function DocsIndex() {
         <div>
             <div className="mb-12 text-center">
                 <p className="mkt-eyebrow mb-4">{t('Documentation')}</p>
-                <h1 className="mkt-h1 !text-3xl sm:!text-4xl">
+                <h1 className="mkt-h1">
                     {heading}{' '}<span className="mkt-accent-text">{accent}</span>
                 </h1>
                 <p className="mkt-lead mx-auto mt-4 max-w-2xl">{description}</p>

@@ -1171,7 +1171,7 @@ function LinkedAccountsSection({ showToast }) {
             <div className="wp-panel bg-[var(--wp-bg-surface)] relative overflow-hidden">
                 {!isPro && (
                     <div className="absolute inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-10 p-4">
-                        <div className="text-center p-6 bg-[var(--wp-bg-surface)] border border-[var(--wp-border-default)] rounded-lg shadow-2xl max-w-sm">
+                        <div className="text-center p-6 bg-[var(--wp-bg-surface)] border border-[var(--wp-border-default)] rounded-lg max-w-sm">
                             <div className="flex h-10 w-10 items-center justify-center rounded border border-[var(--wp-border-default)] bg-[var(--wp-bg-subtle)] mx-auto mb-3">
                                 <Lock className="h-5 w-5 text-[var(--wp-text-primary)]" />
                             </div>

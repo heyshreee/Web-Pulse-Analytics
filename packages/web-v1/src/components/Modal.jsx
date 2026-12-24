@@ -64,7 +64,7 @@ export default function Modal({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 8 }}
             transition={{ duration: 0.18, ease: [0.2, 0, 0, 1] }}
-            className={`relative w-full ${maxWidth} bg-[var(--wp-bg-surface,#0a0a0a)] border border-[var(--wp-border-default,#222222)] rounded-lg shadow-2xl overflow-hidden z-10`}
+            className={`relative w-full ${maxWidth} bg-[var(--wp-bg-surface,#0a0a0a)] border border-[var(--wp-border-default,#222222)] rounded-lg overflow-hidden z-10`}
           >
             <div className="flex items-center justify-between px-5 py-3.5 border-b border-[var(--wp-border-default,#222222)] bg-[var(--wp-bg-surface,#0a0a0a)]">
               <h3 className="text-sm font-semibold tracking-tight text-[var(--wp-text-primary,#ededed)]">

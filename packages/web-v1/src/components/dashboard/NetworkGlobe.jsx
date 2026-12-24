@@ -155,7 +155,6 @@ const NetworkGlobe = ({
   isDark = true,
 }) => {
   const containerRef = useRef(null);
-  const bgRef = useRef(null);
   const stateRef = useRef({});
   const [dotsReady, setDotsReady] = useState(false);
 
@@ -719,9 +718,6 @@ const NetworkGlobe = ({
       s.ambientPts.visible = isDark;
       if (s.ambientMat) s.ambientMat.color.set(0x666666);
     }
-    if (bgRef.current) {
-      bgRef.current.style.background = 'transparent';
-    }
   }, [isDark]);
 
   // -------------------------------------------------------------------------
@@ -807,11 +803,6 @@ const NetworkGlobe = ({
       onPointerLeave={handlePointerLeave}
       onClick={handleClick}
     >
-      {/* Ambient background gradient behind the transparent globe */}
-      <div
-        ref={bgRef}
-        className="absolute inset-0 pointer-events-none"
-      />
       <div ref={containerRef} className="absolute inset-0" />
 
       {/* Zoom controls */}
@@ -821,7 +812,7 @@ const NetworkGlobe = ({
           onClick={(e) => { e.stopPropagation(); handleZoom(1); }}
           aria-label="Zoom in"
           title="Zoom in"
-          className="h-6 w-6 flex items-center justify-center rounded border border-[var(--wp-border-default)] bg-[var(--wp-bg-surface)] text-[var(--wp-text-secondary)] hover:text-[var(--wp-text-primary)] hover:border-[var(--wp-border-strong)] transition-colors shadow-sm"
+          className="h-6 w-6 flex items-center justify-center rounded border border-[var(--wp-border-default)] bg-[var(--wp-bg-surface)] text-[var(--wp-text-secondary)] hover:text-[var(--wp-text-primary)] hover:border-[var(--wp-border-strong)] transition-colors"
         >
           <Plus className="h-3 w-3" />
         </button>
@@ -830,7 +821,7 @@ const NetworkGlobe = ({
           onClick={(e) => { e.stopPropagation(); handleZoom(-1); }}
           aria-label="Zoom out"
           title="Zoom out"
-          className="h-6 w-6 flex items-center justify-center rounded border border-[var(--wp-border-default)] bg-[var(--wp-bg-surface)] text-[var(--wp-text-secondary)] hover:text-[var(--wp-text-primary)] hover:border-[var(--wp-border-strong)] transition-colors shadow-sm"
+          className="h-6 w-6 flex items-center justify-center rounded border border-[var(--wp-border-default)] bg-[var(--wp-bg-surface)] text-[var(--wp-text-secondary)] hover:text-[var(--wp-text-primary)] hover:border-[var(--wp-border-strong)] transition-colors"
         >
           <Minus className="h-3 w-3" />
         </button>
@@ -874,7 +865,7 @@ const NetworkGlobe = ({
             transform: 'translate(-50%, calc(-100% - 12px))',
           }}
         >
-          <div className="wp-panel bg-[var(--wp-bg-surface)] border border-[var(--wp-border-default)] rounded p-2.5 shadow-2xl min-w-[180px] font-sans">
+          <div className="wp-panel bg-[var(--wp-bg-surface)] border border-[var(--wp-border-default)] rounded p-2.5 min-w-[180px] font-sans">
             <div className="flex items-center gap-1.5 mb-1.5 text-xs font-medium text-[var(--wp-text-primary)] truncate">
               <MapPin className="h-3 w-3 text-emerald-400 shrink-0" />
               <span className="truncate">{tooltip.node.location || 'Unknown Location'}</span>

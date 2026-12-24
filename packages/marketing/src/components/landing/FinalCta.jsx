@@ -7,7 +7,7 @@ export default function FinalCta() {
   return (
     <section className="py-20 sm:py-24 bg-[#09090B]">
       <div className="mkt-container">
-        <div className="grid grid-cols-1 gap-8 bg-[#111111] p-8 sm:p-12 lg:grid-cols-12 lg:items-center">
+        <div className="grid grid-cols-1 gap-8 rounded-lg border border-white/[0.08] bg-[#0E0E11] p-8 sm:p-12 lg:grid-cols-12 lg:items-center">
           <div className="lg:col-span-8">
             <h2 className="mkt-h2">
               Start on Nano.

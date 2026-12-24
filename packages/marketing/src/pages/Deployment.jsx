@@ -48,12 +48,12 @@ function CloudPlans({ billing }) {
   return (
     <>
       <h2 className="mkt-h2">Cloud plans</h2>
-      <div className="my-8 grid gap-px border border-[#222] bg-[#222] sm:grid-cols-2 lg:grid-cols-4">
+      <div className="my-8 grid gap-px rounded-lg overflow-hidden border border-white/[0.08] bg-white/[0.08] sm:grid-cols-2 lg:grid-cols-4">
         {individualPlans.map(plan => (
           <div key={plan.id} className="bg-[#0E0E11] p-6">
             <h3 className="mkt-h3">{plan.name}</h3>
             <p className="my-3 text-sm text-[#B3B3AF]">
-              <span className="metric-num text-2xl font-semibold text-white">{formatINR(plan.amount)}</span> / month
+              <span className="metric-num text-4xl font-medium text-white">{formatINR(plan.amount)}</span> / month
             </p>
             <p className="text-sm text-[#B3B3AF]">{plan.description}</p>
           </div>

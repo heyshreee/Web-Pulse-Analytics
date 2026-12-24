@@ -139,7 +139,7 @@ export default function Integrations() {
                 <div className="flex h-11 w-11 items-center justify-center rounded-md border border-white/15 bg-[#FFFFFF]/10">
                   <Plug className="h-5 w-5 text-[#FFFFFF]" aria-hidden="true" />
                 </div>
-                <h2 className="mkt-h3 !text-xl">Build your own integration</h2>
+                <h2 className="mkt-h3">Build your own integration</h2>
               </div>
               <p className="text-lg font-semibold text-[#FFFFFF]">WebPulse is API-first.</p>
               <p className="mkt-body mt-1 max-w-2xl">
