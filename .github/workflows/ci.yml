@@ -138,11 +138,17 @@ jobs:
           printf '%s\n' postgres:17-alpine postgrest/postgrest:v13.0.7 nginx:alpine redis:7-alpine |
             xargs -n 1 -P 4 docker pull
 
+      - name: Set up Buildx for layer caching
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
       - name: Build isolated test images
-        run: |
-          docker build --target builder -t wp-accept-tracker -f packages/server/Dockerfile .
-          docker build -t wp-accept-server -f packages/server/Dockerfile .
-          docker build -t wp-accept-frontend -f docker/frontend.Dockerfile .
+        uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
+        with:
+          source: .
+          files: scripts/acceptance/docker-bake.hcl
+          load: true
+          push: false
+
       - name: Test distributed access, database permissions and isolated billing
         run: bash scripts/acceptance/run.sh
 
