@@ -14,9 +14,20 @@ import { requireFeature, requireSurfaceAccess } from '../../middlewares/entitlem
 router.options('/count', trackingCors);
 router.get('/count', trackingCors, rateLimiter, visitorController.getEventCount);
 
-router.use(dashboardIpLimiter);
-router.use(auth);
-router.use(apiPlanLimiter);
+// Expose durations only, never limiter keys, identities or query details.
+function measured(stage, middleware) {
+  return (req, res, next) => {
+    if (req.path !== '/dashboard-ranges') return middleware(req, res, next);
+    const start = performance.now();
+    return middleware(req, res, error => {
+      res.append('Server-Timing', stage + ';dur=' + Math.round(performance.now() - start));
+      next(error);
+    });
+  };
+}
+router.use(measured('ip', dashboardIpLimiter));
+router.use(measured('session', auth));
+router.use(measured('plan', apiPlanLimiter));
 router.use(requireSurfaceAccess());
 
 // Global & Organization Analytics

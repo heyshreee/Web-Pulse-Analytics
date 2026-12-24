@@ -1,3 +1,4 @@
+import { isAllowedOrigin } from '../config/origins.js';
 import supabase from '../config/supabase.js';
 import { env } from '../config/env.js';
 import { policyFor } from '../services/entitlementPolicy.js';
@@ -80,6 +81,10 @@ export const dashboardRanges = asyncHandler(async (req, res) => {
       'id, last_seen, referrer, country'), 'last_seen'), ranges.visitor)),
   ]);
   res.setHeader('Cache-Control', 'private, no-store');
-  res.setHeader('Server-Timing', timings.join(', '));
-  res.json({ asOf, projects, realTimeVisitors: checked(live).count, ranges: ranges.finish(recent, organization) });
+  res.append('Server-Timing', timings.join(', '));
+  if (req.headers.origin && isAllowedOrigin(req.headers.origin)) {
+    res.setHeader('Timing-Allow-Origin', req.headers.origin);
+  }
+  const initial = req.query.initial === '1' ? { user: req.user } : {};
+  res.json({ ...initial, asOf, projects, realTimeVisitors: checked(live).count, ranges: ranges.finish(recent, organization) });
 });

@@ -894,6 +894,25 @@ async function run() {
     await settle();
     await page.reload({ waitUntil: 'networkidle' });
     await total(3);
+    const startupReads = [];
+    const observeStartup = request => {
+      if (request.method() === 'GET' && request.url().startsWith(API_URL + '/api/v1/')) {
+        const url = new URL(request.url());
+        if (url.pathname.endsWith('/dashboard-ranges') || url.pathname.endsWith('/auth/me')) {
+          startupReads.push(url.pathname + url.search);
+        }
+      }
+    };
+    page.on('request', observeStartup);
+    await page.goto(V1_URL + '/dashboard', { waitUntil: 'networkidle' });
+    await total(3);
+    page.off('request', observeStartup);
+    assert.deepEqual(startupReads, ['/api/v1/analytics/dashboard-ranges?initial=1']);
+    const latency = await page.evaluate(() => performance.getEntriesByType('resource')
+      .find(r => r.name.endsWith('/dashboard-ranges?initial=1')).duration);
+    const ready = await page.evaluate(() => performance.getEntriesByName('webpulse:dashboard-data-ready')[0]?.startTime);
+    assert.ok(ready >= latency);
+    console.log('Dashboard first read / navigation to data (ms)', Math.round(latency), Math.round(ready));
     record(
       'tracking',
       true,
