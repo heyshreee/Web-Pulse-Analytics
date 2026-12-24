@@ -13,7 +13,7 @@ const ShareReport = lazy(() => import('./pages/ShareReport'));
 const Login = lazy(() => import('./pages/Login'));
 const Register = lazy(() => import('./pages/Register'));
 const dashboardModule = () => import('./pages/Dashboard');
-const Dashboard = lazy(dashboardModule);
+const LazyDashboard = lazy(dashboardModule);
 const Status = lazy(() => import('./pages/Status'));
 const Projects = lazy(() => import('./pages/Projects'));
 const ProjectDetail = lazy(() => import('./pages/ProjectDetail'));
@@ -112,6 +112,7 @@ function AdminRoute() {
 
 function App() {
     const startup = useRef(null);
+    const [Dashboard, setDashboard] = useState(() => LazyDashboard);
     const [deployment, setDeployment] = useState(null);
     useEffect(() => {
         let active = true;
@@ -119,7 +120,9 @@ function App() {
         if (/^\/(dashboard\/?)?$/.test(window.location.pathname) && isAuthenticated()) {
             // One document load only. Start the module and authenticated data
             // alongside metadata. Never persist a snapshot across navigations.
-            dashboardModule().catch(() => {});
+            dashboardModule().then(module => {
+                if (active) setDashboard(() => module.default);
+            }).catch(() => {});
             startup.current = apiRequest('/analytics/dashboard-ranges?initial=1').catch(() => null);
         }
         const invalidate = () => { startup.current = null; };
