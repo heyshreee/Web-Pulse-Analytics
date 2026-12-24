@@ -113,7 +113,8 @@ export const getSession = async (tokenId) => {
  */
 export const isSessionActive = async (tokenId) => {
     if (!tokenId) return null;
-    if (!(await isStoreAvailable())) return null;
+    // The revocation read is itself an availability check on cold instances.
+    if (storeState === false && Date.now() - lastProbeAt < REPROBE_INTERVAL_MS) return null;
 
     const { data, error } = await supabase
         .from(TABLE)
@@ -125,6 +126,7 @@ export const isSessionActive = async (tokenId) => {
         console.error('[sessions] failed to check session:', error.message);
         return null;
     }
+    storeState = true;
     if (!data) return false;
     if (data.revoked_at) return false;
     if (data.expires_at && new Date(data.expires_at) <= new Date()) return false;

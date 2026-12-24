@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { quotaFetch } from '../config/upstream.js';
 import AppError from '../errors/AppError.js';
 
 // Counters and expiry must be written together, even if the worker exits.
@@ -7,7 +8,7 @@ local hits = redis.call('INCR', KEYS[1])
 if hits == 1 then redis.call('PEXPIRE', KEYS[1], ARGV[1]) end
 return {hits, redis.call('PTTL', KEYS[1])}`;
 
-export function windowStore(scope, config = process.env, request = fetch) {
+export function windowStore(scope, config = process.env, request = config.WP_RUNTIME === 'vercel-functions' ? quotaFetch : fetch) {
   if (config.WP_RUNTIME !== 'vercel-functions') return undefined;
   const prefix = 'wp:' + config.VERCEL_ENV + ':' + scope + ':';
   let windowMs;
