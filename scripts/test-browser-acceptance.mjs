@@ -546,7 +546,7 @@ async function run() {
           if (label === 'marketing') {
             const sizes = await page.locator('#preview .tour-metrics strong').evaluateAll(nodes =>
               nodes.map(node => getComputedStyle(node).fontSize));
-            assert.deepEqual(sizes, ['24px', '24px', '24px'], 'Preview KPI scale at ' + vp.width);
+            assert.deepEqual(sizes, ['24px', '24px', '24px', '24px'], 'Preview KPI scale at ' + vp.width);
           }
           if (label === 'dashboard') {
             const sizes = await page.locator('.wp-kpi-value').evaluateAll(nodes =>
@@ -621,7 +621,14 @@ async function run() {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await preview.getByRole('button', { name: 'Play tour' }).click();
     await preview.locator('[data-running="true"] .cross').waitFor();
+    const cursor = preview.locator('.demo-pointer');
+    await cursor.waitFor();
+    const startPointer = await cursor.boundingBox();
+    const initialRow = await preview.locator('.tour-row').first().innerText();
     await preview.getByText(/Tue · 4,210 views/).waitFor();
+    await page.waitForTimeout(800);
+    assert.notDeepEqual(await cursor.boundingBox(), startPointer);
+    assert.notEqual(await preview.locator('.tour-row').first().innerText(), initialRow);
     await preview.getByRole('button', { name: 'Pause tour' }).click();
     await preview.locator('[data-running="false"]').waitFor();
     await preview.getByRole('button', { name: 'Play tour' }).click();
@@ -631,7 +638,7 @@ async function run() {
     await preview.getByRole('button', { name: /Thu, 5120 views/ }).click();
     await preview.getByText(/Thu · 5,120 views/).waitFor();
     await preview.getByRole('button', { name: 'Sources' }).click();
-    await preview.getByText('github.com', { exact: true }).waitFor();
+    await preview.locator('.demo-feed > div:first-child').getByText('github.com', { exact: true }).waitFor();
     await preview.getByRole('button', { name: 'Activity', exact: true }).click();
     await preview.getByRole('button', { name: /docs\/getting-started/ }).click();
     await preview.getByText(/Berlin · Desktop/).waitFor();
@@ -997,29 +1004,24 @@ async function run() {
         }
         await settle();
         page.off('request', watch);
-        assert.equal(requests.filter(p => p.endsWith('/analytics/overview')).length, 4);
-        assert.equal(requests.some(p => p.includes('/analytics/projects/')), false);
+        assert.equal(requests.some(p => p.includes('/analytics/')), false, 'Range clicks use the loaded snapshot');
         await page.locator('aside').getByRole('link', { name: 'Help & Docs' }).waitFor();
-
-        // Hold a real 24h response behind a newer selection to exercise late arrivals.
-        const slow = API_URL + '/api/v1/analytics/overview?range=24h';
+        // Selection must work even if every future analytics request is stalled.
+        const hold = API_URL + '/api/v1/analytics/dashboard-ranges';
         let release;
         const held = new Promise(resolve => { release = resolve; });
-        await page.route(slow, async route => {
-          await held;
-          await route.continue();
-        }, { times: 1 });
-        const late = page.waitForResponse(slow);
+        const delay = async route => { await held; await route.continue(); };
+        await page.route(hold, delay);
         try {
-          await Promise.all([page.waitForRequest(slow), button(/^24h$/i).click()]);
-          await button(/^7d$/i).click();
-          await page.getByText('7 data points', { exact: true }).waitFor();
+          for (const range of ['24h', '7d', 'Live', '7d']) {
+            await button(new RegExp('^' + range + '$', 'i')).click();
+            assert.ok(await page.getByText('Recorded telemetry hits (' + range + ')', { exact: true }).isVisible());
+          }
+          assert.ok(await page.getByText('7 data points', { exact: true }).isVisible());
         } finally {
           release();
+          await page.unroute(hold, delay);
         }
-        assert.equal((await late).status(), 200);
-        await settle();
-        assert.ok(await page.getByText('7 data points', { exact: true }).isVisible());
       }
       if (route === detail) {
         await button('Share').click();

@@ -3,7 +3,8 @@ import { renderTrackerScript, isValidTrackingId } from '@webpulse/tracker';
 import { classifyHit } from '../utils/classifyHit.js';
 import { isSafeApiKey } from '@webpulse/utilities';
 import supabase from '../config/supabase.js';
-import { getDashboardCoordinates, getHighAccuracyGeo } from '../services/geo.service.js';
+import { dashboardActivity } from '../services/dashboardActivity.js';
+import { getHighAccuracyGeo } from '../services/geo.service.js';
 import { UAParser } from 'ua-parser-js';
 import { isUuid } from '../utils/uuid.js';
 import { resolveAuthorizedProject } from '../utils/projectAuth.js';
@@ -558,50 +559,7 @@ export const getDashboardStats = asyncHandler(async (req, res) => {
         .map((s, i) => ({ ...s, color: ['#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6'][i] || '#CBD5E1' }));
 
     const allowGlobe = !env.cloudMode || policyFor(req.user).features.globe_analyze;
-    const liveActivity = await Promise.all((recentActivity || []).map(async v => {
-        const visitor = v.visitors || {};
-        const city = visitor.city === 'Unknown' ? '' : visitor.city;
-        const country = visitor.country === 'Unknown' ? '' : visitor.country;
-        const location = [city, country].filter(Boolean).join(', ') || 'Unknown Location';
-
-        let site = 'Unknown Site';
-        let path = '/';
-        try {
-            const url = new URL(v.page_url);
-            site = url.hostname;
-            path = url.pathname;
-        } catch (_e) {
-            site = v.page_url || 'Unknown';
-        }
-
-        let lat = null;
-        let lng = null;
-        if (allowGlobe && visitor.ip_address) {
-            const geo = await getDashboardCoordinates(visitor.ip_address);
-            lat = geo.lat;
-            lng = geo.lng;
-        }
-
-        const deviceLabel =
-            visitor.device_type === 'mobile' ? 'Mobile' :
-            visitor.device_type === 'tablet' ? 'Tablet' :
-            visitor.device_type === 'desktop' ? 'Desktop' :
-            (visitor.device_type || 'Desktop');
-
-        return {
-            id: v.id,
-            type: 'view',
-            location,
-            ...(allowGlobe ? { lat, lng } : {}),
-            site,
-            path,
-            title: v.title,
-            device: deviceLabel,
-            browser: visitor.browser || 'Unknown',
-            os: visitor.os || 'Unknown',
-            timestamp: v.created_at
-        };
-    }));
+    const liveActivity = await dashboardActivity(recentActivity, allowGlobe);
 
     const sparklineMap = {};
     for (let i = 29; i >= 0; i--) {

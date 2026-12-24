@@ -602,6 +602,24 @@ test('Socket.IO join_project permits owner and active project_members while reje
   assert.ok(!outsiderRes.joined.includes(`project_${PROJECT_ID}`));
 });
 
+test('dashboard snapshot is scoped to the signed-in account and excludes raw visitor details', async (t) => {
+  const db = createMemoryDb({ plan: 'pro' });
+  const url = await startServer(t, db) + '/api/v1/analytics/dashboard-ranges';
+  db.tables.page_views[0].user_id = OWNER_ID;
+  db.tables.visitors[0].user_id = OWNER_ID;
+  db.tables.events.push({ id: 'one', project_id: PROJECT_ID, occurred_at: new Date().toISOString() });
+  assert.equal((await fetch(url)).status, 401);
+  const res = await fetch(url, { headers: makeAuthHeaders(db, OWNER_ID) });
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get('cache-control'), /no-store/);
+  const data = await res.json();
+  assert.equal(data.ranges['24h'].eventsCount, 2);
+  assert.equal(data.ranges['24h'].organizationEvents, undefined);
+  assert.doesNotMatch(JSON.stringify(data.ranges), /ip_address|visitor_id|session_id|visitor_hash/);
+  const other = await fetch(url, { headers: makeAuthHeaders(db, OUTSIDER_ID) });
+  assert.equal((await other.json()).ranges['30d'].eventsCount, 0);
+});
+
 test('legacy share URLs only allow an authenticated owner preview', async (t) => {
   const db = createMemoryDb({ plan: 'pro' });
   const project = db.tables.projects.find(p => p.id === PROJECT_ID);
