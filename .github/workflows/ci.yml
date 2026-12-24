@@ -263,8 +263,9 @@ jobs:
           cache: npm
           cache-dependency-path: package-lock.json
 
-      - name: Install workspace dependencies
-        run: npm ci
+      # V1 supplies ESLint and esbuild for the tracker build.
+      - name: Install workspace dependencies and tools
+        run: npm ci --workspace=@webpulse/server --workspace=webpulse-v1 --include-workspace-root
 
       - name: Build @webpulse/tracker (server dependency)
         run: npm --workspace=@webpulse/tracker run build
@@ -297,8 +298,9 @@ jobs:
           cache: npm
           cache-dependency-path: package-lock.json
 
-      - name: Install workspace dependencies
-        run: npm ci
+      # Keep the worker’s TypeScript compiler available for frontend checks.
+      - name: Install workspace dependencies and tools
+        run: npm ci --workspace=webpulse-marketing --workspace=@webpulse/status-worker --include-workspace-root
 
       - name: Lint webpulse-marketing
         run: npm --workspace=webpulse-marketing run lint
@@ -342,8 +344,9 @@ jobs:
           cache: npm
           cache-dependency-path: package-lock.json
 
-      - name: Install workspace dependencies
-        run: npm ci
+      # Keep the worker’s TypeScript compiler available for frontend checks.
+      - name: Install workspace dependencies and tools
+        run: npm ci --workspace=webpulse-v1 --workspace=@webpulse/status-worker --include-workspace-root
 
       - name: Lint webpulse-v1
         run: npm --workspace=webpulse-v1 run lint
