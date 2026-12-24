@@ -279,17 +279,17 @@ export default function ProductPreview() {
           <div className="demo-rail">
             <small>Workspace</small>
             <span><LayoutDashboard /> Dashboard</span>
-            <a href="/features"><Folder /> Projects</a>
+            <span><Folder /> Projects</span>
             <button onClick={() => { stopTour(); setTab('Activity'); show(false);
               frame.current.querySelector('.demo-feed').scrollIntoView({block: 'center'}); }}>
               <Activity /> Activity Log
             </button>
-            <a href="/api"><KeyRound /> API Keys</a>
-            <a href="/pricing"><CreditCard /> Billing</a>
+            <span><KeyRound /> API Keys</span>
+            <span><CreditCard /> Billing</span>
             <small>Pinned domains</small>
             <span>webpulseanalytics.tech</span>
-            <a href="/pricing">Manage plan</a>
-            <a href="https://www.docs.webpulseanalytics.tech/"><BookOpen /> Help &amp; Docs</a>
+            <span>Manage plan</span>
+            <span><BookOpen /> Help &amp; Docs</span>
           </div>
           <div className="demo-main">
           <div className="demo-controls">

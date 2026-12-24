@@ -12,7 +12,6 @@ import { useToast } from '../context/ToastContext';
 import { lazy, memo, Suspense } from 'react';
 const NetworkGlobe = memo(lazy(() => import('../components/dashboard/NetworkGlobe')));
 import { useTheme } from '../context/ThemeContext';
-import AnimatedNumber from '../components/AnimatedNumber';
 import {
   AreaChart,
   Area,
@@ -673,7 +672,7 @@ export default function Dashboard() {
           </div>
           <div className="mt-1">
             <span className="wp-kpi-value text-2xl font-bold tracking-tight text-[var(--wp-text-primary)] tabular-nums">
-              <AnimatedNumber value={realTimeVisitors || 0} />
+              {realTimeVisitors?.toLocaleString() ?? '—'}
             </span>
           </div>
           <div className="text-[11px] font-mono text-[var(--wp-text-muted)] mt-1 truncate">
