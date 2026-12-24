@@ -77,10 +77,10 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
 
-      - name: Setup Node 22
+      - name: Setup Node 24
         uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
           cache-dependency-path: package-lock.json
 
@@ -175,7 +175,7 @@ jobs:
           echo "" >> "$GITHUB_STEP_SUMMARY"
           echo "| Parameter | Value |" >> "$GITHUB_STEP_SUMMARY"
           echo "|---|---|" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **Application** | Backend API (\`packages/server\` / \`@webpulse/server\` - Persistent Node.js 22 + Socket.IO) |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Application** | Backend API (\`packages/server\` / \`@webpulse/server\` - Persistent Node.js 24 + Socket.IO) |" >> "$GITHUB_STEP_SUMMARY"
           echo "| **GitHub Environment** | \`${{ inputs.environment }}\` |" >> "$GITHUB_STEP_SUMMARY"
           echo "| **Target Domain** | $TARGET_DOMAIN |" >> "$GITHUB_STEP_SUMMARY"
           echo "| **Commit SHA** | \`${{ github.sha }}\` |" >> "$GITHUB_STEP_SUMMARY"

@@ -42,7 +42,12 @@ dc() {
     docker compose --env-file /dev/null -p "$project" -f docker-compose.yml -f scripts/acceptance/compose.yaml \
       --profile full --profile proxy --profile redis "$@"
 }
-cleanup() { dc down --volumes --remove-orphans --timeout 5; }
+# Use service-specific grace periods, including the fixture API's shorter limit.
+cleanup() { dc down --volumes --remove-orphans; }
+phase_done() {
+  printf 'Acceptance [%s] %s: %ds\n' "$edition" "$1" "$((SECONDS - phase_start))"
+  phase_start=$SECONDS
+}
 finish() {
   local status=0
   cleanup || status=$?
@@ -56,6 +61,7 @@ for edition in "${editions[@]}"; do
   if [ "$edition" != community ]; then cloud=true; schema=development_full_schema; fi
   trap finish EXIT
   echo "Testing $edition ($schema)"
+  phase_start=$SECONDS
   dc up --wait --wait-timeout 60 db
   cat scripts/acceptance/roles.sql "supabase/$schema.sql" scripts/acceptance/faults.sql | dc exec -T db psql -Xq -v ON_ERROR_STOP=1 -U postgres >/dev/null
   if [ "$edition" = upgraded-cloud ]; then
@@ -92,7 +98,9 @@ SQL
   fi
   dc exec -T db psql -Xq -v ON_ERROR_STOP=1 -U postgres < scripts/acceptance/permissions.sql
   dc exec -T db psql -Xq -v ON_ERROR_STOP=1 -U postgres < scripts/acceptance/policy-check.sql
+  phase_done "Database setup and policies"
   dc up --wait --wait-timeout 150 --no-build --pull never
+  phase_done "Stack startup"
   dc exec -T -e NODE_OPTIONS= -e NODE_EXTRA_CA_CERTS=/tmp-tracker.crt -e TEST_REST_SECRET="$TEST_REST_SECRET" server node --input-type=module < scripts/acceptance/flows.mjs
   if [ "$cloud" = true ]; then
     dc exec -T -e NODE_OPTIONS= server node --input-type=module < scripts/acceptance/billing.mjs
@@ -102,16 +110,21 @@ SQL
   }
   before=$(owner_id)
   test -n "$before"
+  phase_done "Application checks"
   dc restart server
   dc up --wait --wait-timeout 150 --no-build --pull never
+  phase_done "API restart"
   dc restart redis
   dc up --wait --wait-timeout 150 --no-build --pull never
   test "$(dc exec -T redis redis-cli ping)" = PONG
-  dc down --timeout 5
+  phase_done "Redis restart"
+  dc down
+  phase_done "Stack shutdown"
   dc up --wait --wait-timeout 150 --no-build --pull never
   test "$(owner_id)" = "$before"
   dc exec -T server node -e "fetch('http://127.0.0.1:3000/health').then(r=>{if(!r.ok)process.exit(1)})"
   echo "Passed API, Redis and full stack restart with persisted user for $edition"
+  phase_done "Stack restart and persistence"
   if [ "$edition" != "${editions[-1]}" ]; then cleanup; fi
 done
 finish

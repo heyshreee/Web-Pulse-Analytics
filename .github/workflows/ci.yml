@@ -37,6 +37,7 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
+          fetch-depth: 2
 
       - name: Setup Node 24
         uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
@@ -44,6 +45,13 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: package-lock.json
+
+      - name: Report affected workspaces
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          node --test scripts/affected-workspaces.test.mjs
+          node scripts/affected-workspaces.mjs "$BASE_SHA" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Install workspace dependencies
         run: npm ci
@@ -110,7 +118,7 @@ jobs:
         run: node scripts/check-redis-limits.mjs "${{ job.services.limitsdb.id }}"
 
       - name: Verify Socket.IO delivery across API instances
-        run: node scripts/check-socket-fanout.mjs "${{ job.services.limitsdb.ports[6379] }}"
+        run: node scripts/check-socket-fanout.mjs "${{ job.services.limitsdb.ports['6379'] }}"
 
       - name: Exercise payment transaction in disposable PostgreSQL
         run: |
@@ -123,7 +131,11 @@ jobs:
           } | docker exec -i "${{ job.services.billingdb.id }}" psql -X -U postgres -v ON_ERROR_STOP=1
 
   acceptance:
-    name: Two-node Community and Cloud acceptance
+    name: Two-node acceptance (${{ matrix.edition }})
+    strategy:
+      fail-fast: false
+      matrix:
+        edition: [community, cloud, upgraded-cloud]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -133,17 +145,27 @@ jobs:
       - uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af
         with:
           node-version: 24
-      - name: Build isolated test images
+      - name: Pull independent acceptance images in parallel
         run: |
-          docker pull postgres:17-alpine
-          docker pull postgrest/postgrest:v13.0.7
-          docker pull nginx:alpine
-          docker pull redis:7-alpine
-          docker build --target builder -t wp-accept-tracker -f packages/server/Dockerfile .
-          docker build -t wp-accept-server -f packages/server/Dockerfile .
-          docker build -t wp-accept-frontend -f docker/frontend.Dockerfile .
+          printf '%s\n' postgres:17-alpine postgrest/postgrest:v13.0.7 nginx:alpine redis:7-alpine |
+            xargs -n 1 -P 4 docker pull
+
+      - name: Set up Buildx for layer caching
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build isolated test images
+        uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
+        env:
+          # All editions build the same images. Only one runner updates the shared caches.
+          WP_EXPORT_CACHE: ${{ matrix.edition == 'community' && 'true' || 'false' }}
+        with:
+          source: .
+          files: scripts/acceptance/docker-bake.hcl
+          load: true
+          push: false
+
       - name: Test distributed access, database permissions and isolated billing
-        run: bash scripts/acceptance/run.sh
+        run: bash scripts/acceptance/run.sh "${{ matrix.edition }}"
 
   tracker:
     name: Tracker SDK (@webpulse/tracker)
@@ -161,20 +183,18 @@ jobs:
           cache: npm
           cache-dependency-path: package-lock.json
 
-      - name: Install workspace dependencies
-        run: npm ci
-
-      - name: Build @webpulse/tracker
-        run: npm --workspace=@webpulse/tracker run build
+      # V1 supplies esbuild and ESLint. The tracker pretest script builds the SDK.
+      - name: Install tracker and build tools
+        run: npm ci --workspace=@webpulse/tracker --workspace=webpulse-v1 --include-workspace-root
 
       - name: Lint @webpulse/tracker
         run: npm --workspace=@webpulse/tracker run lint
 
-      - name: Typecheck @webpulse/tracker
-        run: npm --workspace=@webpulse/tracker run typecheck
-
-      - name: Test @webpulse/tracker
+      - name: Build and test @webpulse/tracker
         run: npm --workspace=@webpulse/tracker test
+
+      - name: Typecheck @webpulse/tracker including built bundles
+        run: npm --workspace=@webpulse/tracker run typecheck
 
   shared:
     name: Shared Packages (shared/*)
@@ -192,8 +212,9 @@ jobs:
           cache: npm
           cache-dependency-path: package-lock.json
 
-      - name: Install workspace dependencies
-        run: npm ci
+      # Keep the worker's pinned TypeScript compiler available for declaration checks.
+      - name: Install shared packages and TypeScript
+        run: npm ci --workspace=shared --workspace=@webpulse/status-worker --include-workspace-root
 
       - name: Lint shared/*
         run: |
@@ -217,7 +238,6 @@ jobs:
     name: Backend API (@webpulse/server) Cloud mode ${{ matrix.cloud }}
     strategy:
       fail-fast: false
-      max-parallel: 1
       matrix:
         cloud: ['false', 'true']
     runs-on: ubuntu-latest
@@ -251,8 +271,9 @@ jobs:
           cache: npm
           cache-dependency-path: package-lock.json
 
-      - name: Install workspace dependencies
-        run: npm ci
+      # V1 supplies ESLint and esbuild for the tracker build.
+      - name: Install workspace dependencies and tools
+        run: npm ci --workspace=@webpulse/server --workspace=webpulse-v1 --include-workspace-root
 
       - name: Build @webpulse/tracker (server dependency)
         run: npm --workspace=@webpulse/tracker run build
@@ -285,8 +306,9 @@ jobs:
           cache: npm
           cache-dependency-path: package-lock.json
 
-      - name: Install workspace dependencies
-        run: npm ci
+      # Keep the worker’s TypeScript compiler available for frontend checks.
+      - name: Install workspace dependencies and tools
+        run: npm ci --workspace=webpulse-marketing --workspace=@webpulse/status-worker --include-workspace-root
 
       - name: Lint webpulse-marketing
         run: npm --workspace=webpulse-marketing run lint
@@ -330,8 +352,9 @@ jobs:
           cache: npm
           cache-dependency-path: package-lock.json
 
-      - name: Install workspace dependencies
-        run: npm ci
+      # Keep the worker’s TypeScript compiler available for frontend checks.
+      - name: Install workspace dependencies and tools
+        run: npm ci --workspace=webpulse-v1 --workspace=@webpulse/status-worker --include-workspace-root
 
       - name: Lint webpulse-v1
         run: npm --workspace=webpulse-v1 run lint

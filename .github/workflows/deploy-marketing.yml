@@ -68,10 +68,10 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
 
-      - name: Setup Node 22
+      - name: Setup Node 24
         uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
           cache-dependency-path: package-lock.json
 
@@ -144,10 +144,10 @@ jobs:
           name: marketing-dist-${{ inputs.environment }}-${{ github.sha }}
           path: packages/marketing/dist
 
-      - name: Setup Node 22
+      - name: Setup Node 24
         uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
         with:
-          node-version: 22
+          node-version: 24
 
       - name: Assemble Vercel prebuilt output & deploy
         id: provider_deploy
