@@ -50,7 +50,7 @@ function CloudPlans({ billing }) {
       <h2 className="mkt-h2">Cloud plans</h2>
       <div className="my-8 grid gap-px border border-[#222] bg-[#222] sm:grid-cols-2 lg:grid-cols-4">
         {individualPlans.map(plan => (
-          <div key={plan.id} className="bg-[#0A0A0A] p-6">
+          <div key={plan.id} className="bg-[#0E0E11] p-6">
             <h3 className="mkt-h3">{plan.name}</h3>
             <p className="my-3 text-sm text-[#B3B3AF]">
               <span className="metric-num text-2xl font-semibold text-white">{formatINR(plan.amount)}</span> / month
@@ -88,7 +88,7 @@ export default function Deployment({ selfHosted = false }) {
         <div>
           <p className="mb-5 font-mono text-xs uppercase tracking-widest text-[#B3B3AF]">{page.title}</p>
           <h1 className="mkt-h1 max-w-[16ch]">{page.headline}</h1>
-          <p className="mkt-lead mt-6 max-w-[48ch] text-[#C8C8C4]">{page.summary}</p>
+          <p className="mkt-lead mt-6 max-w-[48ch] text-[#EDEDEF]">{page.summary}</p>
           <div className="mt-8 flex flex-wrap items-center gap-4">
             {selfHosted ? (
               <a className="mkt-btn mkt-btn-secondary mkt-btn-md" href={REPO_URL}>View repository</a>
@@ -100,7 +100,7 @@ export default function Deployment({ selfHosted = false }) {
             </Link>
           </div>
         </div>
-        <div className="divide-y divide-[#222] border border-[#222] bg-[#0A0A0A]">
+        <div className="divide-y divide-[#222] border border-[#222] bg-[#0E0E11]">
           {page.steps.map(([title, body], index) => (
             <div className="flex gap-4 p-5 sm:gap-6 sm:p-7" key={title}>
               <span className="font-mono text-sm text-[#B3B3AF]" aria-hidden="true">0{index + 1}</span>
@@ -112,14 +112,14 @@ export default function Deployment({ selfHosted = false }) {
           ))}
         </div>
       </section>
-      <section className="border-t border-[#222] bg-[#0A0A0A] py-16">
+      <section className="border-t border-[#222] bg-[#0E0E11] py-16">
         <div className="mkt-container">
           {selfHosted ? (
             <>
               <h2 className="mkt-h2">Operating your instance</h2>
               <div className="my-8 grid gap-px bg-[#222] md:grid-cols-2">
                 {operations.map(([title, body]) => (
-                  <div className="bg-[#050505] p-6" key={title}>
+                  <div className="bg-[#09090B] p-6" key={title}>
                     <h3 className="mkt-h3">{title}</h3>
                     <p className="mkt-body mt-3 text-[#B3B3AF]">{body}</p>
                   </div>

@@ -143,7 +143,7 @@ function Workspace() {
             <div className="mx-auto flex max-w-[1400px]">
                 <DocsSidebar activeTo={activeTo} variant="rail" />
                 <div className="min-w-0 flex-1 px-4 pb-20 sm:px-8 lg:px-12">
-                    <div className="sticky top-0 z-30 mx-auto flex max-w-3xl items-center gap-2 border-b border-[#222] bg-[#050505] py-4 sm:gap-4">
+                    <div className="sticky top-0 z-30 mx-auto flex max-w-3xl items-center gap-2 border-b border-[#222] bg-[#09090B] py-4 sm:gap-4">
                         <button className="p-2 lg:hidden" aria-label={t('Browse documentation')}
                             aria-expanded={sidebarOpen} aria-controls="docs-drawer"
                             onClick={() => { drawer.current.showModal(); setSidebarOpen(true); }}>
@@ -152,7 +152,7 @@ function Workspace() {
                         <DocsSearch />
                         <label className="flex items-center gap-1.5 text-sm">
                             <Languages size={17} aria-hidden="true" className="hidden sm:block" />
-                            <select className="max-w-24 bg-[#050505] py-2 text-white sm:max-w-none"
+                            <select className="max-w-24 bg-[#09090B] py-2 text-white sm:max-w-none"
                                 aria-label={t('Language')} value={language} onChange={selectLanguage}>
                                 {Object.entries(languages).map(([code, name]) => (
                                     <option key={code} value={code} lang={code}>{name}</option>

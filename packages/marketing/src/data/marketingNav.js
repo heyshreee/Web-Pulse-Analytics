@@ -4,9 +4,8 @@ import { documentationUrl } from '@webpulse/utilities';
  * Keep ordering in sync with the footer's product column.
  */
 export const MARKETING_LINKS = [
-  { to: '/features', label: 'Features' },
-  { to: '/integrations', label: 'Integrations' },
+  { to: '/features', label: 'Product' },
   { to: documentationUrl(), label: 'Docs' },
   { to: '/pricing', label: 'Pricing' },
-  { to: '/blog', label: 'Blog' },
+  { to: 'https://github.com/heyshreee/Web-Pulse-Analytics/blob/main/CHANGELOG.md', label: 'Changelog' },
 ];

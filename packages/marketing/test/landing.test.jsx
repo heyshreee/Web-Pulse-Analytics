@@ -25,6 +25,12 @@ test('landing page offers both deployment guides directly after the dashboard de
   expect(html.split('<footer')[1]).toMatch(/href="https:\/\/status\.webpulseanalytics\.tech\/"[^>]*>Status<\/a>/);
   expect(html).toContain('Ingestion probe');
   expect(html).toContain('Traffic momentum');
+  expect(html).toContain('Sample data');
+  expect(html).toContain('Load time (p95)');
+  expect(html).toContain('Bounce rate');
+  expect(html).toContain('<canvas');
+  expect(html).toContain('Next.js');
+  for (const route of ['/integrations', '/blog']) expect(html.split('<footer')[1]).toContain('href="' + route + '"');
   expect(html).not.toMatch(/\bBeta\b|Dashboard version|dashboard-reports|:5175/i);
   const section = html.split('<section id="deployments"')[1].split('</section>')[0];
   expect(section.match(/<article /g)).toHaveLength(2);

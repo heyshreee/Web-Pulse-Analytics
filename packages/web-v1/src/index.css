@@ -16,17 +16,17 @@
     --wp-border-strong: #d4d4d4;
     --wp-dot-color: rgba(0, 0, 0, 0.08);
 
-    --wp-text-primary: #0a0a0a;
+    --wp-text-primary: #0e0e11;
     --wp-text-secondary: #525252;
     --wp-text-muted: #686868;
     --wp-text-inverted: #ffffff;
 
-    --wp-accent-solid: #0a0a0a;
+    --wp-accent-solid: #0e0e11;
     --wp-accent-hover: #262626;
     --wp-status-live: #10b981;
-    --wp-chart-1: #0a0a0a;
+    --wp-chart-1: #5e6ad2;
     --wp-chart-grid: #e5e5e5;
-    --wp-meter-bar: #0a0a0a;
+    --wp-meter-bar: #0e0e11;
 
     --wp-nav-item-h: 30px;
     --wp-ease-standard: cubic-bezier(0.2, 0, 0, 1);
@@ -50,42 +50,42 @@
     --space-12: 3rem;                  /* 48px */
     /* ---- Cards ---- */
     --card-padding: 1.5rem;            /* 24px */
-    --card-radius: 0.75rem;            /* 12px */
+    --card-radius: 8px;
     /* ---- Controls ---- */
     --control-height: 2.5rem;          /* 40px buttons/inputs */
-    --control-radius: 0.625rem;        /* 10px */
+    --control-radius: 6px;
   }
 
   .dark, [data-theme="dark"] {
     color-scheme: dark;
     /* WebPulse Studio Tokens - Dark Mode (Default) */
-    --wp-bg-canvas: #000000;
-    --wp-bg-surface: #0a0a0a;
-    --wp-bg-subtle: #111111;
-    --wp-bg-hover: #171717;
-    --wp-bg-active: #1f1f1f;
-    --wp-border-subtle: #171717;
-    --wp-border-default: #222222;
-    --wp-border-strong: #333333;
+    --wp-bg-canvas: #09090b;
+    --wp-bg-surface: #0e0e11;
+    --wp-bg-subtle: #141418;
+    --wp-bg-hover: #141418;
+    --wp-bg-active: #1c1c22;
+    --wp-border-subtle: #141418;
+    --wp-border-default: rgba(255,255,255,.08);
+    --wp-border-strong: rgba(255,255,255,.14);
     --wp-dot-color: rgba(255, 255, 255, 0.075);
 
-    --wp-text-primary: #ededed;
-    --wp-text-secondary: #a1a1a1;
-    --wp-text-muted: #909090;
-    --wp-text-inverted: #000000;
+    --wp-text-primary: #ffffff;
+    --wp-text-secondary: #ededef;
+    --wp-text-muted: #8a8f98;
+    --wp-text-inverted: #09090b;
 
     --wp-accent-solid: #ffffff;
     --wp-accent-hover: #e5e5e5;
     --wp-status-live: #10b981;
-    --wp-chart-1: #ededed;
-    --wp-chart-grid: #1f1f1f;
-    --wp-meter-bar: #ededed;
+    --wp-chart-1: #5e6ad2;
+    --wp-chart-grid: #1c1c22;
+    --wp-meter-bar: #ffffff;
   }
 
   body {
     background-color: var(--wp-bg-canvas);
     color: var(--wp-text-primary);
-    font-family: "Geist", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
@@ -110,7 +110,7 @@
 
   /* ---- Typography Scale ---- */
   .wp-title-page {
-    font-size: 15px;
+    font-size: 19px;
     font-weight: 500;
     letter-spacing: -0.02em;
     line-height: 1.25;
@@ -118,7 +118,7 @@
   }
 
   .wp-title-card {
-    font-size: 12px;
+    font-size: 13px;
     font-weight: 500;
     letter-spacing: -0.01em;
     line-height: 1.30;
@@ -147,7 +147,7 @@
     font-weight: 400;
     letter-spacing: 0;
     line-height: 1.40;
-    font-family: "Geist Mono", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
     font-variant-numeric: tabular-nums;
   }
 
@@ -192,7 +192,7 @@
 
   .wp-studio-canvas {
     background-color: var(--wp-bg-canvas);
-    background-image: radial-gradient(var(--wp-dot-color) 1px, transparent 1px);
+
     background-size: 16px 16px;
   }
 
@@ -418,19 +418,19 @@
    =========================================================================== */
 :root {
   /* Editorial Noir auth/marketing tokens aligned with apps/marketing */
-  --mkt-bg: #050505;
-  --mkt-bg-soft: #0a0a0a;
-  --mkt-surface: #0f0f0f;
-  --mkt-surface-2: #161616;
+  --mkt-bg: #09090B;
+  --mkt-bg-soft: #0e0e11;
+  --mkt-surface: #0e0e11;
+  --mkt-surface-2: #141418;
 
   /* Structure */
   --mkt-line: rgba(255, 255, 255, 0.11);
   --mkt-line-strong: rgba(255, 255, 255, 0.24);
 
   /* Text — Editorial Noir monochrome scale */
-  --mkt-text: #f5f5f4;
-  --mkt-text-2: #c8c8c4;
-  --mkt-text-3: #969690;
+  --mkt-text: #ffffff;
+  --mkt-text-2: #ededef;
+  --mkt-text-3: #8A8F98;
   --mkt-text-4: #8e8e88;
 
   /* Brand — monochrome Noir */
@@ -440,9 +440,9 @@
   --mkt-live: #10b981;
   --mkt-warn: #f59e0b;
 
-  --mkt-container: 82.5rem;   /* 1320px content width */
-  --mkt-radius: 2px;
-  --mkt-radius-lg: 4px;
+  --mkt-container: 72.5rem;   /* 1160px content width */
+  --mkt-radius: 6px;
+  --mkt-radius-lg: 8px;
 }
 
 /* ---- Page shell ---------------------------------------------------------- */
@@ -451,34 +451,12 @@
   min-height: 100dvh;
   background-color: var(--mkt-bg);
   color: var(--mkt-text);
-  font-family: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 
 .mkt-shell a:not(.underline) {
   text-decoration: none;
-}
-
-/* Faint architectural grid matching apps/marketing Editorial Noir */
-.mkt-grid-bg {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background-image:
-    linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
-  background-size: 64px 64px;
-  mask-image: radial-gradient(ellipse 90% 65% at 35% 30%, #000 15%, transparent 80%);
-  -webkit-mask-image: radial-gradient(ellipse 90% 65% at 35% 30%, #000 15%, transparent 80%);
-}
-
-/* Soft brand glow used behind hero / CTA sections. */
-.mkt-glow {
-  position: absolute;
-  pointer-events: none;
-  border-radius: 9999px;
-  filter: blur(80px);
-  opacity: 0.5;
 }
 
 /* ---- Layout -------------------------------------------------------------- */
@@ -517,7 +495,7 @@
 }
 
 .mkt-h1, .mkt-h2, .mkt-h3, .mkt-h4 {
-  font-family: 'Plus Jakarta Sans', Inter, sans-serif;
+  font-family: 'Inter', Inter, sans-serif;
   color: var(--mkt-text);
   letter-spacing: -0.025em;
   text-wrap: balance;
@@ -553,12 +531,7 @@
   line-height: 1.7;
   color: var(--mkt-text-3);
 }
-.mkt-accent-text {
-  background: linear-gradient(100deg, #A78BFA 0%, #8B5CF6 55%, #C4B5FD 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
+.mkt-accent-text { color: var(--mkt-text); }
 
 /* ---- Buttons ------------------------------------------------------------- */
 .mkt-btn {
@@ -566,7 +539,7 @@
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  border-radius: 2px;
+  border-radius: 6px;
   font-size: 0.875rem;
   font-weight: 600;
   line-height: 1;
@@ -587,10 +560,10 @@
 .mkt-btn-lg { height: 2.75rem; padding: 0 1.25rem; font-size: 0.875rem; }
 
 .mkt-btn-primary {
-  color: #050505;
+  color: #09090B;
   background: #ffffff;
   box-shadow: none;
-  border-radius: 2px;
+  border-radius: 6px;
 }
 .mkt-btn-primary:hover {
   background: #e5e5e5;
@@ -598,9 +571,9 @@
 
 .mkt-btn-secondary {
   color: var(--mkt-text);
-  background: #0f0f0f;
+  background: #0e0e11;
   border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 2px;
+  border-radius: 6px;
 }
 .mkt-btn-secondary:hover {
   color: #ffffff;
@@ -659,7 +632,7 @@
 }
 
 .mkt-panel {
-  border-radius: 2px;
+  border-radius: 8px;
   border: 1px solid var(--mkt-line);
   background: var(--mkt-bg-soft);
   box-shadow: none;
@@ -751,9 +724,9 @@
 .mkt-field {
   width: 100%;
   height: 2.75rem;
-  border-radius: 2px;
+  border-radius: 6px;
   border: 1px solid rgba(255, 255, 255, 0.14);
-  background: #0a0a0a;
+  background: #0e0e11;
   padding: 0 0.875rem;
   font-size: 0.875rem;
   color: var(--mkt-text);
@@ -768,7 +741,7 @@
 .mkt-field:focus {
   outline: none;
   border-color: #ffffff;
-  background: #050505;
+  background: #09090B;
   box-shadow: none;
 }
 .mkt-field[aria-invalid='true'] {
@@ -947,7 +920,7 @@
   bottom: 0.3rem;
   height: 2px;
   border-radius: 9999px;
-  background: linear-gradient(90deg, #A78BFA 0%, #8B5CF6 100%);
+  background: #5e6ad2;
   transform: scaleX(0);
   transform-origin: left center;
   transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
@@ -1070,3 +1043,9 @@
     scroll-behavior: auto !important;
   }
 }
+
+body { font-feature-settings: "cv02", "cv03", "cv04", "cv11"; letter-spacing: -.015em; }
+.wp-kpi-value, .wp-metric-mono, .font-mono, code, pre { font-variant-numeric: tabular-nums; letter-spacing: normal; }
+.wp-kpi-value { font: 500 24px/1.2 "JetBrains Mono", monospace; }
+.wp-panel-header { background: var(--wp-bg-surface); font-weight: 500; }
+#auth-main form :is(input,button) { border-radius: 6px; }

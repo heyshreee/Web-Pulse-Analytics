@@ -156,13 +156,13 @@ function HeroPreview() {
         aria-hidden="true"
         className="mkt-glow right-[-80px] top-[-100px] h-[240px] w-[240px] bg-[#FFFFFF]/15"
       />
-      <div className="relative rounded-[2px] border border-white/[0.06] bg-[#0A0A0A]/95">
+      <div className="relative rounded-md border border-white/[0.06] bg-[#0E0E11]/95">
         <div className="flex items-center justify-between gap-3 border-b border-white/[0.06] px-4 py-3">
           <div className="flex items-center gap-2.5">
-            <span className="flex h-6 w-6 items-center justify-center rounded-[2px] bg-[#FFFFFF]/12">
+            <span className="flex h-6 w-6 items-center justify-center rounded-md bg-[#FFFFFF]/12">
               <Activity className="h-3.5 w-3.5 text-[#FFFFFF]" aria-hidden="true" />
             </span>
-            <p className="text-xs font-semibold text-[#C8C8C4]">
+            <p className="text-xs font-semibold text-[#EDEDEF]">
               webpulse.io <span aria-hidden="true" className="text-[#8E8E88]">/</span> overview
             </p>
           </div>
@@ -174,10 +174,10 @@ function HeroPreview() {
         <div className="grid grid-cols-3 divide-x divide-white/[0.06] border-b border-white/[0.06]">
           {HERO_STATS.map((stat) => (
             <div key={stat.label} className="px-3 py-3.5 sm:px-4">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#969690]">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#8A8F98]">
                 {stat.label}
               </p>
-              <p className="metric-num mt-1.5 flex items-baseline gap-2 font-display text-lg font-bold text-[#F5F5F4]">
+              <p className="metric-num mt-1.5 flex items-baseline gap-2 font-display text-lg font-bold text-[#FFFFFF]">
                 {stat.value}
                 {stat.live ? (
                   <span className="mkt-live-dot !h-1.5 !w-1.5" aria-hidden="true" />
@@ -191,10 +191,10 @@ function HeroPreview() {
 
         <div className="px-4 py-4">
           <div className="mb-3 flex items-center justify-between">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#969690]">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#8A8F98]">
               Page views
             </p>
-            <span className="metric-num text-[10px] text-[#969690]">30 days</span>
+            <span className="metric-num text-[10px] text-[#8A8F98]">30 days</span>
           </div>
           <div className="flex h-24 items-end gap-1" aria-hidden="true">
             {TRAFFIC_BARS.map((height, i) => (
@@ -209,7 +209,7 @@ function HeroPreview() {
           </div>
         </div>
       </div>
-      <p className="relative px-3 pb-1 pt-3 text-center text-[10px] text-[#969690]">
+      <p className="relative px-3 pb-1 pt-3 text-center text-[10px] text-[#8A8F98]">
         Illustrative sample data — not live production activity.
       </p>
     </div>
@@ -220,16 +220,16 @@ function VisualFrame({ title, meta = 'Sample data', note, children }) {
   return (
     <div className="mkt-card p-5 sm:p-6">
       <div className="mb-5 flex items-center justify-between gap-3">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#969690]">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#8A8F98]">
           {title}
         </p>
-        <span className="rounded-full border border-white/[0.08] bg-white/[0.03] px-2.5 py-0.5 text-[10px] font-medium uppercase tracking-[0.1em] text-[#969690]">
+        <span className="rounded-full border border-white/[0.08] bg-white/[0.03] px-2.5 py-0.5 text-[10px] font-medium uppercase tracking-[0.1em] text-[#8A8F98]">
           {meta}
         </span>
       </div>
       {children}
       {note && (
-        <p className="mt-5 border-t border-white/[0.06] pt-4 text-[11px] leading-relaxed text-[#969690]">
+        <p className="mt-5 border-t border-white/[0.06] pt-4 text-[11px] leading-relaxed text-[#8A8F98]">
           {note}
         </p>
       )}
@@ -248,30 +248,30 @@ function LiveVisual() {
           <span className="mkt-live-dot !h-1.5 !w-1.5" aria-hidden="true" />
           128 active now
         </span>
-        <span className="text-[11px] text-[#969690]">All projects</span>
+        <span className="text-[11px] text-[#8A8F98]">All projects</span>
       </div>
       <ul className="space-y-2.5">
         {LIVE_ROWS.map((row) => (
           <li
             key={row.path}
-            className="flex items-center gap-3 rounded-[2px] border border-white/[0.05] bg-white/[0.02] px-3 py-2.5"
+            className="flex items-center gap-3 rounded-md border border-white/[0.05] bg-white/[0.02] px-3 py-2.5"
           >
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[2px] bg-[#FFFFFF]/10">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-[#FFFFFF]/10">
               <Globe className="h-4 w-4 text-[#FFFFFF]" aria-hidden="true" />
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-xs font-semibold text-[#F5F5F4]">
+              <span className="block truncate text-xs font-semibold text-[#FFFFFF]">
                 {row.title}
               </span>
-              <span className="block truncate font-mono text-[11px] text-[#969690]">
+              <span className="block truncate font-mono text-[11px] text-[#8A8F98]">
                 {row.path}
               </span>
             </span>
             <span className="hidden text-right text-[11px] leading-relaxed text-[#B3B3AF] sm:block">
               <span className="block">{row.device}</span>
-              <span className="block text-[#969690]">{row.location}</span>
+              <span className="block text-[#8A8F98]">{row.location}</span>
             </span>
-            <span className="metric-num w-10 shrink-0 text-right text-[11px] text-[#969690]">
+            <span className="metric-num w-10 shrink-0 text-right text-[11px] text-[#8A8F98]">
               {row.time}
             </span>
           </li>
@@ -288,10 +288,10 @@ function TrafficVisual() {
         {['24h', '7d', '30d'].map((range) => (
           <span
             key={range}
-            className={`rounded-[2px] px-2.5 py-1 text-[11px] font-semibold ${
+            className={`rounded-md px-2.5 py-1 text-[11px] font-semibold ${
               range === '30d'
-                ? 'bg-[#FFFFFF]/12 text-[#F5F5F4] ring-1 ring-inset ring-[#FFFFFF]/40'
-                : 'text-[#969690]'
+                ? 'bg-[#FFFFFF]/12 text-[#FFFFFF] ring-1 ring-inset ring-[#FFFFFF]/40'
+                : 'text-[#8A8F98]'
             }`}
           >
             {range}
@@ -310,13 +310,13 @@ function TrafficVisual() {
         ))}
       </div>
       <div className="mt-5 border-t border-white/[0.06] pt-4">
-        <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#969690]">
+        <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#8A8F98]">
           Top pages
         </p>
         <ul className="space-y-2.5">
           {TOP_PAGES.slice(0, 3).map((page) => (
             <li key={page.path} className="flex items-center gap-3">
-              <span className="w-36 truncate font-mono text-[11px] text-[#C8C8C4] sm:w-44">
+              <span className="w-36 truncate font-mono text-[11px] text-[#EDEDEF] sm:w-44">
                 {page.path}
               </span>
               <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/[0.06]">
@@ -346,7 +346,7 @@ function SourcesVisual() {
         {SOURCES.map((source) => (
           <li key={source.label}>
             <div className="mb-1.5 flex items-center justify-between gap-3 text-xs">
-              <span className="flex items-center gap-2 text-[#C8C8C4]">
+              <span className="flex items-center gap-2 text-[#EDEDEF]">
                 <span
                   className="h-2 w-2 rounded-full"
                   style={{ backgroundColor: source.color }}
@@ -354,7 +354,7 @@ function SourcesVisual() {
                 />
                 {source.label}
               </span>
-              <span className="metric-num font-semibold text-[#F5F5F4]">{source.value}%</span>
+              <span className="metric-num font-semibold text-[#FFFFFF]">{source.value}%</span>
             </div>
             <div className="h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
               <div
@@ -381,23 +381,23 @@ function AudienceVisual() {
           return (
             <div
               key={device.label}
-              className="rounded-[2px] border border-white/[0.06] bg-white/[0.02] p-3"
+              className="rounded-md border border-white/[0.06] bg-white/[0.02] p-3"
             >
               <Icon className="h-4 w-4 text-[#FFFFFF]" aria-hidden="true" />
-              <p className="metric-num mt-2 text-lg font-bold text-[#F5F5F4]">{device.value}%</p>
-              <p className="text-[11px] text-[#969690]">{device.label}</p>
+              <p className="metric-num mt-2 text-lg font-bold text-[#FFFFFF]">{device.value}%</p>
+              <p className="text-[11px] text-[#8A8F98]">{device.label}</p>
             </div>
           );
         })}
       </div>
-      <p className="mb-3 mt-5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#969690]">
+      <p className="mb-3 mt-5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#8A8F98]">
         Top locations
       </p>
       <ul className="space-y-3">
         {LOCATIONS.map((location) => (
           <li key={location.label} className="flex items-center gap-3 text-xs">
-            <span className="flex w-32 items-center gap-1.5 text-[#C8C8C4]">
-              <MapPin className="h-3.5 w-3.5 shrink-0 text-[#969690]" aria-hidden="true" />
+            <span className="flex w-32 items-center gap-1.5 text-[#EDEDEF]">
+              <MapPin className="h-3.5 w-3.5 shrink-0 text-[#8A8F98]" aria-hidden="true" />
               <span className="truncate">{location.label}</span>
             </span>
             <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/[0.06]">
@@ -578,7 +578,7 @@ function CoreFeature({ index, label, title, body, bullets, visual, flipped }) {
     <div className="grid items-center gap-8 lg:grid-cols-2 lg:gap-14">
       <Reveal className={flipped ? 'lg:order-2' : ''}>
         <p className="mkt-eyebrow">
-          <span className="metric-num text-[#969690]">{index}</span>
+          <span className="metric-num text-[#8A8F98]">{index}</span>
           <span className="h-px w-6 bg-white/15" aria-hidden="true" />
           {label}
         </p>
@@ -586,7 +586,7 @@ function CoreFeature({ index, label, title, body, bullets, visual, flipped }) {
         <p className="mkt-body mt-4 max-w-lg">{body}</p>
         <ul className="mt-6 space-y-2.5">
           {bullets.map((bullet) => (
-            <li key={bullet} className="flex items-start gap-2.5 text-sm text-[#C8C8C4]">
+            <li key={bullet} className="flex items-start gap-2.5 text-sm text-[#EDEDEF]">
               <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#FFFFFF]" aria-hidden="true" />
               {bullet}
             </li>
@@ -605,7 +605,7 @@ function MiniFeature({ icon, label, title, body, points, to, linkLabel, badge, b
   return (
     <article className="mkt-card mkt-card-hover flex h-full flex-col p-6">
       <div className="mb-5 flex items-start justify-between gap-3">
-        <div className="flex h-11 w-11 items-center justify-center rounded-[2px] border border-white/15 bg-[#FFFFFF]/10">
+        <div className="flex h-11 w-11 items-center justify-center rounded-md border border-white/15 bg-[#FFFFFF]/10">
           <Icon className="h-5 w-5 text-[#FFFFFF]" aria-hidden="true" />
         </div>
         {badge && (
@@ -621,7 +621,7 @@ function MiniFeature({ icon, label, title, body, points, to, linkLabel, badge, b
       <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#FFFFFF]">
         {label}
       </p>
-      <h3 className="mt-2 text-lg font-semibold tracking-tight text-[#F5F5F4]">{title}</h3>
+      <h3 className="mt-2 text-lg font-semibold tracking-tight text-[#FFFFFF]">{title}</h3>
       <p className="mt-3 text-sm leading-relaxed text-[#B3B3AF]">{body}</p>
       <ul className="mt-5 space-y-2">
         {points.map((point) => (
@@ -648,7 +648,7 @@ function RoadmapCard({ icon, title, status, body }) {
     <article className="mkt-card h-full p-5 sm:p-6">
       <div className="mb-5 flex items-start justify-between gap-3">
         <div
-          className={`flex h-10 w-10 items-center justify-center rounded-[2px] border ${
+          className={`flex h-10 w-10 items-center justify-center rounded-md border ${
             planned
               ? 'border-white/15 bg-[#FFFFFF]/10'
               : 'border-white/[0.08] bg-white/[0.03]'
@@ -663,13 +663,13 @@ function RoadmapCard({ icon, title, status, body }) {
           className={`rounded-full border px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.1em] ${
             planned
               ? 'border-[#FFFFFF]/30 bg-[#FFFFFF]/10 text-[#FFFFFF]'
-              : 'border-white/[0.08] bg-white/[0.03] text-[#969690]'
+              : 'border-white/[0.08] bg-white/[0.03] text-[#8A8F98]'
           }`}
         >
           {status}
         </span>
       </div>
-      <h3 className="text-base font-semibold tracking-tight text-[#F5F5F4]">{title}</h3>
+      <h3 className="text-base font-semibold tracking-tight text-[#FFFFFF]">{title}</h3>
       <p className="mt-2 text-sm leading-relaxed text-[#B3B3AF]">{body}</p>
     </article>
   );
@@ -704,7 +704,7 @@ export default function Features() {
                   Read the documentation
                 </Link>
               </div>
-              <p className="mt-6 text-xs font-medium text-[#969690]">
+              <p className="mt-6 text-xs font-medium text-[#8A8F98]">
                 V1 preview
                 <span aria-hidden="true" className="mx-1.5 text-[#8E8E88]">·</span>
                 Open source
@@ -764,7 +764,7 @@ export default function Features() {
               />
               <div className="relative grid gap-8 lg:grid-cols-2 lg:items-center">
                 <div className="flex gap-5">
-                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[2px] border border-white/15 bg-[#FFFFFF]/10">
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-md border border-white/15 bg-[#FFFFFF]/10">
                     <Github className="h-6 w-6 text-[#FFFFFF]" aria-hidden="true" />
                   </div>
                   <div>
@@ -815,9 +815,9 @@ export default function Features() {
             description={
               <>
                 These capabilities are not available today.{' '}
-                <strong className="font-semibold text-[#C8C8C4]">Planned</strong> items appear in
+                <strong className="font-semibold text-[#EDEDEF]">Planned</strong> items appear in
                 the public roadmap;{' '}
-                <strong className="font-semibold text-[#C8C8C4]">Not in V1</strong> items are not
+                <strong className="font-semibold text-[#EDEDEF]">Not in V1</strong> items are not
                 currently supported.
               </>
             }

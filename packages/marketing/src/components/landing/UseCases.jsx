@@ -34,7 +34,7 @@ const USE_CASES = [
 
 export default function UseCases() {
   return (
-    <section id="use-cases" className="py-20 sm:py-24 bg-[#050505]">
+    <section id="use-cases" className="py-20 sm:py-24 bg-[#09090B]">
       <div className="mkt-container">
         <div className="grid grid-cols-1 gap-12 lg:grid-cols-12">
           <div className="lg:col-span-4">
@@ -48,7 +48,7 @@ export default function UseCases() {
             {USE_CASES.map((item) => (
               <article
                 key={item.audience}
-                className="grid grid-cols-1 gap-5 bg-[#0A0A0A] p-6 sm:p-7 md:grid-cols-12 md:items-start"
+                className="grid grid-cols-1 gap-5 bg-[#0E0E11] p-6 sm:p-7 md:grid-cols-12 md:items-start"
               >
                 <div className="md:col-span-5">
                   <p className="text-sm font-medium text-[#FFFFFF]">{item.audience}</p>

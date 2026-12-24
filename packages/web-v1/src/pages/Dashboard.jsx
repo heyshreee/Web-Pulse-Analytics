@@ -48,7 +48,7 @@ const CustomTrafficTooltip = ({ active, payload, label }) => {
     : label;
 
   return (
-    <div className="bg-[var(--wp-bg-surface)] border border-[var(--wp-border-default)] rounded-md p-2.5 shadow-2xl text-[11px] font-mono space-y-1.5 z-50 min-w-[130px]">
+    <div className="bg-[var(--wp-bg-surface)] border border-[var(--wp-border-default)] rounded-md p-2.5 text-[11px] font-mono space-y-1.5 z-50 min-w-[130px]">
       <div className="text-[var(--wp-text-muted)] font-medium text-[10px] uppercase border-b border-[var(--wp-border-subtle)] pb-1">
         {dateStr}
       </div>
@@ -453,7 +453,7 @@ export default function Dashboard() {
                   onClick={() => setTimeRange(range)}
                   className={`h-6 px-2.5 rounded text-[11px] font-mono capitalize transition-colors ${
                     active
-                      ? 'bg-[var(--wp-bg-active)] text-[var(--wp-text-primary)] font-medium'
+                      ? 'bg-[var(--wp-bg-active)] text-[var(--wp-text-primary)] border-b border-b-[#5e6ad2] font-medium'
                       : 'text-[var(--wp-text-secondary)] hover:text-[var(--wp-text-primary)]'
                   }`}
                 >
@@ -765,19 +765,19 @@ export default function Dashboard() {
                   <AreaChart data={trafficData} margin={{ top: 12, right: 12, left: -10, bottom: 4 }}>
                     <defs>
                       <linearGradient id="studioTrafficGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="var(--wp-chart-1)" stopOpacity={0.25} />
+                        <stop offset="0%" stopColor="var(--wp-chart-1)" stopOpacity={0.16} />
                         <stop offset="100%" stopColor="var(--wp-chart-1)" stopOpacity={0.0} />
                       </linearGradient>
                     </defs>
-                    <CartesianGrid strokeDasharray="3 3" stroke="var(--wp-chart-grid)" vertical={false} />
+                    <CartesianGrid stroke="var(--wp-chart-grid)" vertical={false} />
                     <XAxis
                       dataKey="name"
-                      tick={{ fill: 'var(--wp-text-muted)', fontSize: 10, fontFamily: 'monospace' }}
+                      tick={{ fill: 'var(--wp-text-muted)', fontSize: 10, fontFamily: 'JetBrains Mono, monospace' }}
                       axisLine={{ stroke: 'var(--wp-border-subtle)' }}
                       tickLine={false}
                     />
                     <YAxis
-                      tick={{ fill: 'var(--wp-text-muted)', fontSize: 10, fontFamily: 'monospace' }}
+                      tick={{ fill: 'var(--wp-text-muted)', fontSize: 10, fontFamily: 'JetBrains Mono, monospace' }}
                       axisLine={false}
                       tickLine={false}
                       width={34}
@@ -880,7 +880,7 @@ export default function Dashboard() {
               {realTimeVisitors === 0 && (
                 showSnippetOverlay ? (
                   <div className="absolute inset-0 pointer-events-none flex items-center justify-center p-4 z-20">
-                    <div className="pointer-events-auto w-full max-w-xs border border-dashed border-[var(--wp-border-strong)] rounded-lg p-3.5 text-center space-y-2.5 bg-[var(--wp-bg-surface)]/90 backdrop-blur-md shadow-2xl relative">
+                    <div className="pointer-events-auto w-full max-w-xs border border-dashed border-[var(--wp-border-strong)] rounded-lg p-3.5 text-center space-y-2.5 bg-[var(--wp-bg-surface)]/90 backdrop-blur-md relative">
                       <button
                         type="button"
                         onClick={() => setShowSnippetOverlay(false)}

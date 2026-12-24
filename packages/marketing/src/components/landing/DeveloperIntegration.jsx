@@ -9,7 +9,7 @@ import CodeSnippet from '../marketing/CodeSnippet';
 const SDK_EXAMPLES = [
   {
     id: 'html',
-    label: 'HTML Script',
+    label: 'HTML',
     filename: 'index.html',
     summary: 'Drop in <head>. Fires page_view once initialized with zero client cookies.',
     code: `<script src="${TRACKER_URL}" data-api="${API_DOMAIN}/api/v1" async></script>
@@ -24,7 +24,7 @@ const SDK_EXAMPLES = [
   },
   {
     id: 'react',
-    label: 'React SPA',
+    label: 'React',
     filename: 'AnalyticsProvider.jsx',
     summary: 'Load the script once and call window.tracker() inside your router effect on navigation.',
     code: `import { useEffect } from 'react';
@@ -44,6 +44,20 @@ export function AnalyticsProvider({ trackingId, children }) {
   }, [trackingId]);
 
   return children;
+}`,
+  },
+  {
+    id: 'next',
+    label: 'Next.js',
+    filename: 'app/layout.jsx',
+    summary: 'Include this component once in the root layout.',
+    code: `import Script from 'next/script';
+
+export function Analytics() {
+  return <Script strategy="afterInteractive"
+    src="${TRACKER_URL}"
+    data-api="${API_DOMAIN}/api/v1"
+    data-site="YOUR_TRACKING_ID" />;
 }`,
   },
   {
@@ -90,28 +104,28 @@ export default function DeveloperIntegration() {
   const current = SDK_EXAMPLES.find((ex) => ex.id === selectedId) || SDK_EXAMPLES[0];
 
   return (
-    <section id="integration" className="py-20 sm:py-24 bg-[#0A0A0A]">
+    <section id="integration" className="py-20 sm:py-24 bg-[#0E0E11]">
       <div className="mkt-container">
         <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-start">
-          <div className="lg:col-span-5">
+          <div className="lg:col-span-4">
             <h2 className="mkt-h2">One script tag. Or the API.</h2>
             <p className="mkt-lead mt-4 max-w-[46ch] text-[#B3B3AF]">
               Works with plain HTML, React, Next.js, Astro, or Vite. Drop it in{' '}
-              <code className="font-mono text-[#F5F5F4]">&lt;head&gt;</code> and send
+              <code className="font-mono text-[#FFFFFF]">&lt;head&gt;</code> and send
               events straight to your project endpoint.
             </p>
 
             <div className="mt-8 space-y-3 bg-[#111111] p-5">
               <div className="flex items-center justify-between text-[13px]">
-                <span className="text-[#969690]">Script size</span>
-                <span className="text-[#F5F5F4]">~9.4 KB (~3.9 KB gzip)</span>
+                <span className="text-[#8A8F98]">Script size</span>
+                <span className="text-[#FFFFFF]">~9.4 KB (~3.9 KB gzip)</span>
               </div>
               <div className="flex items-center justify-between text-[13px]">
-                <span className="text-[#969690]">Protocol</span>
-                <code className="font-mono text-[#F5F5F4]">HTTPS / WSS</code>
+                <span className="text-[#8A8F98]">Protocol</span>
+                <code className="font-mono text-[#FFFFFF]">HTTPS / WSS</code>
               </div>
               <div className="flex items-center justify-between text-[13px]">
-                <span className="text-[#969690]">Client API</span>
+                <span className="text-[#8A8F98]">Client API</span>
                 <code className="font-mono text-[#FFFFFF]">window.tracker()</code>
               </div>
             </div>
@@ -128,12 +142,12 @@ export default function DeveloperIntegration() {
             </div>
           </div>
 
-          <div className="lg:col-span-7" data-ui="">
-            <div className="border border-white/15 bg-[#050505]">
+          <div className="lg:col-span-8 min-w-0" data-ui="">
+            <div className="rounded-lg overflow-hidden border border-white/15 bg-[#09090B]">
               <div
                 role="tablist"
                 aria-label="SDK integration examples"
-                className="flex flex-wrap border-b border-white/[0.11] bg-[#0F0F0F]"
+                className="flex flex-wrap border-b border-white/[0.08] bg-[#0E0E11]"
               >
                 {SDK_EXAMPLES.map((tab) => {
                   const active = tab.id === current.id;
@@ -146,8 +160,8 @@ export default function DeveloperIntegration() {
                       onClick={() => setSelectedId(tab.id)}
                       className={`border-r border-white/[0.08] px-4 py-3 text-[13px] transition-colors ${
                         active
-                          ? 'bg-[#171717] font-medium text-[#FFFFFF] border-b-2 border-b-[#FFFFFF]'
-                          : 'text-[#B3B3AF] hover:text-[#F5F5F4]'
+                          ? 'bg-[#141418] font-medium text-[#FFFFFF] border-b-2 border-b-[#FFFFFF]'
+                          : 'text-[#B3B3AF] hover:text-[#FFFFFF]'
                       }`}
                     >
                       {tab.label}
@@ -157,17 +171,17 @@ export default function DeveloperIntegration() {
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] px-5 py-3">
-                <code className="font-mono text-[13px] text-[#969690]">
+                <code className="font-mono text-[13px] text-[#8A8F98]">
                   {current.filename}
                 </code>
                 <CopyButton text={current.code} label="Copy snippet" />
               </div>
 
-              <div role="tabpanel" className="bg-[#050505]">
+              <div role="tabpanel" className="bg-[#09090B]">
                 <CodeSnippet code={current.code} />
               </div>
 
-              <div className="border-t border-white/[0.08] bg-[#0B0B0B] px-5 py-3">
+              <div className="border-t border-white/[0.08] bg-[#0E0E11] px-5 py-3">
                 <p className="text-sm text-[#B3B3AF]">{current.summary}</p>
               </div>
             </div>

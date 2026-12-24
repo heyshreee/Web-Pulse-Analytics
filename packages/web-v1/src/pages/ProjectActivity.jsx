@@ -411,7 +411,7 @@ export default function ProjectActivity() {
                                         onClick={() => setPage(p)}
                                         className={`h-6 w-6 rounded flex items-center justify-center transition-colors ${
                                             page === p
-                                                ? 'bg-[var(--wp-bg-active)] text-[var(--wp-text-primary)] font-medium'
+                                                ? 'bg-[var(--wp-bg-active)] text-[var(--wp-text-primary)] border-b border-b-[#5e6ad2] font-medium'
                                                 : 'text-[var(--wp-text-muted)] hover:text-[var(--wp-text-primary)]'
                                         }`}
                                     >

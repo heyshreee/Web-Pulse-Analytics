@@ -33,8 +33,8 @@ export default function CodeBlock({ code, language = 'javascript', title }) {
   };
 
   return (
-    <div className="border border-white/15 bg-[#050505]">
-      <div className="flex items-center justify-between border-b border-white/[0.11] bg-[#0B0B0B] px-4 py-3">
+    <div className="border border-white/15 bg-[#09090B]">
+      <div className="flex items-center justify-between border-b border-white/[0.08] bg-[#0E0E11] px-4 py-3">
         <span className="font-mono text-[13px] font-medium text-[#FFFFFF]">
           {title || language}
         </span>
@@ -42,7 +42,7 @@ export default function CodeBlock({ code, language = 'javascript', title }) {
           type="button"
           onClick={handleCopy}
           aria-label={t('Copy code')}
-          className="inline-flex items-center gap-2 border border-white/15 bg-[#050505] px-3 py-1.5 font-mono text-[13px] text-[#C8C8C4] transition-colors hover:border-white/30 hover:text-[#F5F5F4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFFFFF]"
+          className="inline-flex items-center gap-2 border border-white/15 bg-[#09090B] px-3 py-1.5 font-mono text-[13px] text-[#EDEDEF] transition-colors hover:border-white/30 hover:text-[#FFFFFF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFFFFF]"
         >
           {copied ? (
             <>
@@ -68,7 +68,7 @@ export default function CodeBlock({ code, language = 'javascript', title }) {
             margin: 0,
             fontSize: '13.5px',
             lineHeight: '1.75',
-            fontFamily: '"Geist Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
+            fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
             fontWeight: '400',
           }}
           wrapLongLines={true}

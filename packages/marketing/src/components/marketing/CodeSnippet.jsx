@@ -1,6 +1,6 @@
 const COLORS = {
-  tag: '#F5F5F4',
-  attr: '#C8C8C4',
+  tag: '#FFFFFF',
+  attr: '#EDEDEF',
   value: '#FFFFFF',
   text: '#B3B3AF',
 };

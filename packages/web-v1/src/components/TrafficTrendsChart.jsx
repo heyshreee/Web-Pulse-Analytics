@@ -13,9 +13,9 @@ export default function TrafficTrendsChart({
     const { theme } = useTheme();
     const isDark = dark ?? theme === 'dark';
 
-    const chartColor = isDark ? '#ededed' : '#0a0a0a';
+    const chartColor = '#5e6ad2';
     const gridColor = isDark ? '#1f1f1f' : '#e5e5e5';
-    const textColor = isDark ? '#666666' : '#737373';
+    const textColor = isDark ? '#8a8f98' : '#737373';
     const tooltipBg = isDark ? '#0a0a0a' : '#ffffff';
     const tooltipBorder = isDark ? '#222222' : '#e5e5e5';
 
@@ -37,7 +37,7 @@ export default function TrafficTrendsChart({
                 <AreaChart data={data || []} margin={{ top: 10, right: 10, left: -20, bottom: 24 }}>
                     <defs>
                         <linearGradient id="colorViews" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="5%" stopColor={chartColor} stopOpacity={0.12} />
+                            <stop offset="5%" stopColor={chartColor} stopOpacity={0.16} />
                             <stop offset="95%" stopColor={chartColor} stopOpacity={0} />
                         </linearGradient>
                     </defs>
@@ -45,7 +45,7 @@ export default function TrafficTrendsChart({
                     <XAxis
                         dataKey="name"
                         stroke={textColor}
-                        tick={{ fill: textColor, fontSize: 10, fontFamily: 'Geist Mono, monospace' }}
+                        tick={{ fill: textColor, fontSize: 10, fontFamily: 'JetBrains Mono, monospace' }}
                         tickLine={false}
                         axisLine={false}
                         minTickGap={30}
@@ -53,7 +53,7 @@ export default function TrafficTrendsChart({
                     />
                     <YAxis
                         stroke={textColor}
-                        tick={{ fill: textColor, fontSize: 10, fontFamily: 'Geist Mono, monospace' }}
+                        tick={{ fill: textColor, fontSize: 10, fontFamily: 'JetBrains Mono, monospace' }}
                         tickLine={false}
                         axisLine={false}
                     />
@@ -65,7 +65,7 @@ export default function TrafficTrendsChart({
                             borderWidth: '1px',
                             boxShadow: 'none',
                             fontSize: '11.5px', 
-                            fontFamily: 'Geist Mono, monospace',
+                            fontFamily: 'JetBrains Mono, monospace',
                             padding: '8px 12px',
                             color: isDark ? '#ededed' : '#0a0a0a'
                         }}

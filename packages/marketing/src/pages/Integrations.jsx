@@ -18,7 +18,7 @@ function FlowDiagram({ steps }) {
     <div className="mt-6 flex flex-col items-center gap-1">
       {steps.map((s, i) => (
         <div key={s}>
-          <div className="rounded-[2px] border border-white/15 bg-[#FFFFFF]/10 px-4 py-2 text-center text-xs font-semibold text-[#FFFFFF]">
+          <div className="rounded-md border border-white/15 bg-[#FFFFFF]/10 px-4 py-2 text-center text-xs font-semibold text-[#FFFFFF]">
             {s}
           </div>
           {i < steps.length - 1 && (
@@ -104,13 +104,13 @@ export default function Integrations() {
             {integrations.map((item, i) => (
               <Reveal key={item.title} delay={(i % 2) * 70} className="h-full">
                 <article className="mkt-card mkt-card-hover flex h-full flex-col p-6 sm:p-7">
-                  <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-[2px] border border-white/15 bg-[#FFFFFF]/10">
+                  <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-md border border-white/15 bg-[#FFFFFF]/10">
                     <item.icon className="h-6 w-6 text-[#FFFFFF]" aria-hidden="true" />
                   </div>
-                  <h2 className="text-lg font-semibold tracking-tight text-[#F5F5F4]">
+                  <h2 className="text-lg font-semibold tracking-tight text-[#FFFFFF]">
                     {item.title}
                   </h2>
-                  <p className="mt-1.5 text-sm font-medium text-[#F5F5F4]">{item.headline}</p>
+                  <p className="mt-1.5 text-sm font-medium text-[#FFFFFF]">{item.headline}</p>
                   <p className="mt-2 text-sm leading-relaxed text-[#B3B3AF]">{item.description}</p>
 
                   {item.flow && <FlowDiagram steps={item.flow} />}
@@ -136,12 +136,12 @@ export default function Integrations() {
           <Reveal className="mx-auto mt-8 max-w-5xl">
             <div className="mkt-panel p-6 sm:p-10">
               <div className="mb-4 flex items-center gap-3">
-                <div className="flex h-11 w-11 items-center justify-center rounded-[2px] border border-white/15 bg-[#FFFFFF]/10">
+                <div className="flex h-11 w-11 items-center justify-center rounded-md border border-white/15 bg-[#FFFFFF]/10">
                   <Plug className="h-5 w-5 text-[#FFFFFF]" aria-hidden="true" />
                 </div>
                 <h2 className="mkt-h3 !text-xl">Build your own integration</h2>
               </div>
-              <p className="text-lg font-semibold text-[#F5F5F4]">WebPulse is API-first.</p>
+              <p className="text-lg font-semibold text-[#FFFFFF]">WebPulse is API-first.</p>
               <p className="mkt-body mt-1 max-w-2xl">
                 You don't need a pre-built connector for every service. If your application can
                 make an HTTP request, it can work with WebPulse.
@@ -150,12 +150,12 @@ export default function Integrations() {
               <div className="mb-8 mt-8 flex flex-col items-center gap-1">
                 {['Your App', 'WebPulse API', 'Analytics'].map((s, i, arr) => (
                   <div key={s}>
-                    <div className="rounded-[2px] border border-[#FFFFFF]/35 bg-[#FFFFFF]/12 px-5 py-2 text-center text-xs font-semibold text-[#F5F5F4]">
+                    <div className="rounded-md border border-[#FFFFFF]/35 bg-[#FFFFFF]/12 px-5 py-2 text-center text-xs font-semibold text-[#FFFFFF]">
                       {s}
                     </div>
                     {i < arr.length - 1 && (
                       <div className="my-1 flex items-center justify-center gap-2">
-                        <span className="text-[10px] uppercase tracking-widest text-[#969690]">
+                        <span className="text-[10px] uppercase tracking-widest text-[#8A8F98]">
                           {i === 0 ? 'Events' : 'Data'}
                         </span>
                         <ArrowDown className="h-4 w-4 text-[#8E8E88]" aria-hidden="true" />
@@ -165,14 +165,14 @@ export default function Integrations() {
                 ))}
               </div>
 
-              <p className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-[#969690]">
+              <p className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-[#8A8F98]">
                 Supported today
               </p>
               <div className="flex flex-wrap gap-2">
                 {supported.map((s) => (
                   <span
                     key={s}
-                    className="rounded-full border border-white/[0.08] bg-white/[0.03] px-3 py-1 text-xs font-medium text-[#C8C8C4]"
+                    className="rounded-full border border-white/[0.08] bg-white/[0.03] px-3 py-1 text-xs font-medium text-[#EDEDEF]"
                   >
                     {s}
                   </span>

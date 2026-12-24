@@ -167,7 +167,7 @@ export default function ShareReport() {
                                         dataKey="name"
                                         stroke={textColor}
                                         fontSize={10}
-                                        fontFamily="Geist Mono, monospace"
+                                        fontFamily="JetBrains Mono, monospace"
                                         tickLine={false}
                                         axisLine={false}
                                         dy={8}
@@ -175,7 +175,7 @@ export default function ShareReport() {
                                     <YAxis
                                         stroke={textColor}
                                         fontSize={10}
-                                        fontFamily="Geist Mono, monospace"
+                                        fontFamily="JetBrains Mono, monospace"
                                         tickLine={false}
                                         axisLine={false}
                                         tickFormatter={(value) => value >= 1000 ? `${(value / 1000).toFixed(1)}k` : value}
@@ -187,7 +187,7 @@ export default function ShareReport() {
                                             borderRadius: '6px',
                                             borderWidth: '1px',
                                             boxShadow: 'none',
-                                            fontFamily: 'Geist Mono, monospace',
+                                            fontFamily: 'JetBrains Mono, monospace',
                                             fontSize: '11px',
                                             padding: '6px 10px',
                                             color: chartColor

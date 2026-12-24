@@ -1,6 +1,6 @@
 import { documentationUrl } from '@webpulse/utilities';
 import DeployMenu from './DeployMenu';
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Menu, X } from 'lucide-react';
 import Logo from '../Logo';
@@ -30,44 +30,46 @@ export default function MarketingNav() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [open]);
 
-  const isActive = (to) => to === documentationUrl()
-    ? pathname === '/docs' || pathname.startsWith('/docs/') ||
-      (pathname === '/' && globalThis.location?.hostname === 'www.docs.webpulseanalytics.tech')
-    : pathname === to || pathname.startsWith(`${to}/`);
+  const isActive = (to) =>
+    to === documentationUrl()
+      ? pathname === '/docs' ||
+        pathname.startsWith('/docs/') ||
+        (pathname === '/' && globalThis.location?.hostname === 'www.docs.webpulseanalytics.tech')
+      : pathname === to || pathname.startsWith(`${to}/`);
 
   return (
     <header
       data-marketing-nav=""
-      className="sticky top-0 z-50 bg-[#0A0A0A]"
+      className="sticky top-0 z-50 border-b border-white/[0.08] bg-[#09090B]/85 backdrop-blur-md"
     >
-      <div className="mkt-container flex h-16 items-center justify-between gap-6">
+      <div className="mkt-container flex h-14 items-center justify-between gap-6">
         <Logo className="shrink-0" />
 
         <nav aria-label="Main" className="hidden items-center gap-6 lg:flex">
-          {MARKETING_LINKS.map((l) => (
-            <Fragment key={l.to}>
-              {l.to === documentationUrl() && <DeployMenu />}
+          {MARKETING_LINKS.map((l) =>
+            l.to === '/features' ? (
+              <DeployMenu key={l.to} />
+            ) : (
               <Link
+                key={l.to}
                 to={l.to}
                 aria-current={isActive(l.to) ? 'page' : undefined}
                 className={`mkt-navlink py-2 text-sm font-medium transition-colors ${
-                  isActive(l.to)
-                    ? 'text-[#F5F5F4]'
-                    : 'text-[#B3B3AF] hover:text-[#F5F5F4]'
+                  isActive(l.to) ? 'text-[#FFFFFF]' : 'text-[#B3B3AF] hover:text-[#FFFFFF]'
                 }`}
               >
                 {l.label}
               </Link>
-            </Fragment>
-          ))}
+            ),
+          )}
         </nav>
 
         <div className="hidden items-center gap-3 lg:flex">
           <a href={`${v1Url}/login`} className="mkt-btn mkt-btn-ghost mkt-btn-sm">
-            Log in
+            Sign in
           </a>
           <a href={`${v1Url}/register`} className="mkt-btn mkt-btn-primary mkt-btn-sm">
-            Start tracking
+            Start free
           </a>
         </div>
 
@@ -78,7 +80,7 @@ export default function MarketingNav() {
           aria-expanded={open}
           aria-controls="marketing-mobile-nav"
           aria-label={open ? 'Close navigation menu' : 'Open navigation menu'}
-          className="inline-flex h-10 w-10 items-center justify-center rounded-[2px] border border-white/15 bg-[#0B0B0B] text-[#F5F5F4] transition-colors hover:border-white/30 lg:hidden"
+          className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-white/15 bg-[#0E0E11] text-[#FFFFFF] transition-colors hover:border-white/30 lg:hidden"
         >
           {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
@@ -87,38 +89,34 @@ export default function MarketingNav() {
       {open && (
         <div
           id="marketing-mobile-nav"
-          className="max-h-[calc(100dvh-4rem)] overflow-y-auto border-t border-white/[0.11] bg-[#050505] lg:hidden"
+          className="max-h-[calc(100dvh-4rem)] overflow-y-auto border-t border-white/[0.08] bg-[#09090B] lg:hidden"
         >
           <nav aria-label="Mobile" className="mkt-container flex flex-col py-4">
-            {MARKETING_LINKS.map((l) => (
-              <Fragment key={l.to}>
-                {l.to === documentationUrl() && <DeployMenu mobile onNavigate={() => setOpenPath(null)} />}
+            {MARKETING_LINKS.map((l) =>
+              l.to === '/features' ? (
+                <DeployMenu key={l.to} mobile onNavigate={() => setOpenPath(null)} />
+              ) : (
                 <Link
+                  key={l.to}
                   to={l.to}
                   aria-current={isActive(l.to) ? 'page' : undefined}
                   onClick={() => setOpenPath(null)}
                   className={`border-b border-white/[0.08] py-3.5 text-base font-medium transition-colors ${
-                    isActive(l.to) ? 'text-[#FFFFFF]' : 'text-[#C8C8C4] hover:text-[#F5F5F4]'
+                    isActive(l.to) ? 'text-[#FFFFFF]' : 'text-[#EDEDEF] hover:text-[#FFFFFF]'
                   }`}
                 >
                   {l.label}
                 </Link>
-              </Fragment>
-            ))}
+              ),
+            )}
 
             <div className="mt-4 flex flex-col gap-2.5 pt-2">
-              <a
-                href={`${v1Url}/register`}
-                className="mkt-btn mkt-btn-primary mkt-btn-lg w-full text-center"
-              >
-                Start tracking
+              <a href={`${v1Url}/register`} className="mkt-btn mkt-btn-primary mkt-btn-lg w-full text-center">
+                Start free
               </a>
               <div className="grid">
-                <a
-                  href={`${v1Url}/login`}
-                  className="mkt-btn mkt-btn-secondary mkt-btn-md text-center"
-                >
-                  Log in
+                <a href={`${v1Url}/login`} className="mkt-btn mkt-btn-secondary mkt-btn-md text-center">
+                  Sign in
                 </a>
               </div>
             </div>

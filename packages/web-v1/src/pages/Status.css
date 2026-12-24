@@ -148,7 +148,7 @@
 .wp-status .stats strong {
   display: block;
   font:
-    22px/1.5 'Geist Mono',
+    22px/1.5 'JetBrains Mono',
     monospace;
   color: var(--wp-text-primary);
   font-variant-numeric: tabular-nums;

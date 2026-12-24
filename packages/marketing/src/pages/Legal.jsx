@@ -106,7 +106,7 @@ function renderInline(text) {
 
         if (part.startsWith('**') && part.endsWith('**')) {
             return (
-                <strong key={i} className="font-semibold text-[#F5F5F4]">
+                <strong key={i} className="font-semibold text-[#FFFFFF]">
                     {part.slice(2, -2)}
                 </strong>
             );
@@ -117,7 +117,7 @@ function renderInline(text) {
             const [, label, href] = link;
             const internal = href.startsWith('/');
             const anchor = href.startsWith('#');
-            const className = 'font-medium text-[#FFFFFF] underline decoration-[#FFFFFF]/50 underline-offset-2 transition-colors hover:text-[#F5F5F4] hover:decoration-[#FFFFFF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFFFFF]/60';
+            const className = 'font-medium text-[#FFFFFF] underline decoration-[#FFFFFF]/50 underline-offset-2 transition-colors hover:text-[#FFFFFF] hover:decoration-[#FFFFFF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFFFFF]/60';
 
             // A link to a clause on this page: scroll to it instead of
             // navigating, so the reader keeps their place in the document.
@@ -164,9 +164,9 @@ function renderInline(text) {
 
 function TableBlock({ caption, head, rows }) {
     return (
-        <figure className="overflow-hidden rounded-[2px] border border-white/[0.07]">
+        <figure className="overflow-hidden rounded-md border border-white/[0.07]">
             {caption && (
-                <figcaption className="border-b border-white/[0.07] bg-white/[0.02] px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.12em] text-[#969690]">
+                <figcaption className="border-b border-white/[0.07] bg-white/[0.02] px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.12em] text-[#8A8F98]">
                     {renderInline(caption)}
                 </figcaption>
             )}
@@ -193,7 +193,7 @@ function TableBlock({ caption, head, rows }) {
                                         key={cellIndex}
                                         className={`border-b border-white/[0.05] px-4 py-3 leading-relaxed ${
                                             cellIndex === 0
-                                                ? 'font-medium text-[#F5F5F4]'
+                                                ? 'font-medium text-[#FFFFFF]'
                                                 : 'text-[#B3B3AF]'
                                         }`}
                                     >
@@ -214,7 +214,7 @@ function LinksBlock({ items }) {
         <ul className="space-y-2.5">
             {items.map((item) => {
                 const internal = item.href.startsWith('/');
-                const className = 'group flex items-start gap-2 text-sm leading-relaxed text-[#B3B3AF] transition-colors hover:text-[#F5F5F4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFFFFF]/60';
+                const className = 'group flex items-start gap-2 text-sm leading-relaxed text-[#B3B3AF] transition-colors hover:text-[#FFFFFF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFFFFF]/60';
 
                 if (internal) {
                     return (
@@ -368,7 +368,7 @@ export default function Legal({ type }) {
                 return <p className="mkt-body">{renderInline(block.text)}</p>;
             case 'h':
                 return (
-                    <h3 className="mkt-h4 mt-6 mb-2 text-[#F5F5F4]">{renderInline(block.text)}</h3>
+                    <h3 className="mkt-h4 mt-6 mb-2 text-[#FFFFFF]">{renderInline(block.text)}</h3>
                 );
             case 'list':
                 return (
@@ -383,7 +383,7 @@ export default function Legal({ type }) {
                 );
             case 'note':
                 return (
-                    <div className="rounded-[2px] border border-amber-400/20 bg-amber-500/[0.06] p-4 text-sm leading-relaxed text-[#C8C8C4]">
+                    <div className="rounded-md border border-amber-400/20 bg-amber-500/[0.06] p-4 text-sm leading-relaxed text-[#EDEDEF]">
                         {renderInline(block.text)}
                     </div>
                 );
@@ -418,12 +418,12 @@ export default function Legal({ type }) {
                                     <span className="mkt-chip">
                                         <Clock className="h-3.5 w-3.5" aria-hidden="true" />
                                         Last updated:{' '}
-                                        <span className="font-medium text-[#F5F5F4]">{policy.lastUpdated}</span>
+                                        <span className="font-medium text-[#FFFFFF]">{policy.lastUpdated}</span>
                                     </span>
                                     {policy.effective && (
                                         <span className="mkt-chip">
                                             Effective:{' '}
-                                            <span className="font-medium text-[#F5F5F4]">{policy.effective}</span>
+                                            <span className="font-medium text-[#FFFFFF]">{policy.effective}</span>
                                         </span>
                                     )}
                                 </div>
@@ -445,7 +445,7 @@ export default function Legal({ type }) {
                                         }}
                                         className="mkt-card mkt-card-hover group flex flex-col p-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFFFFF]/60"
                                     >
-                                        <h2 className="mkt-h4 text-[#F5F5F4]">{card.title}</h2>
+                                        <h2 className="mkt-h4 text-[#FFFFFF]">{card.title}</h2>
                                         <p className="mt-2 flex-1 text-sm leading-relaxed text-[#B3B3AF]">{card.text}</p>
                                         <span className="mt-3 text-xs font-semibold text-[#FFFFFF]">Read the clauses</span>
                                     </a>
@@ -457,22 +457,22 @@ export default function Legal({ type }) {
                     {/* Mobile contents menu --------------------------------- */}
                     <div className="mt-10">
                         <div className="lg:hidden">
-                            <div className="sticky top-16 z-30 -mx-5 border-y border-white/[0.07] bg-[#050505]/95 px-5 py-2.5  sm:-mx-8 sm:px-8">
+                            <div className="sticky top-16 z-30 -mx-5 border-y border-white/[0.07] bg-[#09090B]/95 px-5 py-2.5  sm:-mx-8 sm:px-8">
                                 <button
                                     type="button"
                                     onClick={() => setMobileNavOpen((open) => !open)}
                                     aria-expanded={mobileNavOpen}
                                     aria-controls="legal-mobile-nav"
-                                    className="flex w-full items-center justify-between gap-3 rounded-[2px] px-1 py-1 text-left text-sm font-medium text-[#C8C8C4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFFFFF]/60"
+                                    className="flex w-full items-center justify-between gap-3 rounded-md px-1 py-1 text-left text-sm font-medium text-[#EDEDEF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFFFFF]/60"
                                 >
                                     <span className="flex min-w-0 items-center gap-2">
-                                        <span className="shrink-0 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#969690]">
+                                        <span className="shrink-0 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#8A8F98]">
                                             Contents
                                         </span>
-                                        <span className="truncate text-[#F5F5F4]">{activeLabel}</span>
+                                        <span className="truncate text-[#FFFFFF]">{activeLabel}</span>
                                     </span>
                                     <ChevronDown
-                                        className={`h-4 w-4 shrink-0 text-[#969690] transition-transform duration-200 ${
+                                        className={`h-4 w-4 shrink-0 text-[#8A8F98] transition-transform duration-200 ${
                                             mobileNavOpen ? 'rotate-180' : ''
                                         }`}
                                         aria-hidden="true"
@@ -519,13 +519,13 @@ export default function Legal({ type }) {
                             {/* Desktop navigator */}
                             <nav aria-label="Table of contents" className="hidden lg:block" ref={tocNavRef}>
                                 <div className="lg:sticky lg:top-28">
-                                    <p className="mb-5 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#969690]">
+                                    <p className="mb-5 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#8A8F98]">
                                         Table of contents
                                     </p>
                                     <div className="space-y-6">
                                         {groups.map((group) => (
                                             <div key={group.id}>
-                                                <p className="mb-2 px-4 text-xs font-semibold text-[#969690]">
+                                                <p className="mb-2 px-4 text-xs font-semibold text-[#8A8F98]">
                                                     {group.label}
                                                 </p>
                                                 <ul
@@ -574,19 +574,19 @@ export default function Legal({ type }) {
 
                                     <div className="mt-8 space-y-2 border-t border-white/[0.07] pt-6 text-sm">
                                         <p className="flex items-center gap-2 text-[#B3B3AF]">
-                                            <ShieldCheck className="h-4 w-4 shrink-0 text-[#969690]" aria-hidden="true" />
+                                            <ShieldCheck className="h-4 w-4 shrink-0 text-[#8A8F98]" aria-hidden="true" />
                                             <Link
                                                 to="/security"
-                                                className="font-medium text-[#FFFFFF] underline decoration-[#FFFFFF]/50 underline-offset-2 hover:text-[#F5F5F4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFFFFF]/60"
+                                                className="font-medium text-[#FFFFFF] underline decoration-[#FFFFFF]/50 underline-offset-2 hover:text-[#FFFFFF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFFFFF]/60"
                                             >
                                                 Security page
                                             </Link>
                                         </p>
                                         <p className="flex items-center gap-2 text-[#B3B3AF]">
-                                            <ExternalLink className="h-4 w-4 shrink-0 text-[#969690]" aria-hidden="true" />
+                                            <ExternalLink className="h-4 w-4 shrink-0 text-[#8A8F98]" aria-hidden="true" />
                                             <Link
                                                 to="/privacy"
-                                                className="font-medium text-[#FFFFFF] underline decoration-[#FFFFFF]/50 underline-offset-2 hover:text-[#F5F5F4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFFFFF]/60"
+                                                className="font-medium text-[#FFFFFF] underline decoration-[#FFFFFF]/50 underline-offset-2 hover:text-[#FFFFFF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFFFFF]/60"
                                             >
                                                 Privacy Policy
                                             </Link>
@@ -608,7 +608,7 @@ export default function Legal({ type }) {
                                     </section>
                                 ))}
 
-                                <p className="border-t border-white/[0.07] pt-6 text-xs leading-relaxed text-[#969690]">
+                                <p className="border-t border-white/[0.07] pt-6 text-xs leading-relaxed text-[#8A8F98]">
                                     This page is the {policy.title.toLowerCase()} for WebPulse Analytics. The last
                                     update is shown at the top of the page. If anything here does not match what the
                                     Service actually does, the Service and this page should both be corrected —
