@@ -746,9 +746,14 @@ const NetworkGlobe = ({
     const escape = event => {
       if (event.key === 'Escape') setAnchor(null);
     };
+    const outside = event => {
+      if (!containerRef.current?.contains(event.target)) setAnchor(null);
+    };
     window.addEventListener('keydown', escape);
+    document.addEventListener('pointerdown', outside, true);
     return () => {
       window.removeEventListener('keydown', escape);
+      document.removeEventListener('pointerdown', outside, true);
       s.inspecting = false;
       if (!s.dragging) s.resumeRotate();
     };
@@ -757,13 +762,16 @@ const NetworkGlobe = ({
   const pick = e => {
     if (loading || error) return null;
     const rect = containerRef.current.getBoundingClientRect();
-    return pickSignal(stateRef.current, e.clientX - rect.left, e.clientY - rect.top, rect.width, rect.height);
+    return pickSignal(stateRef.current, e.clientX - rect.left, e.clientY - rect.top, rect.width, rect.height, e.pointerType);
   };
 
   const handlePointerMove = e => {
     if (e.buttons || e.pointerType === 'touch') {
       const start = press.current;
-      if (start && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 4) start.dragged = true;
+      if (start && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 4) {
+        start.dragged = true;
+        if (anchor) setAnchor(null);
+      }
       return;
     }
     const hit = pick(e);
@@ -774,8 +782,21 @@ const NetworkGlobe = ({
     }
   };
 
+  const handlePointerUp = e => {
+    const start = press.current;
+    if (e.pointerType !== 'touch' || !start || start.dragged || start.id !== e.pointerId) return;
+    const hit = pick(e);
+    if (!hit || anchor?.key === hit.node.key) {
+      setAnchor(null);
+      return;
+    }
+    setAnchor({ key: hit.node.key, left: hit.left, top: hit.top });
+    onSelectLocation?.(hit.node);
+  };
+
   const handleClick = e => {
-    if (press.current?.dragged) return;
+    // Touch already selected on release. Ignore its compatibility click.
+    if (press.current?.touch || press.current?.dragged) return;
     const hit = pick(e);
     if (hit) onSelectLocation?.(hit.node);
   };
@@ -809,12 +830,19 @@ const NetworkGlobe = ({
         className="absolute inset-0"
         style={{ cursor: hovered ? 'pointer' : 'grab' }}
         onPointerDown={e => {
-          press.current = { x: e.clientX, y: e.clientY };
-          setAnchor(null);
+          const touch = e.pointerType === 'touch';
+          press.current = { x: e.clientX, y: e.clientY, id: e.pointerId, touch, dragged: !e.isPrimary };
+          if (!touch || !e.isPrimary) setAnchor(null);
         }}
         onPointerMove={handlePointerMove}
-        onPointerLeave={() => setAnchor(null)}
-        onPointerCancel={() => setAnchor(null)}
+        onPointerUp={handlePointerUp}
+        onPointerLeave={e => {
+          if (e.pointerType !== 'touch') setAnchor(null);
+        }}
+        onPointerCancel={() => {
+          press.current = null;
+          setAnchor(null);
+        }}
         onClick={handleClick}
       />
 

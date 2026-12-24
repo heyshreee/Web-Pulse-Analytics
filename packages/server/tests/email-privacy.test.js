@@ -140,3 +140,37 @@ test('auth.controller and payment.controller never pass raw EmailService rejecti
   assert.doesNotMatch(authSrc, /\.catch\(\s*console\.(log|info|warn|error)\s*\)/);
   assert.doesNotMatch(paymentSrc, /\.catch\(\s*console\.(log|info|warn|error)\s*\)/);
 });
+
+test('sign-in alerts use approximate location and escape untrusted text', async t => {
+  const { signInLocation } = await import('../src/services/geo.service.js');
+  const before = { ...process.env };
+  t.after(() => {
+    for (const key of ['VERCEL', 'WP_RUNTIME']) {
+      if (before[key] == null) delete process.env[key];
+      else process.env[key] = before[key];
+    }
+  });
+  const headers = { 'x-vercel-ip-city': 'S%C3%A3o%20Paulo', 'x-vercel-ip-country': 'BR' };
+  const messages = [];
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    messages.push(JSON.parse(options.body));
+    return Response.json({ id: 'test-alert' });
+  });
+  process.env.VERCEL = '0';
+  assert.match(await signInLocation('8.8.8.8', headers), /United States$/);
+  assert.equal(await signInLocation('127.0.0.1', headers), 'Location unavailable');
+  assert.equal(await signInLocation('invalid'), 'Location unavailable');
+  process.env.VERCEL = '1';
+  process.env.WP_RUNTIME = 'vercel-functions';
+  const location = await signInLocation('203.0.113.1', headers);
+  assert.equal(location, 'São Paulo, Brazil');
+  assert.equal(await signInLocation('203.0.113.1', { ...headers, 'x-vercel-ip-city': '%zz' }), 'Brazil');
+  assert.equal(await signInLocation('203.0.113.1', { ...headers, 'x-vercel-ip-city': '<img>' }), 'Brazil');
+  await EmailService.sendNewLoginEmail(SECRET_EMAIL, {
+    time: 'now', ip: '203.0.113.1', location, device: '<script>unsafe</script>'
+  }, '<Alice>');
+  assert.equal(messages.length, 1);
+  assert.match(messages[0].html, /Approximate location:<\/strong> São Paulo, Brazil/);
+  assert.match(messages[0].html, /&lt;Alice&gt;/);
+  assert.doesNotMatch(messages[0].html, /<script>|Unknown Location/);
+});

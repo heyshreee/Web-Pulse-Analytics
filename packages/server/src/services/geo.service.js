@@ -1,3 +1,5 @@
+import { isIP } from 'node:net';
+
 let geoipPromise = null;
 const getGeoip = () => {
     if (!geoipPromise) {
@@ -26,6 +28,36 @@ const geoCache = new Map();
 
 const isLocalAddress = (ip) =>
     ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1';
+
+function place(city, country) {
+    if (!/^[A-Z]{2}$/.test(country) || ['XX', 'ZZ'].includes(country)) return null;
+    const name = new Intl.DisplayNames('en', { type: 'region', fallback: 'none' }).of(country);
+    if (!name) return null;
+    return city && city !== 'Unknown' && /^[\p{L}\p{M} .’'-]{1,100}$/u.test(city)
+        ? `${city}, ${name}` : name;
+}
+
+// Sign-in IPs must never be sent to an external geolocation provider.
+export async function signInLocation(ip, headers = {}) {
+    const unavailable = 'Location unavailable';
+    if (!isIP(ip) || isLocalAddress(ip)) return unavailable;
+    if (process.env.VERCEL === '1' && process.env.WP_RUNTIME === 'vercel-functions') {
+        let city;
+        try {
+            city = decodeURIComponent(headers['x-vercel-ip-city'] || '').trim();
+        } catch {
+            // The country is still useful if the city is malformed.
+        }
+        const location = place(city, headers['x-vercel-ip-country']);
+        if (location) return location;
+    }
+    try {
+        const geo = (await getGeoip()).lookup(ip);
+        return place(geo?.city, geo?.country) || unavailable;
+    } catch {
+        return unavailable;
+    }
+}
 
 const getCachedGeo = (ip) => {
     const hit = geoCache.get(ip);

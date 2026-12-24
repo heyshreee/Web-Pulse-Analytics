@@ -6,7 +6,7 @@ The V1 dashboard globe checks for a direct hit on a small moving sphere. Hoverin
 ## What Changes
 - Let users hover near the nearest visible signal and read its details while rotation pauses.
 - Anchor the tooltip to the signal, keep it inside the panel, and dismiss stale details.
-- Preserve click selection, drag and zoom.
+- Support tap to inspect and tap again or elsewhere to dismiss. Preserve click selection, drag and zoom.
 
 ## Capabilities
 ### New Capabilities
