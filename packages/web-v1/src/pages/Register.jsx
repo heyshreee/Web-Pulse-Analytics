@@ -132,6 +132,7 @@ export default function Register() {
     return (
         <AuthShell
             showGlobe
+            useDemoColors
             eyebrow="01 // CREATE ACCOUNT"
             headline={community ? 'Set up your self-hosted workspace.' : cloud ? 'Start on Nano. Live in two minutes.' : 'Set up your workspace.'}
             description="No credit card required. Generate a project key, drop the script into your app, and watch the first event land."
