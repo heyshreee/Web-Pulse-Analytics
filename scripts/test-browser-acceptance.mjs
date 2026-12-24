@@ -600,6 +600,16 @@ async function run() {
     await preview.getByRole('button', { name: '7d', exact: true }).click();
     await preview.getByText('31,490', { exact: true }).waitFor();
     await preview.getByRole('button', { name: 'Play tour' }).waitFor();
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await preview.getByRole('button', { name: 'Play tour' }).click();
+    await preview.locator('[data-running="true"] .cross').waitFor();
+    await preview.getByText(/Tue · 4,210 views/).waitFor();
+    await preview.getByRole('button', { name: 'Pause tour' }).click();
+    await preview.locator('[data-running="false"]').waitFor();
+    await preview.getByRole('button', { name: 'Play tour' }).click();
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await preview.getByRole('button', { name: 'Play tour' }).waitFor();
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
     await preview.getByRole('button', { name: /Thu, 5120 views/ }).click();
     await preview.getByText(/Thu · 5,120 views/).waitFor();
     await preview.getByRole('button', { name: 'Sources' }).click();

@@ -10,9 +10,10 @@ import {
 } from './sampleData';
 import './ProductPreview.css';
 
-function Trend({ series }) {
+function Trend({ series, step }) {
   const ref = useRef(null);
-  const [point, select] = useState(null);
+  const [hover, select] = useState(null);
+  const point = hover ?? (step === null ? null : step % series.length);
   const peak = Math.max(...series.map((v) => v.views));
   const coords = useMemo(
     () => series.map(({ views }, i) => [i / (series.length - 1), 1 - (views / peak) * 0.88]),
@@ -125,7 +126,7 @@ function Rankings({ tab, current }) {
   ));
 }
 
-const regions = ['maa1', 'fra1', 'sfo1', 'iad1', 'sin1'];
+const regions = ['maa1', 'fra1', 'sfo1', 'iad1', 'sin1', 'iad1'];
 const examples = {
   '24h': [
     ['1,940', '+12%'],
@@ -148,34 +149,83 @@ export default function ProductPreview() {
   const [range, setRange] = useState('24h');
   const [tab, setTab] = useState('Activity');
   const [event, choose] = useState(null);
-  const [playing, play] = useState(false);
+  const frame = useRef(null);
+  const [playing, play] = useState(
+    () => globalThis.matchMedia?.('(prefers-reduced-motion: no-preference)').matches ?? false,
+  );
+  const [visible, setVisible] = useState(false);
+  const [step, setStep] = useState(0);
   const [payload, show] = useState(false);
   const current = PREVIEW_RANGES[range];
+  const running = playing && visible;
+
   useEffect(() => {
-    if (!playing) return;
-    const id = setInterval(() => setTab((t) => reports[(reports.indexOf(t) + 1) % reports.length]), 3500);
+    const media = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const pause = () => play(false);
+    let inView = false;
+    const update = () => setVisible(inView && !document.hidden);
+    const observer = new IntersectionObserver(([entry]) => {
+      inView = entry.isIntersecting;
+      update();
+    });
+    observer.observe(frame.current);
+    media.addEventListener('change', pause);
+    document.addEventListener('visibilitychange', update);
+    return () => {
+      observer.disconnect();
+      media.removeEventListener('change', pause);
+      document.removeEventListener('visibilitychange', update);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!running) return;
+    const id = setInterval(() => setStep((value) => value + 1), 1800);
     return () => clearInterval(id);
-  }, [playing]);
+  }, [running]);
+
+  const activeReport = playing ? reports[Math.floor(step / 4) % reports.length] : tab;
+  const rows = Array.from(
+    { length: 5 },
+    (_, i) => (i + SAMPLE_STREAMS.length - (step % SAMPLE_STREAMS.length)) % SAMPLE_STREAMS.length,
+  );
+  function stopTour() {
+    setTab(activeReport);
+    play(false);
+  }
   return (
     <section
       id="preview"
       className="mkt-container pb-20 scroll-mt-20"
       aria-label="Interactive dashboard preview"
     >
-      <div className="tour">
+      <div className="tour" ref={frame} data-running={running}>
         <div className="tour-head">
           <div className="flex items-center gap-2">
             <Globe size={15} /> webpulseanalytics.tech{' '}
             <span className="hidden sm:inline text-[#8a8f98]">/ production</span>
           </div>
           <span className="text-[#8a8f98]">Sample data</span>
+          <button
+            className="flex gap-2 items-center"
+            onClick={() => {
+              if (playing) return stopTour();
+              setStep(0);
+              choose(null);
+              show(false);
+              play(true);
+            }}
+          >
+            {playing ? <Pause size={13} /> : <Play size={13} />}
+            {playing ? 'Pause tour' : 'Play tour'}
+          </button>
           <div className="ranges" role="group" aria-label="Preview time range">
             {Object.keys(examples).map((r) => (
               <button
                 key={r}
                 aria-pressed={r === range}
                 onClick={() => {
-                  play(false);
+                  stopTour();
                   setRange(r);
                 }}
               >
@@ -194,7 +244,7 @@ export default function ProductPreview() {
             </div>
           ))}
         </div>
-        <div className="tour-panels">
+        <div className="tour-panels" onFocus={stopTour} onPointerDown={stopTour}>
           <div>
             <div className="flex justify-between items-center">
               <h2>Traffic momentum</h2>
@@ -202,14 +252,14 @@ export default function ProductPreview() {
                 <b className="font-mono text-white">{current.kpis[1].value}</b> views
               </span>
             </div>
-            <Trend key={range} series={current.series} />
+            <Trend key={range} series={current.series} step={running ? step : null} />
           </div>
           <div>
             <div className="flex justify-between" role="group" aria-label="Explore sample reports">
               {reports.map((t) => (
                 <button
                   key={t}
-                  aria-pressed={t === tab}
+                  aria-pressed={t === activeReport}
                   onClick={() => {
                     play(false);
                     setTab(t);
@@ -220,7 +270,7 @@ export default function ProductPreview() {
                 </button>
               ))}
             </div>
-            {tab === 'Activity' ? (
+            {activeReport === 'Activity' ? (
               <>
                 {payload ? (
                   <div role="tabpanel" className="mt-4">
@@ -228,20 +278,23 @@ export default function ProductPreview() {
                   </div>
                 ) : (
                   <div role="tabpanel">
-                    {SAMPLE_STREAMS.slice(0, 5).map((row, i) => (
-                      <button
-                        key={row.id}
-                        className="tour-row mkt-feed-item"
-                        onClick={() => {
-                          play(false);
-                          choose(row);
-                        }}
-                      >
-                        <code>{row.path}</code>
-                        <span>{regions[i]}</span>
-                        <span>{row.latency}</span>
-                      </button>
-                    ))}
+                    {rows.map((i) => {
+                      const row = SAMPLE_STREAMS[i];
+                      return (
+                        <button
+                          key={row.id}
+                          className="tour-row mkt-feed-item"
+                          onClick={() => {
+                            play(false);
+                            choose(row);
+                          }}
+                        >
+                          <code>{row.path}</code>
+                          <span>{regions[i]}</span>
+                          <span>{row.latency}</span>
+                        </button>
+                      );
+                    })}
                     {event && (
                       <div>
                         {event.city} · {event.device} · {event.referrer}
@@ -251,27 +304,18 @@ export default function ProductPreview() {
                 )}
               </>
             ) : (
-              <Rankings tab={tab} current={current} />
+              <Rankings key={activeReport} tab={activeReport} current={current} />
             )}
           </div>
         </div>
         <div className="tour-head border-t border-white/[0.08]">
-          <button
-            className="flex gap-2 items-center"
-            onClick={() => {
-              show(false);
-              play(!playing);
-            }}
-          >
-            {playing ? <Pause size={13} /> : <Play size={13} />}
-            {playing ? 'Pause tour' : 'Play tour'}
-          </button>
+          <span>Compared with the previous period</span>
           <div role="tablist" aria-label="Ingestion probe" className="flex gap-4 sm:ml-auto">
             {['Live event feed', 'POST /track/events'].map((name, i) => (
               <button
                 key={name}
                 role="tab"
-                aria-selected={tab === 'Activity' && payload === Boolean(i)}
+                aria-selected={activeReport === 'Activity' && payload === Boolean(i)}
                 onClick={() => {
                   play(false);
                   setTab('Activity');
