@@ -9,8 +9,12 @@ services:
       - acceptance-db:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "postgres", "-h", "127.0.0.1"]
-      interval: 2s
+      interval: 1s
       timeout: 2s
+      retries: 50
+  redis:
+    healthcheck:
+      interval: 1s
       retries: 25
   rest:
     image: postgrest/postgrest:v13.0.7
@@ -28,6 +32,8 @@ services:
     depends_on: [rest, tracker-cdn]
   server: &api
     image: wp-accept-server
+    # Bound shutdown of disposable API processes only. Keep DB/Redis grace periods.
+    stop_grace_period: 2s
     mem_limit: 384m
     command: ["node", "--import=/app/test-mail.mjs", "packages/server/src/server.js"]
     depends_on: [gateway, redis]
@@ -52,15 +58,21 @@ services:
       - ${TEST_TLS_DIR:?temporary certificate required}/tracker.crt:/tmp-tracker.crt:ro
     tmpfs:
       - /tmp
+    healthcheck:
+      start_interval: 1s
   peer:
     <<: *api
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>{if(!r.ok)process.exit(1)})"]
-      interval: 3s
+      interval: 1s
       timeout: 4s
-      retries: 25
+      retries: 75
   tracker-cdn:
     image: wp-accept-tracker
+    # Forward SIGTERM to the inline Node server instead of running it as PID 1.
+    init: true
+    healthcheck:
+      start_interval: 1s
   marketing: &frontend
     image: wp-accept-frontend
     mem_limit: 384m
