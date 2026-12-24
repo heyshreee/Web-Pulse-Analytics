@@ -1,3 +1,5 @@
+import { readAlphaFeatures } from './alpha.controller.js';
+import { dashboardUsage } from '../services/usage.service.js';
 import { isAllowedOrigin } from '../config/origins.js';
 import supabase from '../config/supabase.js';
 import { env } from '../config/env.js';
@@ -30,7 +32,9 @@ export const dashboardRanges = asyncHandler(async (req, res) => {
   const asOf = new Date(now).toISOString();
   const userId = req.user.id;
   const ranges = createRanges(now);
-  const features = policyFor(req.user).features;
+  const { plan_id: plan, access, features } = policyFor(req.user);
+  const initial = req.query.initial === '1';
+  const advanced = initial && (!env.cloudMode || ['max', 'enterprise'].includes(plan));
   const organization = !env.cloudMode || features.organization_analytics;
   const owner = (table, columns, options) =>
     supabase.from(table).select(columns, options).eq('user_id', userId);
@@ -43,8 +47,9 @@ export const dashboardRanges = asyncHandler(async (req, res) => {
     return value;
   }
 
+  const accessible = listAccessibleProjects(userId);
   async function projectEvents() {
-    const projects = await listAccessibleProjects(userId);
+    const projects = await accessible;
     const owned = projects.filter(p => p.isOwner).map(p => p.id);
     const shared = organization ? projects.filter(p => !p.isOwner).map(p => p.id) : [];
     const jobs = [];
@@ -70,11 +75,25 @@ export const dashboardRanges = asyncHandler(async (req, res) => {
     return dashboardActivity(data, !env.cloudMode || features.globe_analyze);
   }
 
-  const [projects, recent, live] = await Promise.all([
+  async function extras() {
+    if (!advanced) return {};
+    const [alpha, audit] = await Promise.all([
+      !env.cloudMode || access.alpha
+        ? readAlphaFeatures(req).catch(() => null) : null,
+      !env.cloudMode || features.advanced_audit_logs
+        ? owner('audit_logs', 'id, action, created_at').order('created_at', { ascending: false }).limit(3)
+        : null,
+    ]);
+    return { alpha: alpha?.features ?? null, audit: audit && !audit.error ? audit.data : null };
+  }
+
+  const [projects, recent, live, usage, panels] = await Promise.all([
     timed('projects-events', projectEvents()),
     timed('activity', activity()),
     timed('active', owner('visitors', 'id', { count: 'exact', head: true })
       .eq('is_active', true).gte('last_seen', new Date(now - 300000).toISOString()).lte('last_seen', asOf)),
+    initial ? timed('usage', dashboardUsage(req.user, accessible, new Date(now))) : null,
+    extras(),
     timed('views', scan(() => windowed(owner('page_views',
       'id, created_at, visitor_id, session_id'), 'created_at'), ranges.view)),
     timed('sources', scan(() => windowed(owner('visitors',
@@ -85,6 +104,6 @@ export const dashboardRanges = asyncHandler(async (req, res) => {
   if (req.headers.origin && isAllowedOrigin(req.headers.origin)) {
     res.setHeader('Timing-Allow-Origin', req.headers.origin);
   }
-  const initial = req.query.initial === '1' ? { user: req.user } : {};
-  res.json({ ...initial, asOf, projects, realTimeVisitors: checked(live).count, ranges: ranges.finish(recent, organization) });
+  const startup = initial ? { user: req.user, usage, ...panels } : {};
+  res.json({ ...startup, asOf, projects, realTimeVisitors: checked(live).count, ranges: ranges.finish(recent, organization) });
 });

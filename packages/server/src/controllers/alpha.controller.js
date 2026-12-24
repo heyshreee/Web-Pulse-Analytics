@@ -45,12 +45,13 @@ async function requireEligibleAlphaAccount(req) {
     }
   }
 
-  const { data: userRow } = await supabase
+  const { data: userRow, error } = await supabase
     .from('users')
     .select('id, alpha_revoked, alpha_flags')
     .eq('id', req.user.id)
     .maybeSingle();
 
+  if (error || !userRow) throw new AppError(503, 'Alpha settings unavailable');
   if (userRow?.alpha_revoked === true) {
     throw AppError.forbidden(
       'Alpha access has been revoked for this account. V1 and V2 remain unaffected.',
@@ -65,7 +66,7 @@ async function requireEligibleAlphaAccount(req) {
   };
 }
 
-export const getAlphaFeatures = asyncHandler(async (req, res) => {
+export async function readAlphaFeatures(req) {
   const { plan, flags } = await requireEligibleAlphaAccount(req);
 
   const features = Object.values(ALPHA_EXPERIMENTAL_FLAGS).map((def) => ({
@@ -73,6 +74,11 @@ export const getAlphaFeatures = asyncHandler(async (req, res) => {
     enabled: flags[def.key] !== undefined ? Boolean(flags[def.key]) : def.defaultEnabled,
   }));
 
+  return { plan, features };
+}
+
+export const getAlphaFeatures = asyncHandler(async (req, res) => {
+  const { plan, features } = await readAlphaFeatures(req);
   res.json({
     plan,
     alphaEligible: true,

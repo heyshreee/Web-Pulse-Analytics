@@ -129,23 +129,16 @@ const TrafficChart = memo(function TrafficChart({ trafficData, gradient }) {
 
 export default function Dashboard() {
   const { community } = useDeployment();
-  const { user, initialDashboard, loadUser, usageStats, socket, setIsPageLoading } = useOutletContext();
+  const { user, initialDashboard, setInitialDashboard, loadUser, usageStats, socket, setIsPageLoading } = useOutletContext();
   const userId = user?.id;
-  const readFirst = useEffectEvent(() => {
-    const first = initialDashboard?.current;
-    // StrictMode replays mount effects before the first microtask.
-    if (first) queueMicrotask(() => {
-      if (initialDashboard.current === first) initialDashboard.current = null;
-    });
-    return first && first.userId === userId ? first : null;
-  });
-  const [snapshot, setSnapshot] = useState(null);
+  const [first] = useState(() => initialDashboard?.userId === userId ? initialDashboard : null);
+  const [snapshot, setSnapshot] = useState(first);
   const [showModal, setShowModal] = useState(false);
   const [registerDomain, setRegisterDomain] = useState(false);
   const [loadError, setLoadError] = useState(null);
   const [projectName, setProjectName] = useState('');
   const [domain, setDomain] = useState('');
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!first);
   const [creating, setCreating] = useState(false);
   const { showToast } = useToast();
   const navigate = useNavigate();
@@ -163,8 +156,8 @@ export default function Dashboard() {
   const [selectedLocation, setSelectedLocation] = useState(null);
   const [copiedSnippet, setCopiedSnippet] = useState(false);
   const [showSnippetOverlay, setShowSnippetOverlay] = useState(true);
-  const [alphaFeatures, setAlphaFeatures] = useState([]);
-  const [recentAuditLogs, setRecentAuditLogs] = useState([]);
+  const [alphaFeatures, setAlphaFeatures] = useState(first?.alpha ?? null);
+  const [recentAuditLogs, setRecentAuditLogs] = useState(first?.audit ?? null);
   const requestRef = useRef(0);
   const loadUserRef = useRef(loadUser);
   useEffect(() => {
@@ -205,13 +198,16 @@ export default function Dashboard() {
   const invalidateRequest = useEffectEvent(() => { requestRef.current++; });
   useEffect(() => {
     if (!user?.id) return;
-    const first = readFirst();
-    setSnapshot(first);
-    setLoading(!first);
-    if (first) setIsPageLoading?.(false);
-    else loadData();
+    if (first && first.userId === user.id) {
+      setInitialDashboard(null);
+      setIsPageLoading?.(false);
+    } else {
+      setSnapshot(null);
+      setLoading(true);
+      loadData();
+    }
     return () => invalidateRequest();
-  }, [user?.id, loadData, setIsPageLoading]);
+  }, [user?.id, first, loadData, setIsPageLoading, setInitialDashboard]);
 
   useEffect(() => {
     if (!user?.id || !expanded) return;
@@ -221,10 +217,10 @@ export default function Dashboard() {
       apiRequest('/alpha/features').then(data => { if (active) setAlphaFeatures(data.features || []); }).catch(() => {});
       apiRequest('/audit-logs?limit=5').then(data => { if (active) setRecentAuditLogs(data.logs || []); }).catch(() => {});
     }
-    refresh();
+    if (!first || first.userId !== user.id || !Object.hasOwn(first, 'audit')) refresh();
     const timer = setInterval(refresh, Math.max(60000, refreshIntervalMs));
     return () => { active = false; clearInterval(timer); };
-  }, [expanded, user?.id, refreshIntervalMs]);
+  }, [expanded, user?.id, refreshIntervalMs, first]);
 
   useEffect(() => {
     if (!user?.id) return;
@@ -625,7 +621,7 @@ export default function Dashboard() {
               <span className="text-[10px] font-mono text-[var(--wp-text-secondary)] uppercase">Unstable</span>
             </div>
             <div className="space-y-1 text-[11px] font-mono">
-              {alphaFeatures.length > 0 ? alphaFeatures.map((f) => (
+              {alphaFeatures?.length > 0 ? alphaFeatures.map((f) => (
                 <div key={f.key} className="flex items-center justify-between">
                   <span className="text-[var(--wp-text-secondary)] truncate">{f.name}</span>
                   <span className={f.enabled ? 'text-emerald-400' : 'text-[var(--wp-text-muted)]'}>
@@ -633,7 +629,7 @@ export default function Dashboard() {
                   </span>
                 </div>
               )) : (
-                <p className="text-[var(--wp-text-muted)]">Eligible on Max accounts</p>
+                <p className="text-[var(--wp-text-muted)]">Alpha settings unavailable</p>
               )}
             </div>
           </div>
@@ -644,7 +640,7 @@ export default function Dashboard() {
               <span className="text-[10px] font-mono text-[var(--wp-text-muted)] uppercase">Immutable</span>
             </div>
             <div className="space-y-1 text-[11px] font-mono">
-              {recentAuditLogs.length > 0 ? recentAuditLogs.slice(0, 3).map((l) => (
+              {recentAuditLogs?.length > 0 ? recentAuditLogs.slice(0, 3).map((l) => (
                 <div key={l.id} className="flex items-center justify-between gap-2">
                   <span className="text-[var(--wp-text-secondary)] truncate">{l.action}</span>
                   <span className="text-[var(--wp-text-muted)] shrink-0">
@@ -652,7 +648,7 @@ export default function Dashboard() {
                   </span>
                 </div>
               )) : (
-                <p className="text-[var(--wp-text-muted)]">No audit events recorded yet</p>
+                <p className="text-[var(--wp-text-muted)]">{recentAuditLogs ? 'No audit events recorded yet' : 'Audit events unavailable'}</p>
               )}
             </div>
           </div>

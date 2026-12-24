@@ -898,7 +898,7 @@ async function run() {
     const observeStartup = request => {
       if (request.method() === 'GET' && request.url().startsWith(API_URL + '/api/v1/')) {
         const url = new URL(request.url());
-        if (url.pathname.endsWith('/dashboard-ranges') || url.pathname.endsWith('/auth/me')) {
+        if (['/dashboard-ranges', '/auth/me', '/projects', '/usage', '/alpha/features', '/audit-logs'].some(path => url.pathname.endsWith(path))) {
           startupReads.push(url.pathname + url.search);
         }
       }
