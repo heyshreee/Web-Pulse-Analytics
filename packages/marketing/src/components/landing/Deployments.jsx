@@ -60,9 +60,9 @@ export default function Deployments() {
               <article key={guide} className="flex flex-col bg-[#0E0E11] p-5 sm:p-8">
                 <div className="flex items-center justify-between text-[#EDEDEF]">
                   {icon}
-                  <span className="font-mono text-xs uppercase tracking-widest">{edition}</span>
+                  <span className="font-mono text-xs text-[#8a8f98]">{edition}</span>
                 </div>
-                <h3 className="mt-6 text-2xl font-semibold tracking-tight">{name}</h3>
+                <h3 className="mt-6 mkt-h3">{name}</h3>
                 <p className="mkt-body mt-3 max-w-[48ch] text-[#B3B3AF]">{description}</p>
                 <ul className="my-7 space-y-3 border-t border-white/10 pt-6 text-sm text-[#EDEDED]">
                   {features.map(feature => (

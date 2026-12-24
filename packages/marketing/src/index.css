@@ -198,7 +198,7 @@
   font-size: clamp(38px, 5vw, 56px);
   font-weight: 500;
   line-height: 1.06;
-  letter-spacing: -0.036em;
+  letter-spacing: -0.035em;
   color: var(--noir-ink);
 }
 
@@ -216,7 +216,7 @@
   font-size: 19px;
   font-weight: 500;
   line-height: 1.25;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.015em;
   color: var(--noir-ink);
 }
 
@@ -683,3 +683,7 @@ code, pre, .font-mono, .metric-num { letter-spacing: normal; font-variant-numeri
 .mkt-navlink:not(:hover):not([aria-current]) { color: var(--noir-ink-3); }
 .mkt-card, .mkt-panel, .mkt-shell article, .mkt-shell pre { border-radius: 8px; }
 .mkt-shell [role=tab][aria-selected=true] { border-bottom: 1px solid #5e6ad2; }
+
+[data-marketing-nav] > .mkt-container { height: 55px; }
+[data-marketing-nav] .mkt-btn-sm { height: 32px; }
+.mkt-lead { font-size: clamp(16px, 1.6vw, 18px); color: var(--noir-ink-3); }
