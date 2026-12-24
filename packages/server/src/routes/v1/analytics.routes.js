@@ -1,6 +1,7 @@
 import express from 'express';
 const router = express.Router();
 import projectController from '../../controllers/project.controller.js';
+import { dashboardRanges } from '../../controllers/dashboardRanges.js';
 import visitorController from '../../controllers/visitor.controller.js';
 import analyticsController from '../../controllers/analytics.controller.js';
 import trackingCors from '../../middlewares/trackingCors.js';
@@ -19,6 +20,7 @@ router.use(apiPlanLimiter);
 router.use(requireSurfaceAccess());
 
 // Global & Organization Analytics
+router.get('/dashboard-ranges', dashboardRanges);
 router.get('/overview', visitorController.getDashboardStats);
 router.get('/organization', analyticsController.getOrganizationAnalytics);
 router.get('/globe', requireFeature('globe_analyze'), analyticsController.getGlobeAnalyze);

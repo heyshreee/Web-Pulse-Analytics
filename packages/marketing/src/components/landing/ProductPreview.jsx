@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Globe, Pause, Play } from 'lucide-react';
+import DemoGlobe from './DemoGlobe';
+import { Activity, BookOpen, CreditCard, Folder, KeyRound, LayoutDashboard, MousePointer2, Pause, Play } from 'lucide-react';
 import {
   PREVIEW_RANGES,
   TOP_PAGES,
@@ -82,6 +83,11 @@ function Trend({ series, step }) {
       {series.map(({ label, views }, i) => (
         <button
           key={label}
+          tabIndex={i === 0 || i === point ? 0 : -1}
+          onKeyDown={e => {
+            if (e.key === 'ArrowRight') e.currentTarget.nextElementSibling?.closest('button')?.focus();
+            if (e.key === 'ArrowLeft') e.currentTarget.previousElementSibling?.closest('button')?.focus();
+          }}
           aria-label={label + ', ' + views + ' views'}
           onFocus={() => select(i)}
           onClick={() => select(i)}
@@ -97,7 +103,7 @@ function Trend({ series, step }) {
         </div>
       )}
       <div className="ticks">
-        {series.map(({ label }) => (
+        {series.filter((_, i) => series.length <= 8 || i % 6 === 0 || i === series.length - 1).map(({ label }) => (
           <span key={label}>{label}</span>
         ))}
       </div>
@@ -126,23 +132,55 @@ function Rankings({ tab, current }) {
   ));
 }
 
-const examples = {
-  '24h': [
-    ['1,940', '+12%'],
-    ['412 ms', '−26 ms'],
-    ['34.2%', '−1.8 pp'],
-  ],
-  '7d': [
-    ['12,680', '+9%'],
-    ['439 ms', '−12 ms'],
-    ['36.1%', '+0.3 pp'],
-  ],
-  '30d': [
-    ['51,920', '+18%'],
-    ['458 ms', '−42 ms'],
-    ['35.8%', '−1.2 pp'],
-  ],
+const rangeKeys = ['Live', '24h', '7d', '30d'];
+const number = n => n.toLocaleString('en-US');
+const count = kpi => Number(kpi.value.replaceAll(',', ''));
+const demoRanges = {
+  ...PREVIEW_RANGES,
+  Live: { kpis: ['38', '164', '63', '18'].map(value => ({ value })) },
 };
+
+// Distribute the sample totals over the same bucket counts as the V1 charts.
+function seriesFor(range) {
+  if (range === '7d') return demoRanges[range].series;
+  const size = range === '24h' ? 24 : 30;
+  const weights = Array.from({ length: size }, (_, i) =>
+    3 + i / 6 + Math.sin(i * 0.54) + 0.75 * Math.cos(i * 1.45));
+  const sum = weights.reduce((a, b) => a + b);
+  let total = 0;
+  let previous = 0;
+  return weights.map((weight, i) => {
+    total += weight;
+    const cumulative = Math.round(total / sum * count(demoRanges[range].kpis[1]));
+    const views = cumulative - previous;
+    previous = cumulative;
+    const label = i === size - 1 ? 'Now' : range === 'Live' ? (size - i - 1) + 'm ago'
+      : range === '24h' ? String(i).padStart(2, '0') + ':00' : 'Day ' + (i + 1);
+    return { label, views };
+  });
+}
+
+function DemoPointer({ frame, target, step }) {
+  const pointer = useRef(null);
+  useEffect(() => {
+    const container = frame.current;
+    const destination = container.querySelector(target);
+    if (!destination) return;
+    function position() {
+      const box = container.getBoundingClientRect();
+      const rect = destination.getBoundingClientRect();
+      pointer.current.style.transform = `translate(${rect.left - box.left + rect.width * .55}px, ${rect.top - box.top + rect.height * .6}px)`;
+    }
+    const resize = new ResizeObserver(position);
+    resize.observe(container);
+    const timer = setTimeout(position, 185);
+    return () => { clearTimeout(timer); resize.disconnect(); };
+  }, [frame, target, step]);
+  return <span className="demo-pointer" ref={pointer} aria-hidden="true">
+    <MousePointer2 size={24} stroke="#09090b" fill="white" />
+  </span>;
+}
+
 const reports = ['Activity', 'Pages', 'Sources', 'Regions'];
 export default function ProductPreview() {
   const [range, setRange] = useState('24h');
@@ -155,7 +193,11 @@ export default function ProductPreview() {
   const [visible, setVisible] = useState(false);
   const [step, setStep] = useState(0);
   const [payload, show] = useState(false);
-  const current = PREVIEW_RANGES[range];
+  const current = demoRanges[range];
+  const series = useMemo(() => {
+    const points = seriesFor(range);
+    return points.map((item, index) => index === points.length - 1 ? { ...item, views: item.views + step } : item);
+  }, [range, step]);
   const running = playing && visible;
 
   useEffect(() => {
@@ -179,15 +221,32 @@ export default function ProductPreview() {
 
   useEffect(() => {
     if (!running) return;
-    const id = setInterval(() => setStep((value) => value + 1), 1800);
+    const id = setInterval(() => setStep(value => value + 1), 1800);
     return () => clearInterval(id);
   }, [running]);
 
-  const activeReport = playing ? reports[Math.floor(step / 4) % reports.length] : tab;
+  const phase = step % 8;
+  const nextRange = rangeKeys[(rangeKeys.indexOf(range) + 1) % rangeKeys.length];
+  const activeReport = playing ? (phase === 5 ? 'Sources' : 'Activity') : tab;
+  useEffect(() => {
+    if (!running || phase !== 7) return;
+    const timer = setTimeout(() => setRange(nextRange), 950);
+    return () => clearTimeout(timer);
+  }, [running, phase, nextRange]);
+  const target = ['.cross i', '.cross i', '.demo-globe', '.tour-row', '[data-report="Sources"]',
+    '[data-report="Activity"]', '.tour-row', `[data-range="${nextRange}"]`][phase];
   const rows = Array.from(
     { length: 5 },
     (_, i) => (i + SAMPLE_STREAMS.length - (step % SAMPLE_STREAMS.length)) % SAMPLE_STREAMS.length,
   );
+  const newest = SAMPLE_STREAMS[rows[0]];
+  const views = count(current.kpis[1]) + step;
+  const metrics = [
+    ['Live visitors', 38 + Math.floor(step / 3), 'Active now'],
+    ['Events tracked', views + count(current.kpis[3]), range],
+    ['Unique sessions', count(current.kpis[2]) + Math.floor(step / 3), range],
+    ['Capacity', 142660 + step, '/ 1M'],
+  ];
   function stopTour() {
     setTab(activeReport);
     play(false);
@@ -200,10 +259,7 @@ export default function ProductPreview() {
     >
       <div className="tour" ref={frame} data-running={running}>
         <div className="tour-head">
-          <div className="flex items-center gap-2">
-            <Globe size={15} /> webpulseanalytics.tech{' '}
-            <span className="text-[#8a8f98]">/ production</span>
-          </div>
+          <div className="flex items-center gap-2"><Activity size={17} color="#5e6ad2" />WebPulse</div>
           <span className="inline-flex items-center gap-2 text-[#8a8f98]"><span className="mkt-live-dot" aria-hidden="true" />Sample data</span>
           <button
             className="flex gap-2 items-center"
@@ -218,10 +274,31 @@ export default function ProductPreview() {
             {playing ? <Pause size={13} /> : <Play size={13} />}
             {playing ? 'Pause tour' : 'Play tour'}
           </button>
+        </div>
+        <div className="demo-layout">
+          <div className="demo-rail">
+            <small>Workspace</small>
+            <span><LayoutDashboard /> Dashboard</span>
+            <a href="/features"><Folder /> Projects</a>
+            <button onClick={() => { stopTour(); setTab('Activity'); show(false);
+              frame.current.querySelector('.demo-feed').scrollIntoView({block: 'center'}); }}>
+              <Activity /> Activity Log
+            </button>
+            <a href="/api"><KeyRound /> API Keys</a>
+            <a href="/pricing"><CreditCard /> Billing</a>
+            <small>Pinned domains</small>
+            <span>webpulseanalytics.tech</span>
+            <a href="/pricing">Manage plan</a>
+            <a href="https://www.docs.webpulseanalytics.tech/"><BookOpen /> Help &amp; Docs</a>
+          </div>
+          <div className="demo-main">
+          <div className="demo-controls">
+            <h2>Global Insights</h2>
           <div className="ranges" role="group" aria-label="Preview time range">
-            {Object.keys(examples).map((r) => (
+            {rangeKeys.map((r) => (
               <button
                 key={r}
+                data-range={r}
                 aria-pressed={r === range}
                 onClick={() => {
                   stopTour();
@@ -234,11 +311,11 @@ export default function ProductPreview() {
           </div>
         </div>
         <div className="tour-metrics">
-          {['Unique Visitors', 'Avg. Load (p95)', 'Bounce Rate'].map((label, i) => (
+          {metrics.map(([label, value, detail]) => (
             <div key={label}>
               {label}
               <div>
-                <strong>{examples[range][i][0]}</strong> <small>{examples[range][i][1]}</small>
+                <strong>{number(value)}</strong> <small>{detail}</small>
               </div>
             </div>
           ))}
@@ -248,16 +325,24 @@ export default function ProductPreview() {
             <div className="flex justify-between items-center">
               <h2>Traffic momentum</h2>
               <span>
-                <b className="font-mono text-white">{current.kpis[1].value}</b> views
+                <b className="font-mono text-white">{number(views)}</b> views
               </span>
             </div>
-            <Trend key={range} series={current.series} step={running ? step : null} />
+            <Trend key={range} series={series} step={running ? step : null} />
           </div>
           <div>
+            <div className="flex justify-between"><h2>Live geography</h2><span>{newest.city}</span></div>
+            <DemoGlobe city={newest.city} running={running} />
+          </div>
+        </div>
+        <div className="tour-panels demo-feed" onFocus={stopTour} onPointerDown={stopTour}>
+          <div>
+            <h2>Recent activity</h2>
             <div className="flex justify-between" role="group" aria-label="Explore sample reports">
               {reports.map((t) => (
                 <button
                   key={t}
+                  data-report={t}
                   aria-pressed={t === activeReport}
                   onClick={() => {
                     play(false);
@@ -281,7 +366,7 @@ export default function ProductPreview() {
                       const row = SAMPLE_STREAMS[i];
                       return (
                         <button
-                          key={row.id}
+                          key={row.id + (i === rows[0] ? step : 0)}
                           className="tour-row mkt-feed-item"
                           onClick={() => {
                             play(false);
@@ -306,9 +391,16 @@ export default function ProductPreview() {
               <Rankings key={activeReport} tab={activeReport} current={current} />
             )}
           </div>
+          <div>
+            <h2>Top ingress sources</h2>
+            <Rankings tab="Sources" current={current} />
+          </div>
         </div>
+          </div>
+        </div>
+        {running && <DemoPointer frame={frame} target={target} step={step} />}
         <div className="tour-head border-t border-white/[0.08]">
-          <span>Compared with the previous period</span>
+          <span>Simulated traffic</span>
           <div role="tablist" aria-label="Ingestion probe" className="flex gap-4 sm:ml-auto">
             {['Live event feed', 'POST /track/events'].map((name, i) => (
               <button

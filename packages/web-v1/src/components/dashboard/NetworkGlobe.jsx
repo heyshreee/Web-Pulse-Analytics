@@ -575,24 +575,21 @@ const NetworkGlobe = ({
     // Animation loop
     // -------------------------------------------------------------
     let raf = 0;
+    let inView = false;
+    const visibility = new IntersectionObserver(([entry]) => { inView = entry.isIntersecting; });
+    visibility.observe(container);
     let last = performance.now();
     const timer = new THREE.Timer();
     timer.connect(document);
 
     const animate = () => {
       raf = requestAnimationFrame(animate);
-      if (document.hidden) return;
+      if (document.hidden || !inView) return;
       const now = performance.now();
+      if (controls.autoRotate && now - last < (isLowPower ? 65 : 32)) return;
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       timer.update(now);
-
-      // throttle extra effects when tab is hidden
-      if (document.hidden) {
-        controls.update();
-        renderer.render(scene, camera);
-        return;
-      }
 
       const s = stateRef.current;
       const t = timer.getElapsed();
@@ -657,6 +654,7 @@ const NetworkGlobe = ({
 
     return () => {
       cancelAnimationFrame(raf);
+      visibility.disconnect();
       cancelled = true;
       timer.dispose();
       clearTimeout(rotateResumeTimer);
