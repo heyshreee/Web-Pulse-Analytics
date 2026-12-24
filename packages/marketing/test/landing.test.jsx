@@ -27,8 +27,10 @@ test('landing page offers both deployment guides directly after the dashboard de
   expect(html).toContain('Ingestion probe');
   expect(html).toContain('Traffic momentum');
   expect(html).toContain('Sample data');
-  expect(html).toContain('Avg. Load (p95)');
-  expect(html).toContain('Bounce Rate');
+  for (const label of ['Global Insights', 'Live visitors', 'Events tracked', 'Unique sessions', 'Capacity',
+    'Live geography', 'Recent activity', 'Top ingress sources', 'Simulated traffic']) {
+    expect(html).toContain(label);
+  }
   expect(html).toContain('<canvas');
   expect(html).toContain('Next.js');
   for (const route of ['/integrations', '/blog']) expect(html.split('<footer')[1]).toContain('href="' + route + '"');

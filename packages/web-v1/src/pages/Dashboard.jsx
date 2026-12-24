@@ -9,8 +9,8 @@ import { apiRequest } from '../utils/api';
 import Modal from '../components/Modal';
 import ErrorBoundary from '../components/ErrorBoundary';
 import { useToast } from '../context/ToastContext';
-import { lazy, Suspense } from 'react';
-const NetworkGlobe = lazy(() => import('../components/dashboard/NetworkGlobe'));
+import { lazy, memo, Suspense } from 'react';
+const NetworkGlobe = memo(lazy(() => import('../components/dashboard/NetworkGlobe')));
 import { useTheme } from '../context/ThemeContext';
 import AnimatedNumber from '../components/AnimatedNumber';
 import {
@@ -39,6 +39,7 @@ const CustomTrafficTooltip = ({ active, payload, label }) => {
   const data = payload[0]?.payload || {};
   const dateStr = data.fullDate
     ? new Date(data.fullDate).toLocaleDateString(undefined, {
+        timeZone: 'UTC',
         month: 'short',
         day: 'numeric',
         ...(data.fullDate.includes(':')
@@ -78,11 +79,60 @@ const CustomTrafficTooltip = ({ active, payload, label }) => {
   );
 };
 
+// Keep chart geometry ready at the current container size. Switching only
+// changes visibility, so neither a resize observer nor a chart tween gates paint.
+const TrafficChart = memo(function TrafficChart({ trafficData, gradient }) {
+  return (
+    <ResponsiveContainer
+      width="100%"
+      height="100%"
+      minWidth={0}
+      minHeight={340}
+      initialDimension={{ width: 640, height: 340 }}
+      debounce={50}
+    >
+      <AreaChart data={trafficData} margin={{ top: 12, right: 12, left: -10, bottom: 4 }}>
+        <defs>
+          <linearGradient id={gradient} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="var(--wp-chart-1)" stopOpacity={0.16} />
+            <stop offset="100%" stopColor="var(--wp-chart-1)" stopOpacity={0.0} />
+          </linearGradient>
+        </defs>
+        <CartesianGrid stroke="var(--wp-chart-grid)" vertical={false} />
+        <XAxis
+          dataKey="name"
+          tick={{ fill: 'var(--wp-text-muted)', fontSize: 10, fontFamily: 'JetBrains Mono, monospace' }}
+          axisLine={{ stroke: 'var(--wp-border-subtle)' }}
+          tickLine={false}
+        />
+        <YAxis
+          tick={{ fill: 'var(--wp-text-muted)', fontSize: 10, fontFamily: 'JetBrains Mono, monospace' }}
+          axisLine={false}
+          tickLine={false}
+          width={34}
+          allowDecimals={false}
+          domain={[0, (dataMax) => Math.max(dataMax, 5)]}
+        />
+        <Tooltip content={<CustomTrafficTooltip />} />
+        <Area isAnimationActive={false}
+          type="monotone"
+          dataKey="views"
+          name="Events"
+          stroke="var(--wp-chart-1)"
+          strokeWidth={1.75}
+          fillOpacity={1}
+          fill={`url(#${gradient})`}
+        />
+      </AreaChart>
+    </ResponsiveContainer>
+  );
+});
+
 export default function Dashboard() {
   const { community } = useDeployment();
   const { user, loadUser, usageStats, socket, setIsPageLoading } = useOutletContext();
-  const [projects, setProjects] = useState([]);
-  const [displayRange, setDisplayRange] = useState(null);
+  const userId = user?.id;
+  const [snapshot, setSnapshot] = useState(null);
   const [showModal, setShowModal] = useState(false);
   const [registerDomain, setRegisterDomain] = useState(false);
   const [loadError, setLoadError] = useState(null);
@@ -95,25 +145,16 @@ export default function Dashboard() {
   const { theme } = useTheme();
   const isDark = theme === 'dark';
 
-  const [dashboardStats, setDashboardStats] = useState({
-    realTimeVisitors: 0,
-    trafficData: [],
-    sourceData: [],
-    liveActivity: [],
-    sparkline: []
-  });
-
   const [timeRange, setTimeRange] = useState('30d');
-  const [globeError, setGlobeError] = useState(false);
+  const current = snapshot?.userId === user?.id ? snapshot : null;
+  const projects = current?.projects ?? [];
+  const dashboardStats = current?.ranges[timeRange];
   const [selectedLocation, setSelectedLocation] = useState(null);
   const [copiedSnippet, setCopiedSnippet] = useState(false);
   const [showSnippetOverlay, setShowSnippetOverlay] = useState(true);
-  const [orgSummary, setOrgSummary] = useState(null);
   const [alphaFeatures, setAlphaFeatures] = useState([]);
   const [recentAuditLogs, setRecentAuditLogs] = useState([]);
   const requestRef = useRef(0);
-  const projectsRef = useRef(null);
-  const overviewCacheRef = useRef(new Map());
   const loadUserRef = useRef(loadUser);
   useEffect(() => {
     loadUserRef.current = loadUser;
@@ -128,64 +169,48 @@ export default function Dashboard() {
     String(usageStats?.plan || user?.normalized_plan || '').toLowerCase()
   );
 
-  // Project membership and audit data don't depend on the selected chart range.
-  const loadProjects = useCallback(async () => {
-    const list = await apiRequest('/projects');
-    projectsRef.current = list;
-    setProjects(list);
-    if (expanded) {
-      apiRequest('/alpha/features').then(data => setAlphaFeatures(data.features || [])).catch(() => {});
-      apiRequest('/audit-logs?limit=5').then(data => setRecentAuditLogs(data.logs || [])).catch(() => {});
-    }
-  }, [expanded]);
-
-  const loadData = useCallback(async (refreshProjects = true) => {
+  // Commit every window as one snapshot. Selecting a range never starts a
+  // request, and a background refresh cannot change the selected range.
+  const loadData = useCallback(async () => {
     const request = ++requestRef.current;
-    const cached = overviewCacheRef.current.get(timeRange);
-    setLoadError(null);
-    if (cached) {
-      setDashboardStats(cached);
-      setDisplayRange(timeRange);
-    }
-    if (!refreshProjects) setOrgSummary(null);
-    if (expanded) {
-      apiRequest(`/analytics/organization?range=${timeRange}`).then(org => {
-        if (request === requestRef.current) setOrgSummary(org);
-      }).catch(() => {});
-    }
     try {
-      const [overview] = await Promise.all([
-        apiRequest(`/analytics/overview?range=${timeRange}`),
-        refreshProjects || !projectsRef.current ? loadProjects() : null,
-      ]);
+      const data = await apiRequest('/analytics/dashboard-ranges');
       if (request !== requestRef.current) return;
-      overviewCacheRef.current.set(timeRange, overview);
-      setDashboardStats(overview);
-      setDisplayRange(timeRange);
-      setGlobeError(false);
-    } catch (err) {
-      if (request === requestRef.current) {
-        setGlobeError(!cached);
-        setLoadError(err);
+      for (const key of ['realtime', '24h', '7d', '30d']) {
+        if (data.ranges?.[key]?.range !== key) throw new Error('Incomplete dashboard response');
       }
+      setSnapshot({ ...data, userId });
+      setLoadError(null);
+    } catch (err) {
+      if (request === requestRef.current) setLoadError(err);
     } finally {
       if (request === requestRef.current) {
         setLoading(false);
         setIsPageLoading?.(false);
       }
     }
-  }, [timeRange, expanded, loadProjects, setIsPageLoading]);
+  }, [userId, setIsPageLoading]);
 
   useEffect(() => {
-    projectsRef.current = null;
-    overviewCacheRef.current.clear();
+    if (!user?.id) return;
     setLoading(true);
+    setSnapshot(null);
+    loadData();
     return () => { requestRef.current++; };
-  }, [user?.id]);
+  }, [user?.id, loadData]);
 
   useEffect(() => {
-    if (user?.id) loadData(false);
-  }, [user?.id, loadData]);
+    if (!user?.id || !expanded) return;
+    let active = true;
+    function refresh() {
+      if (document.hidden) return;
+      apiRequest('/alpha/features').then(data => { if (active) setAlphaFeatures(data.features || []); }).catch(() => {});
+      apiRequest('/audit-logs?limit=5').then(data => { if (active) setRecentAuditLogs(data.logs || []); }).catch(() => {});
+    }
+    refresh();
+    const timer = setInterval(refresh, Math.max(60000, refreshIntervalMs));
+    return () => { active = false; clearInterval(timer); };
+  }, [expanded, user?.id, refreshIntervalMs]);
 
   useEffect(() => {
     if (!user?.id) return;
@@ -314,7 +339,7 @@ export default function Dashboard() {
     return <ProjectLoadError error={loadError} onRetry={() => loadData()} />;
   }
 
-  if (loading) {
+  if (loading || !current) {
     return (
       <div className="space-y-3 animate-pulse">
         {/* Single-Row Toolbar Skeleton */}
@@ -410,16 +435,9 @@ export default function Dashboard() {
     }
   };
 
-  const { realTimeVisitors = 0, trafficData = [], liveActivity = [] } = dashboardStats || {};
-  const rangeLabel = displayRange === 'realtime' ? 'Live' : displayRange;
-  const switching = !loadError && displayRange !== timeRange;
-  const customEvents = (dashboardStats?.eventsSummary || []).reduce(
-    (sum, event) => sum + Number(event.occurrences), 0
-  );
-  const eventsCount = dashboardStats?.viewsTotal !== undefined
-    ? Number(dashboardStats.viewsTotal) + customEvents
-    : '—';
-  const sessionsCount = dashboardStats?.sessions !== undefined ? Number(dashboardStats.sessions) || 0 : '—';
+  const { realTimeVisitors } = current;
+  const { trafficData, liveActivity, eventsCount, sessions: sessionsCount, organizationEvents } = dashboardStats;
+  const rangeLabel = timeRange === 'realtime' ? 'Live' : timeRange;
 
   return (
     <div className="space-y-3 font-sans">
@@ -430,7 +448,7 @@ export default function Dashboard() {
             <span>Global Insights</span>
           </h1>
           <p className="text-[11.5px] text-[var(--wp-text-muted)] mt-0.5">
-            <span role="status">{switching ? 'Updating traffic…' : 'Real-time visitor telemetry across connected domains.'}</span>
+            <span role="status">Updated {new Date(current.asOf).toLocaleTimeString()} · {timeRange === 'realtime' ? 'Last 30 minutes' : rangeLabel}</span>
           </p>
         </div>
 
@@ -444,7 +462,7 @@ export default function Dashboard() {
                   key={range}
                   type="button"
                   aria-pressed={active}
-                  onClick={() => setTimeRange(range)}
+                  onClick={() => { setSelectedLocation(null); setTimeRange(range); }}
                   className={`h-6 px-2.5 rounded text-[11px] font-mono capitalize transition-colors ${
                     active
                       ? 'bg-[var(--wp-bg-active)] text-[var(--wp-text-primary)] border-b border-b-[#5e6ad2] font-medium'
@@ -477,22 +495,6 @@ export default function Dashboard() {
       {/* Disrupted Telemetry Notice */}
 
       {loadError && <ProjectLoadError error={loadError} onRetry={() => loadData()} />}
-      {globeError && !loadError && (
-        <div className="p-2.5 rounded-md border border-amber-500/30 bg-amber-500/5 text-amber-400 text-xs flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
-            <span>Telemetry endpoint temporarily unreachable. Showing cached metrics.</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => loadData(true)}
-            className="text-[11px] font-mono underline hover:text-amber-300"
-          >
-            Retry sync
-          </button>
-        </div>
-      )}
-
       {/* 0-Projects Onboarding Studio State */}
       {projects.length === 0 && (
         <div className="wp-panel p-5 bg-[var(--wp-bg-surface)] border border-dashed border-[var(--wp-border-strong)] rounded-lg space-y-4">
@@ -596,10 +598,10 @@ export default function Dashboard() {
               <span className="text-[10px] font-mono text-[var(--wp-text-muted)] uppercase">Max</span>
             </div>
             <div className="text-xl font-bold font-mono text-[var(--wp-text-primary)]">
-              {(orgSummary?.accountTotals?.totalEvents || 0).toLocaleString()} events
+              {organizationEvents?.toLocaleString() ?? '—'} events
             </div>
             <p className="text-[11px] font-mono text-[var(--wp-text-muted)]">
-              Across {orgSummary?.accountTotals?.activeProjects ?? projects.length} authorized projects
+              Across {projects.length} authorized projects
             </p>
           </div>
 
@@ -749,48 +751,12 @@ export default function Dashboard() {
           <div className="wp-studio-canvas flex-1 min-h-[380px] p-2.5 sm:p-3 flex flex-col justify-between min-w-0">
             {trafficData && trafficData.length > 0 ? (
               <div className="w-full h-full min-h-[360px] min-w-0 flex-1 relative" style={{ minHeight: 360 }}>
-                <ResponsiveContainer
-                  width="100%"
-                  height="100%"
-                  minWidth={0}
-                  minHeight={340}
-                  initialDimension={{ width: 640, height: 340 }}
-                  debounce={50}
-                >
-                  <AreaChart data={trafficData} margin={{ top: 12, right: 12, left: -10, bottom: 4 }}>
-                    <defs>
-                      <linearGradient id="studioTrafficGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="var(--wp-chart-1)" stopOpacity={0.16} />
-                        <stop offset="100%" stopColor="var(--wp-chart-1)" stopOpacity={0.0} />
-                      </linearGradient>
-                    </defs>
-                    <CartesianGrid stroke="var(--wp-chart-grid)" vertical={false} />
-                    <XAxis
-                      dataKey="name"
-                      tick={{ fill: 'var(--wp-text-muted)', fontSize: 10, fontFamily: 'JetBrains Mono, monospace' }}
-                      axisLine={{ stroke: 'var(--wp-border-subtle)' }}
-                      tickLine={false}
-                    />
-                    <YAxis
-                      tick={{ fill: 'var(--wp-text-muted)', fontSize: 10, fontFamily: 'JetBrains Mono, monospace' }}
-                      axisLine={false}
-                      tickLine={false}
-                      width={34}
-                      allowDecimals={false}
-                      domain={[0, (dataMax) => Math.max(dataMax, 5)]}
-                    />
-                    <Tooltip content={<CustomTrafficTooltip />} />
-                    <Area isAnimationActive={false}
-                      type="monotone"
-                      dataKey="views"
-                      name="Events"
-                      stroke="var(--wp-chart-1)"
-                      strokeWidth={1.75}
-                      fillOpacity={1}
-                      fill="url(#studioTrafficGrad)"
-                    />
-                  </AreaChart>
-                </ResponsiveContainer>
+                {Object.entries(current.ranges).map(([key, range]) => (
+                  <div key={key} aria-hidden={key !== timeRange} className="absolute inset-0"
+                    style={{ visibility: key === timeRange ? 'visible' : 'hidden' }} data-traffic-range={key}>
+                    <TrafficChart trafficData={range.trafficData} gradient={`studioTrafficGrad-${key}`} />
+                  </div>
+                ))}
               </div>
             ) : (
               <div className="h-full min-h-[360px] flex flex-col items-center justify-center text-center p-6 space-y-2">
@@ -860,10 +826,10 @@ export default function Dashboard() {
             <div className="w-full h-full relative min-h-[380px]">
               <ErrorBoundary scoped title="Live globe temporarily unavailable" message="Real-time map telemetry could not be loaded.">
                 <Suspense fallback={null}><NetworkGlobe
-                  activityData={liveActivity}
+                  activityData={current.ranges.realtime.liveActivity}
                   loading={false}
-                  error={globeError}
-                  onRetry={() => loadData(false)}
+                  error={false}
+                  onRetry={loadData}
                   realTimeVisitors={realTimeVisitors}
                   selectedLocation={selectedLocation}
                   onSelectLocation={setSelectedLocation}
