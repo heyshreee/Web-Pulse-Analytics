@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import {
     Eye, Users, Calendar, Activity,
     TrendingUp, Globe, Monitor, Smartphone, Tablet
@@ -19,20 +19,18 @@ export default function ShareReport() {
     const { theme } = useTheme();
     const isDark = theme !== 'light';
 
+    const legacy = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(shareToken);
     useEffect(() => {
-        const loadReport = async () => {
-            try {
-                const reportData = await apiRequest(`/projects/share/${shareToken}`);
-                setData(reportData);
-            } catch (err) {
-                setError(err.message || 'Failed to load report');
-            } finally {
-                setLoading(false);
-            }
-        };
-
-        loadReport();
-    }, [shareToken]);
+        let current = true;
+        setError(null);
+        setLoading(true);
+        const endpoint = legacy ? 'share-preview' : 'share';
+        apiRequest(`/projects/${endpoint}/${encodeURIComponent(shareToken)}`)
+            .then(result => { if (current) setData(result); })
+            .catch(err => { if (current) setError(err); })
+            .finally(() => { if (current) setLoading(false); });
+        return () => { current = false; };
+    }, [legacy, shareToken]);
 
     if (loading) {
         return (
@@ -53,17 +51,23 @@ export default function ShareReport() {
                     <div className="mx-auto mb-4 flex h-10 w-10 items-center justify-center rounded-lg border border-red-500/20 bg-red-500/10">
                         <Activity className="h-5 w-5 text-red-500" aria-hidden="true" />
                     </div>
-                    <h1 className="text-sm font-semibold text-ink mb-1">Report Not Found</h1>
-                    <p className="text-xs text-ink-muted mb-6 font-mono">{error}</p>
+                    <h1 className="text-sm font-semibold text-ink mb-1">{legacy ? 'Private report' : 'Report unavailable'}</h1>
+                    <p className="text-xs text-ink-muted mb-6 font-mono"> {legacy && error.status === 401
+                        ? 'This older link is private. Sign in as the project owner to preview it and create a new share link.'
+                        : error.message}</p>
+                    {legacy && error.status === 401 ? (
+                        <Link to={`/login?returnUrl=${encodeURIComponent('/share/' + shareToken)}`} className="wp-btn wp-btn-primary">Sign in</Link>
+                    ) : (
                     <button onClick={() => window.location.reload()} className="btn-primary w-full h-8 text-xs">
                         Retry Loading
-                    </button>
+                    </button>)}
                 </div>
             </div>
         );
     }
 
-    const { project, stats } = data;
+    const { project, stats, report } = data;
+    const period = { '24h': 'Last 24 hours', '7d': 'Last 7 days', '30d': 'Last 30 days' }[report?.range] || 'Report period';
     const chartColor = isDark ? '#ededed' : '#0a0a0a';
     const gridColor = isDark ? '#1f1f1f' : '#e5e5e5';
     const textColor = isDark ? '#666666' : '#737373';
@@ -83,19 +87,23 @@ export default function ShareReport() {
                                 <div className="flex items-center gap-2">
                                     <h1 className="text-sm font-semibold text-ink">{project.name}</h1>
                                     <span className="px-1.5 py-0.5 rounded border border-line bg-subtle text-[10px] font-mono text-ink-muted">
-                                        Public Report
+                                        {legacy ? 'Owner preview' : 'Public Report'}
                                     </span>
                                 </div>
                             </div>
                         </div>
                         <div className="text-right text-xs font-mono text-ink-muted">
-                            <span>Timezone: </span>
-                            <span className="text-ink">{project.timezone}</span>
+                            <span>Period: </span>
+                            <span className="text-ink">{period}</span>
                         </div>
                     </div>
                 </header>
 
                 <main className="max-w-5xl mx-auto space-y-4 p-6">
+                    {legacy && <div className="wp-panel p-4 text-sm">
+                        Only you can see this preview. To share a snapshot, open your project and choose Share.
+                        <Link className="ml-2 underline" to={`/dashboard/projects/${encodeURIComponent(project.name)}`}>Open project</Link>
+                    </div>}
                     {/* Unified 3-Column Metric Bar */}
                     <div className="wp-panel grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-line">
                         <div className="p-4 flex flex-col justify-between">
@@ -103,7 +111,7 @@ export default function ShareReport() {
                                 <span className="text-xs text-ink-secondary">Total Views</span>
                                 <Eye className="h-3.5 w-3.5 text-ink-muted" />
                             </div>
-                            <div className="text-2xl font-semibold tracking-tight text-ink font-mono tabular-nums">
+                            <div className="wp-kpi-value">
                                 {stats.total_views.toLocaleString()}
                             </div>
                         </div>
@@ -113,17 +121,17 @@ export default function ShareReport() {
                                 <span className="text-xs text-ink-secondary">Unique Visitors</span>
                                 <Users className="h-3.5 w-3.5 text-ink-muted" />
                             </div>
-                            <div className="text-2xl font-semibold tracking-tight text-ink font-mono tabular-nums">
+                            <div className="wp-kpi-value">
                                 {stats.uniqueVisitors.toLocaleString()}
                             </div>
                         </div>
 
                         <div className="p-4 flex flex-col justify-between">
                             <div className="flex items-center justify-between mb-2">
-                                <span className="text-xs text-ink-secondary">Current Month</span>
+                                <span className="text-xs text-ink-secondary">{period}</span>
                                 <Calendar className="h-3.5 w-3.5 text-ink-muted" />
                             </div>
-                            <div className="text-2xl font-semibold tracking-tight text-ink font-mono tabular-nums">
+                            <div className="wp-kpi-value">
                                 {stats.current_month_views.toLocaleString()}
                             </div>
                         </div>
@@ -131,17 +139,17 @@ export default function ShareReport() {
 
                     {/* Traffic Trends */}
                     <div className="wp-panel flex flex-col">
-                        <div className="wp-panel-header">
+                        <div className="wp-panel-header flex-wrap !h-auto py-2">
                             <div className="flex items-center gap-2">
                                 <TrendingUp className="h-4 w-4 text-ink-muted" />
                                 <span className="wp-title-card">Traffic Momentum</span>
                             </div>
-                            <div className="flex items-center gap-2 text-xs font-mono text-ink-secondary">
+                            <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-ink-secondary">
                                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                                 <span>Read-only Snapshot</span>
-                                {data?.expires_at && (
+                                {report?.expiresAt && (
                                     <span className="text-ink-muted">
-                                        · Expires {new Date(data.expires_at).toLocaleDateString()}
+                                        · Expires {new Date(report.expiresAt).toLocaleDateString()}
                                     </span>
                                 )}
                             </div>
@@ -210,7 +218,7 @@ export default function ShareReport() {
                     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                         {/* Top Referrers */}
                         <div className="wp-panel flex flex-col">
-                            <div className="wp-panel-header">
+                            <div className="wp-panel-header flex-wrap !h-auto py-2">
                                 <span className="wp-title-card">Top Referrers</span>
                                 <span className="text-[10px] text-ink-muted font-mono">External ingress</span>
                             </div>
@@ -246,7 +254,7 @@ export default function ShareReport() {
 
                         {/* Device Breakdown */}
                         <div className="wp-panel flex flex-col">
-                            <div className="wp-panel-header">
+                            <div className="wp-panel-header flex-wrap !h-auto py-2">
                                 <span className="wp-title-card">Device Breakdown</span>
                                 <span className="text-[10px] text-ink-muted font-mono">User agent distribution</span>
                             </div>
@@ -283,7 +291,7 @@ export default function ShareReport() {
 
             <footer className="border-t border-line py-4 mt-8 bg-surface">
                 <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 px-6 text-xs text-ink-muted font-mono">
-                    <p>WebPulse Analytics · Public telemetry report</p>
+                    <p>WebPulse Analytics · Read-only telemetry report</p>
                     <p>© {new Date().getFullYear()} WebPulse Analytics</p>
                 </div>
             </footer>
