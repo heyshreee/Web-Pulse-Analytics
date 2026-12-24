@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { quotaFetch } from '../config/upstream.js';
 import AppError from '../errors/AppError.js';
 
 // Redis TIME keeps all API instances on a single clock. Each check and
@@ -51,7 +52,7 @@ export function closeLocalLimits() {
     localClient = undefined;
 }
 
-export function sharedLimit(key, rate, burst = 0, config = process.env, request = fetch) {
+export function sharedLimit(key, rate, burst = 0, config = process.env, request = config.WP_RUNTIME === 'vercel-functions' ? quotaFetch : fetch) {
     const url = config.WP_REDIS_REST_URL;
     const token = config.WP_REDIS_REST_TOKEN;
     const local = config.WP_LOCAL_REDIS_URL;

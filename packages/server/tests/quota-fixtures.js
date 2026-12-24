@@ -109,6 +109,6 @@ export function listRpc(tables, { p_user }) {
       m.user_id === p_user && m.status === 'active' && ['viewer','analyst','editor','admin'].includes(m.role));
     if (!isOwner && !member) return [];
     const { id, name, tracking_id, created_at } = project;
-    return [{ id, name, tracking_id, created_at, isOwner, memberRole: isOwner ? 'owner' : member.role }];
+    return [{ id, name, tracking_id, created_at, isOwner, ...(isOwner ? { user_id: project.user_id, owner_id: project.owner_id } : {}), memberRole: isOwner ? 'owner' : member.role }];
   }) };
 }

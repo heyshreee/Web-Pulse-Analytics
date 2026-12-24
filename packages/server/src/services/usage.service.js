@@ -64,25 +64,7 @@ async function emitQuotaThresholdNotification(userId, totalViews, monthlyLimit, 
   return level;
 }
 
-/**
- * Calculate current usage, plan entitlements, and billing-cycle status for a user.
- */
-export const calculateUsage = async (userId) => {
-  const now = new Date();
-  const currentMonth = getUtcMonthKey(now);
-  const resetDate = getNextUtcMonthResetDate(now);
-  const isCloud = env.cloudMode;
-
-  const cfg = await loadOwnerPolicy(userId);
-  const plan = cfg.plan_id;
-  const limits = cfg.limits;
-
-  const { data: projects, error: projectsError } = await supabase
-    .from('projects')
-    .select('id')
-    .eq('user_id', userId);
-
-  if (projectsError) throw new AppError(503, 'Project usage unavailable');
+async function monthlyViews(projects, currentMonth) {
   let totalViews = 0;
   if (projects && projects.length > 0) {
     const projectIds = projects.map((p) => p.id);
@@ -100,16 +82,81 @@ export const calculateUsage = async (userId) => {
 
     if (!usages?.length) {
       const monthStartIso = `${currentMonth}-01T00:00:00.000Z`;
-      const { count: monthPageViewCount } = await supabase
+      const { count: monthPageViewCount, error: countError } = await supabase
         .from('page_views')
         .select('*', { count: 'exact', head: true })
         .in('project_id', projectIds)
         .gte('created_at', monthStartIso);
+      if (countError || monthPageViewCount == null) throw new AppError(503, 'Monthly usage unavailable');
       if (monthPageViewCount) {
         totalViews = monthPageViewCount;
       }
     }
   }
+
+  return totalViews;
+}
+
+async function countSharedReports(userId, currentMonth) {
+  // Count shared reports created during the current UTC billing month
+  let shareReportCount = 0;
+  try {
+    const { count, error: srErr } = await supabase
+      .from('shared_reports')
+      .select('*', { count: 'exact', head: true })
+      .eq('user_id', userId)
+      .eq('month', currentMonth);
+
+    if (!srErr && count !== null && count !== undefined) {
+      shareReportCount = count;
+    } else {
+      const { count: legacyCount } = await supabase
+        .from('projects')
+        .select('*', { count: 'exact', head: true })
+        .eq('user_id', userId)
+        .not('share_token', 'is', null);
+      shareReportCount = legacyCount || 0;
+    }
+  } catch {
+    shareReportCount = 0;
+  }
+
+  return shareReportCount;
+}
+
+// Reuse the authorized project list and the current policy. No storage writes or alerts.
+export async function dashboardUsage(user, projects, cutoff) {
+  const month = getUtcMonthKey(cutoff);
+  const owned = Promise.resolve(projects).then(rows =>
+    rows.filter(project => project.isOwner && project.user_id === user.id));
+  const storage = table => supabase.from(table).select('id', { count: 'exact', head: true }).eq('user_id', user.id);
+  const [totalViews, visitors, views, reports] = await Promise.all([
+    owned.then(rows => monthlyViews(rows, month)), storage('visitors'), storage('page_views'), countSharedReports(user.id, month),
+  ]);
+  if (visitors.error || views.error || visitors.count == null || views.count == null) {
+    throw new AppError(503, 'Storage usage unavailable');
+  }
+  return formatUsage(user.entitlements, await owned, cutoff, totalViews, visitors.count, views.count, reports);
+}
+
+/**
+ * Calculate current usage, plan entitlements, and billing-cycle status for a user.
+ */
+export const calculateUsage = async (userId) => {
+  const now = new Date();
+  const currentMonth = getUtcMonthKey(now);
+  const isCloud = env.cloudMode;
+
+  const cfg = await loadOwnerPolicy(userId);
+  const limits = cfg.limits;
+
+  const { data: projects, error: projectsError } = await supabase
+    .from('projects')
+    .select('id')
+    .eq('user_id', userId);
+
+  if (projectsError) throw new AppError(503, 'Project usage unavailable');
+  const totalViews = await monthlyViews(projects, currentMonth);
 
   const [{ count: visitorCount }, { count: viewCount }] = await Promise.all([
     supabase.from('visitors').select('*', { count: 'exact', head: true }).eq('user_id', userId),
@@ -138,28 +185,19 @@ export const calculateUsage = async (userId) => {
       .catch(() => {});
   }
 
-  // Count shared reports created during the current UTC billing month
-  let shareReportCount = 0;
-  try {
-    const { count, error: srErr } = await supabase
-      .from('shared_reports')
-      .select('*', { count: 'exact', head: true })
-      .eq('user_id', userId)
-      .eq('month', currentMonth);
+  const shareReportCount = await countSharedReports(userId, currentMonth);
+  return formatUsage(cfg, projects, now, totalViews, visitorCount, viewCount, shareReportCount);
+};
 
-    if (!srErr && count !== null && count !== undefined) {
-      shareReportCount = count;
-    } else {
-      const { count: legacyCount } = await supabase
-        .from('projects')
-        .select('*', { count: 'exact', head: true })
-        .eq('user_id', userId)
-        .not('share_token', 'is', null);
-      shareReportCount = legacyCount || 0;
-    }
-  } catch {
-    shareReportCount = 0;
-  }
+function formatUsage(cfg, projects, now, totalViews, visitorCount, viewCount, shareReportCount) {
+  const currentMonth = getUtcMonthKey(now);
+  const resetDate = getNextUtcMonthResetDate(now);
+  const isCloud = env.cloudMode;
+  const plan = cfg.plan_id;
+  const limits = cfg.limits;
+  const visitorStorage = (visitorCount || 0) * 2048;
+  const viewStorage = (viewCount || 0) * 2048;
+  const storageUsed = visitorStorage + viewStorage;
 
   if (!isCloud) {
     return {

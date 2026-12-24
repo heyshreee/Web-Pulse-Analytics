@@ -35,7 +35,8 @@ import PageTransition from './PageTransition';
 import StudioFooter from './StudioFooter';
 
 export default function Layout({ startup }) {
-    const initialDashboard = useRef(null);
+    const [initialDashboard, setInitialDashboard] = useState(null);
+    const sidebarSeeded = useRef(false);
     const [user, setUser] = useState(null);
     const [loading, setLoading] = useState(true);
     const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -107,7 +108,7 @@ export default function Layout({ startup }) {
     useEffect(() => {
         if (!userId || isLoggingOut) return;
 
-        refreshSidebar(true);
+        if (!sidebarSeeded.current) refreshSidebar(true);
 
         if (isSocketEnabled()) {
             const newSocket = io(getSocketUrl(), {
@@ -175,7 +176,13 @@ export default function Layout({ startup }) {
             if (loggingOutRef.current) return;
             const userData = first?.user?.id ? first.user : await apiRequest('/auth/me');
             if (first?.user?.id && ['realtime', '24h', '7d', '30d'].every(key => first.ranges?.[key]?.range === key)) {
-                initialDashboard.current = { ...first, userId: userData.id };
+                setInitialDashboard({ ...first, userId: userData.id });
+                if (first.usage && Array.isArray(first.projects)) {
+                    setPinnedProjects(first.projects.filter(p => p.is_pinned));
+                    setUsageStats(first.usage);
+                    sidebarSeeded.current = true;
+                    setSidebarLoading(false);
+                }
             }
             if (!userData || !userData.id) {
                 clearSession();
@@ -632,7 +639,7 @@ export default function Layout({ startup }) {
             <div className={`flex flex-col min-w-0 h-full overflow-hidden bg-[var(--wp-bg-canvas)] ${isSettingsPage ? 'col-span-full' : ''}`}>
                 <main className="flex-1 overflow-auto layout-scroll-content p-3 sm:p-4 min-h-0">
                     <PageTransition>
-                        <Outlet context={{ user, initialDashboard, loadUser, loadSidebarData, usageStats, socket, isPageLoading, setIsPageLoading }} />
+                        <Outlet key={user.id} context={{ user, initialDashboard, setInitialDashboard, loadUser, loadSidebarData, usageStats, socket, isPageLoading, setIsPageLoading }} />
                     </PageTransition>
                 </main>
 
