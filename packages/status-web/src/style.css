@@ -420,7 +420,7 @@ footer {
 }
 .platform a { color: var(--link); text-decoration: none; }
 .platform a:hover { text-decoration: underline; }
-.platform header :is(.brand, nav, button), .platform .jump, .status-name {
+.platform header :where(.brand, nav, button), .platform .jump, .status-name {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -435,7 +435,7 @@ footer {
   font-weight: 500;
   box-shadow: 0 3px 14px #27111424;
 }
-.platform header nav { gap: 28px; flex-wrap: nowrap; }
+.platform header nav { gap: 28px; flex-wrap: nowrap; white-space: nowrap; }
 .platform header a { color: #171415; }
 .platform header .brand { width: 46px; padding: 0; }
 .brand img { border-radius: 50%; }
@@ -549,8 +549,12 @@ footer {
   .platform header nav a:last-child { display: none; }
   .platform header :is(nav, button) { padding: 0 10px; gap: 10px; }
 }
-@media (max-width: 370px) {
+@media (max-width: 400px) {
   .platform header nav a[href$="/help"] { display: none; }
+  .systems { grid-template-columns: 1fr; gap: 22px; text-align: left; }
+  .component-title { display: flex; flex-wrap: wrap; }
+  .component-title > svg { margin: 0; }
+  .component-title .indicator { margin-left: auto; }
 }
 
 /* 90-day daily check history */
