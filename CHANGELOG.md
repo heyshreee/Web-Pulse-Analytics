@@ -1,10 +1,24 @@
 # Changelog
 
-All notable changes to WebPulse Analytics are documented here. This project follows [Semantic Versioning](https://semver.org/).
+Product releases and website updates for WebPulse Analytics.
 
-The format is inspired by [Keep a Changelog](https://keepachangelog.com/).
+## Website and status updates — 2026-12-27
 
-## [Unreleased]
+### Added
+
+- Select a sample page view on the [homepage](https://www.webpulseanalytics.tech/) to see its referrer, location, device, ingestion time and HTTP status.
+- The website footer now shows the latest public service status. When a recent reading is unavailable, the link reads “System status”.
+
+### Changed
+
+- The homepage pairs an animated solar backdrop with the interactive dashboard demo. The animation respects your device’s reduced motion setting.
+- Compare Cloud and Self-Hosted side by side to see who manages hosting, storage, backups and upgrades.
+- The [status page](https://status.webpulseanalytics.tech/) shows the last check time and directs you to incident details when there’s an active report.
+
+### Fixed
+
+- Service names and history navigation now fit on narrow phone screens.
+- Restored the original rounded WebPulse logo across the website, documentation, dashboard and status page.
 
 ## [1.0.0] - 2026-12-24
 
