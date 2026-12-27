@@ -1,3 +1,5 @@
+import pkg from '../../package.json' with { type: 'json' };
+
 /**
  * Consistent JSON response helpers.
  * Success shape: { success: true, data, ...meta }
@@ -26,6 +28,7 @@ export const healthCheck = (_req, res) =>
   res.status(200).json({
     status: 'ok',
     service: 'webpulse-server',
+    version: pkg.version,
     uptime: process.uptime(),
     timestamp: new Date().toISOString(),
   });

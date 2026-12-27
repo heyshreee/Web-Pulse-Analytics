@@ -16,13 +16,16 @@ function ranked(map, limit) {
 
 // Bin raw timestamps once per window. Coarse daily totals cannot recover
 // hourly traffic or distinct session counts across bucket boundaries.
-export function createRanges(now) {
+export function createRanges(now, offsetMinutes = 0) {
   const ranges = Object.entries(windows).map(([key, [length, step]]) => {
-    const start = Math.floor(now / step) * step - (length - 1) * step;
+    // Align intraday buckets before counting, including fractional-hour zones.
+    // Daily rollups retain their existing UTC calendar boundaries.
+    const shift = step === day ? 0 : offsetMinutes * minute;
+    const start = Math.floor((now + shift) / step) * step - shift - (length - 1) * step;
     const buckets = Array.from({ length }, (_, index) => {
       const at = start + index * step;
       return {
-        name: (step === day ? date : time).format(at),
+        name: (step === day ? date : time).format(at + shift),
         fullDate: new Date(at).toISOString(),
         views: 0, visitors: new Set(), sessions: new Set(),
       };

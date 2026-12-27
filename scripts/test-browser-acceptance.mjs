@@ -920,9 +920,10 @@ async function run() {
     await page.goto(V1_URL + '/dashboard', { waitUntil: 'networkidle' });
     await total(3);
     page.off('request', observeStartup);
-    assert.deepEqual(startupReads, ['/api/v1/analytics/dashboard-ranges?initial=1']);
-    const latency = await page.evaluate(() => performance.getEntriesByType('resource')
-      .find(r => r.name.endsWith('/dashboard-ranges?initial=1')).duration);
+    const offset = await page.evaluate(() => -new Date().getTimezoneOffset());
+    assert.deepEqual(startupReads, ['/api/v1/analytics/dashboard-ranges?initial=1&offset=' + offset]);
+    const latency = await page.evaluate(path => performance.getEntriesByType('resource')
+      .find(r => r.name.endsWith(path)).duration, startupReads[0]);
     const ready = await page.evaluate(() => performance.getEntriesByName('webpulse:dashboard-data-ready')[0]?.startTime);
     assert.ok(ready >= latency);
     console.log('Dashboard first read / navigation to data (ms)', Math.round(latency), Math.round(ready));
@@ -1039,7 +1040,7 @@ async function run() {
         assert.equal(requests.some(p => p.includes('/analytics/')), false, 'Range clicks use the loaded snapshot');
         await page.locator('aside').getByRole('link', { name: 'Help & Docs' }).waitFor();
         // Selection must work even if every future analytics request is stalled.
-        const hold = API_URL + '/api/v1/analytics/dashboard-ranges';
+        const hold = API_URL + '/api/v1/analytics/dashboard-ranges?offset=*';
         let release;
         const held = new Promise(resolve => { release = resolve; });
         const delay = async route => { await held; await route.continue(); };

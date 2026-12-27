@@ -2,7 +2,7 @@
 
 Standalone browser tracking SDK and XSS-safe server script renderer for WebPulse Analytics.
 
-- **Current SDK Version:** `1.0.1`
+- **Current SDK Version:** `1.0.2`
 - **Supported API Version:** `v1` (with full legacy `/api/track/*` compatibility)
 - **CDN Distribution:** `https://cdn.webpulseanalytics.tech/tracker.js`
 - **Runtime Dependencies:** Zero external browser or Node runtime dependencies (zero React, zero dashboard, zero Supabase client)

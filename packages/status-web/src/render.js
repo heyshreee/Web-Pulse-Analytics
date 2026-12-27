@@ -1,3 +1,5 @@
+import pkg from '../package.json' with { type: 'json' };
+
 const labels = {
   unknown: 'Status unknown',
   operational: 'Operational',
@@ -165,7 +167,7 @@ ${current.length ? '<section><h2>Active incidents</h2>' + entries(current) + '</
 <section id="components"><h2>Services</h2>${components.items.map((c) => '<div class="service"><div><h3>' + escape(c.name) + '</h3><p>' + (c.stale ? 'Stale · ' : '') + time(c.last_observation_at) + '</p></div>' + health(c) + '</div>').join('') || '<p>No public services yet.</p>'}${next('components', components)}
 ${summary.coverage ? '<p>' + escape(summary.coverage) + '</p>' : ''}</section>
 ${reports}</main>
-<footer>Powered by WebPulse Status <a tabindex="0" href="#content">Back to top ↑</a></footer></body>`}</html>`;
+<footer>Powered by WebPulse Status v${pkg.version} <a tabindex="0" href="#content">Back to top ↑</a></footer></body>`}</html>`;
 }
 
 const services = new Map([
@@ -298,6 +300,6 @@ function platformPage(summary, components, active, reports, daily = null) {
       ${dailyHistorySection(daily)}
       ${reports}
     </main>
-    <footer><a href="${home}/">WebPulse Analytics</a><a href="mailto:support@webpulseanalytics.tech">Contact support</a><a href="#content">Back to top ↑</a></footer>
+    <footer><a href="${home}/">WebPulse Analytics v${pkg.version}</a><a href="mailto:support@webpulseanalytics.tech">Contact support</a><a href="#content">Back to top ↑</a></footer>
   </body>`;
 }

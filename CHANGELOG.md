@@ -2,6 +2,18 @@
 
 Product releases and website updates for WebPulse Analytics.
 
+## [1.0.2] - 2026-12-27
+
+### Fixed
+
+- Live and 24H traffic charts now use your device’s local time. A visit at 20:00 appears in the 20:00 hour, including in time zones with half-hour or quarter-hour offsets.
+- Traffic momentum keeps the first and latest labels visible across Live, 24H, 7D and 30D. Narrow screens show fewer labels without dropping data points.
+- Daily tooltips show the UTC calendar date used for totals, without a misleading midnight timestamp.
+
+### Added
+
+- Check the running version in the dashboard footer, documentation, website footer, public status page and API health response.
+
 ## [1.0.1] - 2026-12-27
 
 This patch updates the homepage, public status page and WebPulse branding.
