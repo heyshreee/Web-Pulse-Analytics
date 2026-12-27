@@ -31,7 +31,11 @@ export const dashboardRanges = asyncHandler(async (req, res) => {
   const now = Date.now();
   const asOf = new Date(now).toISOString();
   const userId = req.user.id;
-  const ranges = createRanges(now);
+  const offset = req.query.offset ?? '0';
+  if (typeof offset !== 'string' || !/^-?\d{1,3}$/.test(offset) || Number(offset) < -720 || Number(offset) > 840) {
+    throw new AppError(400, 'Invalid time zone offset', 'INVALID_OFFSET');
+  }
+  const ranges = createRanges(now, Number(offset));
   const { plan_id: plan, access, features } = policyFor(req.user);
   const initial = req.query.initial === '1';
   const advanced = initial && (!env.cloudMode || ['max', 'enterprise'].includes(plan));

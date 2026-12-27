@@ -117,7 +117,11 @@ async function request(endpoint, options) {
     ...options.headers,
   };
 
-  const response = await fetch(`${API_URL}${endpoint}`, {
+  // Keep the initial read identical to the credentialed preload in index.html.
+  const path = simple && endpoint.startsWith('/analytics/dashboard-ranges')
+    ? endpoint + (endpoint.includes('?') ? '&' : '?') + 'offset=' + (-new Date().getTimezoneOffset())
+    : endpoint;
+  const response = await fetch(`${API_URL}${path}`, {
     ...options,
     headers,
     // The session lives in an HttpOnly cookie, so every request has to send

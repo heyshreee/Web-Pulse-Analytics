@@ -605,6 +605,9 @@ test('Socket.IO join_project permits owner and active project_members while reje
 test('dashboard snapshot is scoped to the signed-in account and excludes raw visitor details', async (t) => {
   const db = createMemoryDb({ plan: 'pro' });
   const url = await startServer(t, db) + '/api/v1/analytics/dashboard-ranges';
+  for (const query of ['offset=841', 'offset=-721', 'offset=1.5', 'offset=1&offset=2']) {
+    assert.equal((await fetch(url + '?' + query, { headers: makeAuthHeaders(db, OWNER_ID) })).status, 400);
+  }
   db.tables.page_views[0].user_id = OWNER_ID;
   db.tables.visitors[0].user_id = OWNER_ID;
   db.tables.events.push({ id: 'one', project_id: PROJECT_ID, occurred_at: new Date().toISOString() });

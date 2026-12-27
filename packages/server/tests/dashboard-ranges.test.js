@@ -31,3 +31,18 @@ test('rolling chart boundaries, shared access and distinct sessions use one UTC 
   assert.equal(aggregate.finish([], false)['30d'].organizationEvents, undefined);
   assert.equal(createRanges(now).finish([], false)['7d'].eventsCount, 0);
 });
+
+test('20:00 local starts the latest hourly bucket even with a fractional offset', () => {
+  for (const offset of [330, 345, -210, 0, 840, -720]) {
+    const now = Date.parse('2026-12-27T20:00:00Z') - offset * 60000;
+    const ranges = createRanges(now, offset);
+    for (const delta of [-1, 0, 1]) ranges.view({ created_at: new Date(now + delta).toISOString() });
+    const result = ranges.finish([], false);
+    const points = result['24h'].trafficData;
+    assert.equal(points.length, 24);
+    assert.deepEqual(points.slice(-2).map(p => [p.name, p.views]), [['19:00', 1], ['20:00', 1]]);
+    assert.equal(points.at(-1).fullDate, new Date(now).toISOString());
+    assert.equal(result.realtime.trafficData.at(-1).name, '20:00');
+    assert.equal(result['7d'].start, createRanges(now).finish([], false)['7d'].start);
+  }
+});
