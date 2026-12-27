@@ -1,4 +1,4 @@
-export var TRACKER_SDK_VERSION = '1.0.0';
+export var TRACKER_SDK_VERSION = '1.0.1';
 var DEFAULT_API_BASE_URL = 'https://api.webpulseanalytics.tech/api/v1';
 var CDN_HOST = 'cdn.webpulseanalytics.tech';
 var DEDUPE_WINDOW_MS = 1000;

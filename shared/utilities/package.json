@@ -1,6 +1,6 @@
 {
   "name": "@webpulse/utilities",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Shared pure URL, origin, validation, and tracking snippet utilities for WebPulse Analytics",
   "type": "module",

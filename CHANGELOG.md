@@ -2,7 +2,9 @@
 
 Product releases and website updates for WebPulse Analytics.
 
-## Website and status updates — 2026-12-27
+## [1.0.1] - 2026-12-27
+
+This patch updates the homepage, public status page and WebPulse branding.
 
 ### Added
 
