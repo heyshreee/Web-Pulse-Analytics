@@ -30,7 +30,6 @@ import {
 import { io } from 'socket.io-client';
 import Notifications from './Notifications';
 import ThemeToggle from './ThemeToggle';
-import Logo from './Logo';
 import PageTransition from './PageTransition';
 import StudioFooter from './StudioFooter';
 
@@ -410,7 +409,7 @@ export default function Layout({ startup }) {
                         </button>
                     )}
                     <Link to="/dashboard" className="flex items-center gap-2 group">
-                        <img src="/pulse.svg" alt="" width="24" height="24" className="rounded-md ring-1 ring-white/20" />
+                        <img src="/logo-128.png" alt="" width="24" height="24" />
                         <span className="text-[13px] font-semibold tracking-tight text-[var(--wp-text-primary)]">
                             WebPulse
                         </span>

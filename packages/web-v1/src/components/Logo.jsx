@@ -7,7 +7,7 @@ export default function Logo({ to = '/', href, label = 'WebPulse', className = '
     const content = (
         <>
             <span className="relative flex h-8 items-center justify-center shrink-0">
-                <img src="/pulse.svg" width="20" height="20" alt="" />
+                <img src="/logo-128.png" width="28" height="28" alt="" />
             </span>
             <span className="text-[17px] font-semibold tracking-tight text-slate-900 dark:text-slate-100 font-display">
                 {label}

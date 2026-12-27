@@ -438,7 +438,6 @@ footer {
 .platform header nav { gap: 28px; flex-wrap: nowrap; white-space: nowrap; }
 .platform header a { color: #171415; }
 .platform header .brand { width: 46px; padding: 0; }
-.brand img { border-radius: 50%; }
 .platform header #theme, .status-name { background: #191719; color: white; }
 .platform header :focus-visible { outline-color: #171415; }
 .platform .summary {

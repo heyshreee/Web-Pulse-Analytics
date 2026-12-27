@@ -120,6 +120,7 @@ test('registration explains the active deployment without advertising Nano on Co
     <MemoryRouter><Deployment.Provider value={value}><ToastProvider><GoogleOAuthProvider clientId="fixture"><Register /></GoogleOAuthProvider></ToastProvider></Deployment.Provider></MemoryRouter>
   );
   const local = render(community);
+  expect(local).toContain('src="/logo-128.png"');
   expect(local).toContain('href="https://www.docs.webpulseanalytics.tech/"');
   expect(local).toContain('self-hosted Community Edition');
   expect(local).not.toContain('Nano');
