@@ -61,6 +61,7 @@ test('90-day daily chart renders accessible bars, exact metrics, IST timestamps 
     daily,
   );
 
+  assert.match(html, /href="#daily-history">History<\/a>[\s\S]*id="daily-history"/);
   // Exactly 90 interactive keyboard/touch/pointer day bars, oldest first
   const bars = html.match(/class="day-bar /g) || [];
   assert.equal(bars.length, 90);
