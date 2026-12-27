@@ -259,8 +259,8 @@ export default function ProductPreview() {
     >
       <div className="tour" ref={frame} data-running={running}>
         <div className="tour-head">
-          <div className="flex items-center gap-2"><Activity size={17} color="#5e6ad2" />WebPulse</div>
-          <span className="inline-flex items-center gap-2 text-[#8a8f98]"><span className="mkt-live-dot" aria-hidden="true" />Sample data</span>
+          <div className="flex items-center gap-2"><Activity size={17} aria-hidden="true" />WebPulse</div>
+          <span className="inline-flex items-center gap-2">Sample data</span>
           <button
             className="flex gap-2 items-center"
             onClick={() => {

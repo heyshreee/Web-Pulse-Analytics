@@ -15,8 +15,10 @@ import FinalCta from '../components/landing/FinalCta';
 export default function Landing() {
   return (
     <MarketingShell tone="hero" grid>
-      <Hero />
-      <ProductPreview />
+      <div className="landing-orbit">
+        <Hero />
+        <ProductPreview />
+      </div>
       <Deployments />
       <PlatformFeatures />
       <Capabilities />

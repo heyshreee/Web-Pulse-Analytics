@@ -23,7 +23,7 @@ test('landing page offers both deployment guides directly after the dashboard de
   expect(html).toContain('href="https://www.docs.webpulseanalytics.tech/"');
   expect(html).toContain('href="https://www.docs.webpulseanalytics.tech/docs/getting-started#quick-start"');
   expect(html).not.toContain('href="/docs');
-  expect(html.split('<footer')[1]).toMatch(/href="https:\/\/status\.webpulseanalytics\.tech\/"[^>]*>Status<\/a>/);
+  expect(html.split('<footer')[1]).toMatch(/href="https:\/\/status\.webpulseanalytics\.tech\/"[^>]*><span aria-hidden="true"[^>]*><\/span>System status<\/a>/);
   expect(html).toContain('Ingestion probe');
   expect(html).toContain('Traffic momentum');
   expect(html).toContain('Sample data');
@@ -103,7 +103,7 @@ test('footer only labels fresh public observations with a recognized state', () 
     success: true,
     data: { summary: { status, last_observation_at: new Date(now - age).toISOString() } },
   });
-  expect(platformLabel(reading('operational'), now)).toBe('Public checks passing');
+  expect(platformLabel(reading('operational'), now)).toBe('All systems operational');
   expect(platformLabel(reading('partial_outage'), now)).toBe('Partial outage');
   expect(platformLabel(reading('operational', 300001), now)).toBeNull();
   expect(platformLabel(reading('unknown'), now)).toBeNull();

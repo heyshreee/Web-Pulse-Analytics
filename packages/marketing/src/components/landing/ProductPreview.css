@@ -1,8 +1,11 @@
 .tour {
-  background: #0e0e11;
-  border: 1px solid var(--noir-line);
-  border-radius: 8px;
-  color: #8a8f98;
+  --noir-line: rgb(255 255 255 / 14%);
+  background: linear-gradient(130deg, rgb(255 255 255 / 9%), transparent 50%), rgb(7 7 9 / 68%);
+  backdrop-filter: blur(22px);
+  border: 1px solid rgb(255 255 255 / 30%);
+  border-radius: 16px;
+  box-shadow: 0 0 0 6px rgb(255 255 255 / 7%), inset 0 1px 0 rgb(255 255 255 / 15%);
+  color: #c2c2c7;
   font-size: 13px;
 }
 .tour-head {
@@ -235,6 +238,7 @@
 
 
   .tour-head:first-child button { min-height: 32px; }
+  .tour-metrics strong { font-size: clamp(20px, 6vw, 24px); }
 
   .cross output { font-size: 11px; padding: 5px; }
 }
@@ -254,12 +258,12 @@
 .demo-rail small { padding: 4px 9px; text-transform: uppercase; font-size: 11px; }
 .demo-rail small:last-of-type { margin-top: 16px; }
 .demo-rail span:nth-last-child(2) { margin-top: auto; border: 1px solid var(--border-strong); justify-content: center; }
-.demo-main { min-width: 0; padding: 16px; background: var(--color-bg); }
+.demo-main { min-width: 0; padding: 16px; background: rgb(0 0 0 / 25%); }
 .demo-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
 .demo-controls h2 { font-size: 19px; letter-spacing: -.035em; }
 .tour-panels { gap: 12px; margin-top: 12px; border: 0; }
 .tour-metrics, .tour-panels > div {
-  border: 1px solid var(--noir-line); border-radius: 8px; background: var(--color-surface);
+  border: 1px solid var(--noir-line); border-radius: 8px; background: rgb(16 16 19 / 65%);
 }
 .tour-metrics > div, .tour-panels > div { padding: 14px; }
 .tour-metrics > div { font-size: 11px; text-transform: uppercase; }

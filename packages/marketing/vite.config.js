@@ -38,6 +38,17 @@ export default defineConfig({
       'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
     },
     proxy: {
+      '^/platform-status[.]json$': {
+        target: 'https://status.webpulseanalytics.tech',
+        changeOrigin: true,
+        configure(proxy) {
+          proxy.on('proxyReq', request => {
+            request.removeHeader('cookie');
+            request.removeHeader('authorization');
+          });
+        },
+        rewrite: () => '/api/v1/platform/status',
+      },
       '/api/v1': {
         target: backendTarget,
         changeOrigin: true,
