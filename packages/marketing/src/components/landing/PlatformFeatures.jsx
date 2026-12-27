@@ -1,56 +1,50 @@
-import { API_DOMAIN, TRACKER_URL } from '../../utils/urls';
-import { PREVIEW_RANGES, SAMPLE_STREAMS } from './sampleData';
+import { useState } from 'react';
+import { SAMPLE_STREAMS } from './sampleData';
 
 export default function PlatformFeatures() {
+  const [visit, setVisit] = useState(SAMPLE_STREAMS[0]);
   return (
     <section id="features" className="py-20 sm:py-24">
       <div className="mkt-container">
         <h2 className="mkt-h2">From page load to dashboard</h2>
-        <div className="mt-10 grid md:grid-cols-12 gap-px rounded-lg overflow-hidden bg-white/[0.08] border border-white/[0.08]">
-          <article className="md:col-span-7 bg-[#0e0e11] p-7">
-            <h3 className="mkt-h3">Zero-cookie tracking</h3>
-            <p className="mkt-body mt-2">
-              Load the tracker with one deferred script. It writes no visitor cookies or local storage keys.
-            </p>
-            <pre className="mt-6 p-4 bg-[#09090b] overflow-auto text-[13px]">{`<script defer
-  src="${TRACKER_URL}"
-  data-api="${API_DOMAIN}/api/v1"
-  data-site="YOUR_TRACKING_ID"></script>`}</pre>
-          </article>
-          <article className="md:col-span-5 bg-[#0e0e11] p-7">
-            <h3 className="mkt-h3">Edge ingestion</h3>
-            <p className="mkt-body mt-2">Sample latency by point of presence</p>
-            <dl className="mt-4 font-mono text-xs divide-y divide-white/[0.08]">
-              {SAMPLE_STREAMS.slice(0, 5).map((row) => (
-                <div key={row.id} className="flex justify-between py-1.5">
-                  <dt>{row.pop}</dt>
-                  <dd>{row.latency}</dd>
+        <p className="mkt-lead mt-4">
+          The tracker sends a page view without writing cookies or using local storage.
+        </p>
+        <div className="landing-glass mt-10 grid md:grid-cols-2">
+          <div className="p-5 sm:p-8" role="group" aria-label="Sample page views">
+            <h3 className="mb-4 text-base font-medium">Sample page views</h3>
+            {SAMPLE_STREAMS.map(row => (
+              <button
+                key={row.id}
+                type="button"
+                aria-pressed={row === visit}
+                onClick={() => setVisit(row)}
+                className="visit-row"
+              >
+                <time>{row.time}</time>
+                <span>{row.path}</span>
+                <span aria-hidden="true">{row === visit && '→'}</span>
+              </button>
+            ))}
+          </div>
+          <div className="visit-detail p-5 sm:p-8" aria-live="polite" aria-atomic="true">
+            <h3 className="mkt-h3 break-words">{visit.path}</h3>
+            <dl className="mt-6">
+              {[
+                ['Referrer', visit.referrer],
+                ['Location', visit.city + ', ' + visit.country],
+                ['Device', visit.device],
+                ['Region', visit.pop],
+                ['Ingestion time', visit.latency],
+                ['HTTP status', visit.status],
+              ].map(([label, value]) => (
+                <div key={label} className="flex justify-between gap-3 py-2">
+                  <dt className="text-neutral-400">{label}</dt>
+                  <dd className="text-right">{value}</dd>
                 </div>
               ))}
             </dl>
-          </article>
-          <article className="md:col-span-5 bg-[#0e0e11] p-7">
-            <h3 className="mkt-h3">Choose where data lives</h3>
-            <p className="mkt-body mt-2">
-              Manage your own PostgreSQL database or let WebPulse handle hosting and upgrades.
-            </p>
-            <div className="mt-5 flex flex-wrap gap-2">
-              <a href="/self-hosted" className="edition-link">Self-hosted</a>
-              <a href="/cloud" className="edition-link">Managed Cloud</a>
-            </div>
-          </article>
-          <article className="md:col-span-7 bg-[#0e0e11] p-7">
-            <h3 className="mkt-h3">Event counts</h3>
-            <p className="mkt-body mt-2">Sample traffic over the last 24 hours</p>
-            <dl className="event-counts mt-5">
-              {PREVIEW_RANGES['24h'].kpis.slice(1).map(({ label, value }) => (
-                <div key={label}>
-                  <dt>{label}</dt>
-                  <dd className="metric-num">{value}</dd>
-                </div>
-              ))}
-            </dl>
-          </article>
+          </div>
         </div>
       </div>
     </section>

@@ -1,5 +1,7 @@
+export const operationalLabel = 'All systems operational';
+
 const labels = new Map([
-  ['operational', 'Public checks passing'],
+  ['operational', operationalLabel],
   ['degraded', 'Degraded performance'],
   ['maintenance', 'Maintenance'],
   ['partial_outage', 'Partial outage'],

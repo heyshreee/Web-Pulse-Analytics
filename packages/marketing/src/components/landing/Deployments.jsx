@@ -1,11 +1,9 @@
 import { Link } from 'react-router-dom';
-import { ArrowRight, Check, ChevronDown, Cloud, Server } from 'lucide-react';
+import { ArrowRight, ChevronDown } from 'lucide-react';
 
 const options = [
   {
     name: 'WebPulse Cloud',
-    edition: 'Managed',
-    icon: <Cloud size={28} strokeWidth={1.5} aria-hidden="true" />,
     description: 'Create a project and install the tracker. We run the dashboard, API and database for you.',
     features: [
       'Start free on the Nano plan',
@@ -18,8 +16,6 @@ const options = [
   },
   {
     name: 'Self-Hosted Community',
-    edition: 'Community',
-    icon: <Server size={28} strokeWidth={1.5} aria-hidden="true" />,
     description: 'Run WebPulse on your own infrastructure. You decide where your data lives and when to upgrade.',
     features: [
       'Deploy with Docker Compose',
@@ -47,32 +43,22 @@ export default function Deployments() {
     <section id="deployments" aria-labelledby="deployment-title" className="scroll-mt-16 bg-[#09090B] pt-20 sm:pt-24">
       <div className="mkt-container">
         <div className="pb-20 sm:pb-24">
-          <p className="mb-4 font-mono text-xs uppercase tracking-widest text-[#B3B3AF]">
-            Cloud vs Self-Hosted
-          </p>
-          <h2 id="deployment-title" className="mkt-h2">One analytics platform. Two ways to own it.</h2>
+          <h2 id="deployment-title" className="mkt-h2">Cloud vs Self-Hosted</h2>
           <p className="mkt-lead mt-4 text-[#B3B3AF]">
-            Use the same tracker with managed hosting or your own server.
+            The tracker stays the same. You choose who runs the server and manages the database.
           </p>
 
-          <div className="mt-10 grid rounded-lg overflow-hidden border border-white/[0.08] bg-white/[0.08] gap-px md:grid-cols-2">
-            {options.map(({ name, edition, icon, description, features, guide, action }) => (
-              <article key={guide} className="flex flex-col bg-[#0E0E11] p-5 sm:p-8">
-                <div className="flex items-center justify-between text-[#EDEDEF]">
-                  {icon}
-                  <span className="font-mono text-xs text-[#8a8f98]">{edition}</span>
-                </div>
-                <h3 className="mt-6 mkt-h3">{name}</h3>
+          <div className="landing-glass mt-10 grid divide-y divide-white/15 md:grid-cols-2 md:divide-x md:divide-y-0">
+            {options.map(({ name, description, features, guide, action }) => (
+              <article key={guide} className="flex flex-col p-6 md:p-9">
+                <h3 className="mkt-h3">{name}</h3>
                 <p className="mkt-body mt-3 max-w-[48ch] text-[#B3B3AF]">{description}</p>
-                <ul className="my-7 space-y-3 border-t border-white/10 pt-6 text-sm text-[#EDEDED]">
+                <ul className="my-7 list-disc space-y-2 pl-5 text-base marker:text-neutral-500 text-[#EDEDED]">
                   {features.map(feature => (
-                    <li key={feature} className="flex items-start gap-3">
-                      <Check size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
-                      {feature}
-                    </li>
+                    <li key={feature}>{feature}</li>
                   ))}
                 </ul>
-                <Link className={`mkt-btn mkt-btn-md mt-auto self-start ${guide === '/cloud' ? 'mkt-btn-primary' : 'mkt-btn-secondary'}`} to={guide}>
+                <Link className="mkt-link mt-auto self-start" to={guide}>
                   {action}
                   <ArrowRight size={16} aria-hidden="true" />
                 </Link>
@@ -80,7 +66,7 @@ export default function Deployments() {
             ))}
           </div>
 
-          <details className="group mt-5 bg-[#0E0E11] px-4 sm:px-8">
+          <details className="group mt-2 border-b border-white/15">
             <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-5 text-sm font-medium focus-visible:outline-white">
               Compare hosting, costs and responsibilities
               <ChevronDown size={16} className="shrink-0 group-open:rotate-180" aria-hidden="true" />

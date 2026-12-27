@@ -12,8 +12,8 @@ export default function PricingTeaser() {
   return (
     <section id="pricing" className="py-20 sm:py-24">
       <div className="mkt-container">
-        <h2 className="mkt-h2">Choose how to run WebPulse</h2>
-        <div className="edition-pricing mt-10">
+        <h2 className="mkt-h2">Hosting costs</h2>
+        <div className="landing-glass edition-pricing mt-10">
           <article>
             <h3 className="mkt-h3">Self-Hosted</h3>
             <p><strong className="metric-num">$0</strong> / forever</p>

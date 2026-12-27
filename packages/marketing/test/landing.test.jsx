@@ -5,6 +5,7 @@ import Deployment from '../src/pages/Deployment';
 import Landing from '../src/pages/Landing';
 import MarketingNav from '../src/components/marketing/MarketingNav';
 import PricingTeaser from '../src/components/landing/PricingTeaser';
+import { SAMPLE_STREAMS } from '../src/components/landing/sampleData';
 import { platformLabel } from '../src/utils/platformLabel';
 import { individualPlans } from '../src/data/plans';
 import { docsContent } from '../src/pages/docs/docsContent';
@@ -23,7 +24,7 @@ test('landing page offers both deployment guides directly after the dashboard de
   expect(html).toContain('href="https://www.docs.webpulseanalytics.tech/"');
   expect(html).toContain('href="https://www.docs.webpulseanalytics.tech/docs/getting-started#quick-start"');
   expect(html).not.toContain('href="/docs');
-  expect(html.split('<footer')[1]).toMatch(/href="https:\/\/status\.webpulseanalytics\.tech\/"[^>]*>Status<\/a>/);
+  expect(html.split('<footer')[1]).toMatch(/href="https:\/\/status\.webpulseanalytics\.tech\/"[^>]*><span aria-hidden="true"[^>]*><\/span>System status<\/a>/);
   expect(html).toContain('Ingestion probe');
   expect(html).toContain('Traffic momentum');
   expect(html).toContain('Sample data');
@@ -50,6 +51,18 @@ test('landing page offers both deployment guides directly after the dashboard de
     'preview', 'deployments', 'features', 'capabilities', 'architecture', 'installation', 'integration',
     'use-cases', 'pricing', 'faq',
   ]);
+});
+
+test('sample page views expose a single selected visit and its details', () => {
+  const html = render(<Landing />).split('<section id="features"')[1].split('</section>')[0];
+  expect(html).toContain('aria-label="Sample page views"');
+  expect(html.match(/aria-pressed="true"/g)).toHaveLength(1);
+  expect(html.match(/aria-pressed="false"/g)).toHaveLength(SAMPLE_STREAMS.length - 1);
+  const [visit] = SAMPLE_STREAMS;
+  expect(html.split('aria-live="polite"')[1]).toContain(`>${visit.path}</h3>`);
+  for (const field of [visit.city, visit.country, visit.device, visit.referrer, visit.latency, visit.pop, visit.status]) {
+    expect(html.split('<dl')[1]).toContain(field);
+  }
 });
 
 test('deployment guide has one active navigation item within documentation', () => {
@@ -103,7 +116,7 @@ test('footer only labels fresh public observations with a recognized state', () 
     success: true,
     data: { summary: { status, last_observation_at: new Date(now - age).toISOString() } },
   });
-  expect(platformLabel(reading('operational'), now)).toBe('Public checks passing');
+  expect(platformLabel(reading('operational'), now)).toBe('All systems operational');
   expect(platformLabel(reading('partial_outage'), now)).toBe('Partial outage');
   expect(platformLabel(reading('operational', 300001), now)).toBeNull();
   expect(platformLabel(reading('unknown'), now)).toBeNull();

@@ -725,24 +725,6 @@ code, pre, .font-mono, .metric-num { letter-spacing: normal; font-variant-numeri
 .mkt-shell main section[id]:not(#preview), .mkt-shell #faq + section {
   border-top: 1px solid var(--border-hairline);
 }
-.edition-link {
-  display: inline-flex;
-  padding: 5px 10px;
-  font-size: 13px;
-  color: var(--text-secondary);
-  border-radius: 6px;
-  border: 1px solid var(--border-strong);
-}
-.edition-link:hover { background: var(--color-elevated); }
-.event-counts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.event-counts > div + div { border-left: 1px solid var(--border-hairline); padding-left: 16px; }
-.event-counts dt { color: var(--text-muted); font-size: 12px; }
-.event-counts dd { font-size: 24px; font-weight: 500; }
-@media (max-width: 540px) {
-  .event-counts { grid-template-columns: 100%; }
-  .event-counts > div { display: flex; align-items: center; justify-content: space-between; }
-  .event-counts > div + div { padding-left: 0; border: 0; border-top: 1px solid var(--border-hairline); }
-}
 .edition-pricing {
   display: grid;
   overflow: hidden;

@@ -1,0 +1,109 @@
+.mkt-landing {
+  --glass-edge: 1px solid rgb(255 255 255 / 30%);
+  --glass-reflection: linear-gradient(130deg, rgb(255 255 255 / 9%), transparent 50%);
+  --glass-blur: blur(22px);
+  --glass-frame: 0 0 0 6px rgb(255 255 255 / 7%), inset 0 1px 0 rgb(255 255 255 / 15%);
+}
+
+.mkt-landing .landing-glass {
+  background: var(--glass-reflection), rgb(7 7 9 / 68%);
+  backdrop-filter: var(--glass-blur);
+  border: var(--glass-edge);
+  border-radius: 16px;
+  box-shadow: var(--glass-frame);
+}
+
+.mkt-landing [data-marketing-nav] {
+  background: rgb(7 7 9 / 72%);
+  backdrop-filter: var(--glass-blur);
+  border-color: rgb(255 255 255 / 13%);
+}
+
+.mkt-landing [data-marketing-nav] > #marketing-mobile-nav {
+  max-height: calc(100dvh - 84px);
+  background: rgb(9 9 11 / 84%);
+}
+
+.mkt-landing [data-marketing-nav] :is(.mkt-navlink, .mkt-btn-ghost, nav button) {
+  color: #d4d4d6;
+}
+
+.mkt-landing [data-marketing-nav] :is(.mkt-navlink, .mkt-btn-ghost, nav button):hover {
+  color: white;
+}
+
+/* Keep the heavier frame around the dashboard where it crosses the globe. */
+.mkt-landing .landing-glass:not(.tour) {
+  background: linear-gradient(125deg, rgb(255 255 255 / 6%), rgb(255 255 255 / 1%) 60%);
+  border: 1px solid rgb(255 255 255 / 15%);
+  border-radius: 10px;
+  box-shadow: none;
+}
+
+.mkt-landing main .mkt-h2 {
+  font-size: clamp(32px, 3.5vw, 48px);
+  line-height: 1.08;
+  letter-spacing: -.045em;
+  text-wrap: balance;
+}
+
+.mkt-landing main .mkt-h3 {
+  font-size: clamp(20px, 2vw, 26px);
+  line-height: 1.2;
+  letter-spacing: -.03em;
+}
+
+.mkt-landing main :is(.mkt-body, .mkt-lead) {
+  color: #bdbdbf;
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+.mkt-landing #capabilities [role=tab][aria-selected=true] {
+  border-bottom: 0;
+}
+
+.mkt-landing .landing-glass > article {
+  border-radius: 0;
+}
+
+.visit-row {
+  display: grid;
+  grid-template-columns: auto 1fr 1em;
+  gap: clamp(8px, 1.5vw, 24px);
+  width: 100%;
+  padding: 12px 0;
+  text-align: left;
+  align-items: baseline;
+  color: #bdbdbf;
+  border-top: 1px solid rgb(255 255 255 / 10%);
+  overflow-wrap: anywhere;
+}
+
+.visit-row time {
+  font: 13px 'Geist Mono', monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.visit-row:hover,
+.visit-row[aria-pressed=true] {
+  color: white;
+}
+
+.visit-row[aria-pressed=true] {
+  font-weight: 600;
+}
+
+.visit-detail {
+  background: rgb(0 0 0 / 32%);
+  border-radius: inherit;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 768px) {
+  .visit-detail {
+    border-left: 1px solid rgb(255 255 255 / 12%);
+    border-radius: 0 10px 10px 0;
+  }
+}

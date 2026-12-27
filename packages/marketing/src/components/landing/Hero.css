@@ -1,0 +1,81 @@
+.landing-orbit {
+  isolation: isolate;
+}
+
+.orbit-hero {
+  position: relative;
+  padding-block: clamp(56px, 6vw, 96px) 64px;
+}
+
+.orbit-hero::before,
+.orbit-hero .solar-smoke {
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(100vw, 2000px);
+  height: 184%;
+  mask-image: linear-gradient(black 78%, transparent);
+  pointer-events: none;
+}
+
+.orbit-hero::before {
+  content: "";
+  background: url('../../assets/horizons.webp') center top / 100% 100% no-repeat;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .solar-smoke { display: none; }
+}
+
+.orbit-hero .mkt-h1 {
+  font-size: clamp(30px, 5.2vw, 80px);
+  letter-spacing: -.055em;
+  line-height: 1.03;
+  color: white;
+}
+
+.orbit-hero h1 span {
+  color: #c7c7ca;
+}
+
+.orbit-hero .mkt-btn {
+  border-radius: 999px;
+}
+
+.landing-orbit #preview {
+  max-width: min(84vw, 1100px);
+}
+
+@media (max-width: 1023px) {
+  .landing-orbit #preview {
+    max-width: 94vw;
+  }
+  .orbit-hero::before,
+  .orbit-hero .solar-smoke {
+    width: 125vw;
+  }
+}
+
+@media (max-width: 767px) {
+  .orbit-hero {
+    padding: 56px 12px 72px;
+  }
+  .orbit-hero .mkt-h1 {
+    font-size: clamp(26px, 8.5vw, 52px);
+  }
+  .orbit-hero p {
+    font-size: 14px;
+    max-width: 320px;
+  }
+  .orbit-hero::before,
+  .orbit-hero .solar-smoke {
+    top: 18%;
+    height: 150%;
+    mask-image: linear-gradient(transparent, black 36% 80%, transparent);
+  }
+  .orbit-hero .mkt-btn {
+    padding: 12px 16px;
+  }
+}

@@ -3,7 +3,7 @@ import { documentationUrl } from '@webpulse/utilities';
 import { Link } from 'react-router-dom';
 import { ArrowUpRight } from 'lucide-react';
 import Logo from '../Logo';
-import { platformLabel } from '../../utils/platformLabel';
+import { operationalLabel, platformLabel } from '../../utils/platformLabel';
 
 export const REPO_URL = 'https://github.com/heyshreee/Web-Pulse-Analytics';
 
@@ -12,7 +12,7 @@ function PlatformStatus() {
   const [label, setLabel] = useState(null);
 
   useEffect(() => {
-    if (!import.meta.env.PROD || !['www.webpulseanalytics.tech', 'webpulseanalytics.tech'].includes(location.hostname)) return;
+    if (import.meta.env.PROD && !['www.webpulseanalytics.tech', 'webpulseanalytics.tech'].includes(location.hostname)) return;
     let timer;
     let request;
     async function refresh() {
@@ -57,11 +57,14 @@ function PlatformStatus() {
   }, []);
 
   return (
-    <span className="inline-flex items-center gap-2">
-      <span aria-hidden="true" className={label ? 'mkt-live-dot platform-pulse' : 'h-2 w-2 rounded-full bg-[#52525B]'} />
-      <a ref={link} href="https://status.webpulseanalytics.tech/" className="hover:text-white">Status</a>
-      {label && <span>{label}</span>}
-    </span>
+    <a
+      ref={link}
+      href="https://status.webpulseanalytics.tech/"
+      className="inline-flex items-center gap-3 rounded-full border border-white/15 bg-black px-4 py-2 text-sm font-medium text-[#ededed] hover:border-white/30"
+    >
+      <span aria-hidden="true" className={`h-2.5 w-2.5 rounded-full ${label === operationalLabel ? 'bg-[#10b981]' : 'bg-zinc-500'}`} />
+      {label || 'System status'}
+    </a>
   );
 }
 

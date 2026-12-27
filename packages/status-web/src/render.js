@@ -270,17 +270,25 @@ function platformPage(summary, components, active, reports, daily = null) {
   return `<body class="platform">
     <a class="skip" href="#content">Skip to status</a>
     <header>
-      <nav aria-label="Resources"><a href="${home}/help">Help</a><a href="${home}/community">Community</a></nav>
-      <a class="brand" href="/" aria-label="WebPulse Status"><img width="34" height="34" alt="" src="/mark.png">WebPulse Status</a>
-      <nav aria-label="Site"><a href="${home}/">WebPulse ↗</a><button id="theme" type="button">Theme</button></nav>
+      <a class="brand" href="${home}/" aria-label="WebPulse Analytics"><img width="32" height="32" alt="" src="/mark.png"></a>
+      <nav aria-label="Status navigation">
+        <a href="#components">Services</a>
+        ${daily ? '<a href="#daily-history">History</a>' : ''}
+        <a href="${home}/help">Help</a>
+        <a href="${home}/community">Community</a>
+      </nav>
+      <button id="theme" type="button">Theme</button>
     </header>
-    <div class="network" aria-hidden="true"></div>
     <main id="content">
-      <div class="summary">${indicator(summary, true)}
+      <div class="summary">
+        <div class="signal" aria-hidden="true"></div>
+        <div class="status-name">WebPulse Status</div>
+        ${indicator(summary, true)}
         <p>${summary.last_observation_at ? 'Last checked ' : ''}${time(summary.last_observation_at)}</p>
+        ${summary.stale ? '<p role="status">Stale observations · Current health is unconfirmed.</p>' : ''}
+        <a class="jump" href="${active ? '#active' : '#components'}">${active ? 'Active incidents' : 'View services'} ↓</a>
       </div>
-      ${summary.stale ? '<p role="status">Stale observations · Current health is unconfirmed.</p>' : ''}
-      ${active ? '<section><h2>Active incidents</h2>' + active + '</section>' : ''}
+      ${active ? '<section id="active"><h2>Active incidents</h2>' + active + '</section>' : ''}
       <section id="components">
         <div class="row"><h2>Current status</h2>
         ${reports ? '<a href="#incidents">Incident history ↓</a>' : '<a href="/api/v1/platform/status">Status API ↗</a>'}</div>

@@ -13,9 +13,9 @@ export function PreviewNotice() {
  * Shared Editorial Noir shell for all marketing routes:
  * skip-to-content link, navigation, transition, and footer.
  */
-export default function MarketingShell({ children, transition = true }) {
+export default function MarketingShell({ children, transition = true, landing = false }) {
   return (
-    <div className="mkt-shell">
+    <div className={landing ? 'mkt-shell mkt-landing' : 'mkt-shell'}>
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-md focus:bg-[#FFFFFF] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-[#09090B]"

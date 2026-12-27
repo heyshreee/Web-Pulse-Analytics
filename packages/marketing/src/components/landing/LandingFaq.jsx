@@ -33,10 +33,7 @@ export default function LandingFaq() {
       <div className="mkt-container">
         <div className="grid grid-cols-1 gap-12 lg:grid-cols-12">
           <div className="lg:col-span-4">
-            <h2 className="mkt-h2">Common questions.</h2>
-            <p className="mkt-lead mt-4 max-w-[40ch] text-[#B3B3AF]">
-              Plain answers on cookies, collector weight, quotas, exports, and consoles.
-            </p>
+            <h2 className="mkt-h2">Common questions</h2>
             <div className="mt-6 flex flex-wrap gap-5">
               <Link to="/help" className="mkt-link">
                 Visit help center
@@ -49,11 +46,11 @@ export default function LandingFaq() {
             </div>
           </div>
 
-          <div className="space-y-3 lg:col-span-8">
+          <div className="divide-y divide-white/15 lg:col-span-8">
             {FAQS.map((item, idx) => {
               const isOpen = openIndex === idx;
               return (
-                <div key={item.q} className="bg-[#0E0E11] px-6">
+                <div key={item.q}>
                   <button
                     type="button"
                     aria-expanded={isOpen}
