@@ -1,6 +1,6 @@
 # WebPulse Analytics — Tracker SDK Integration Guide (`@webpulse/tracker`)
 
-This guide covers browser and server integration of `@webpulse/tracker` (`v1.0.0`), the standalone zero-dependency tracking SDK for WebPulse Analytics.
+This guide covers browser and server integration of `@webpulse/tracker` (`v1.0.2`), the standalone zero-dependency tracking SDK for WebPulse Analytics.
 
 - [1. Overview & Compatibility](#1-overview--compatibility)
 - [2. Installation Methods](#2-installation-methods)
@@ -16,7 +16,7 @@ This guide covers browser and server integration of `@webpulse/tracker` (`v1.0.0
 
 ## 1. Overview & Compatibility
 
-- **Package:** `packages/tracker` (`@webpulse/tracker` `v1.0.0`)
+- **Package:** `packages/tracker` (`@webpulse/tracker` `v1.0.2`)
 - **Zero Runtime Dependencies:** Built from `packages/tracker/src/browser/` into `dist/tracker.js` and minified `dist/tracker.min.js` with zero React, Supabase, Socket.IO, or Node built-ins.
 - **Zero Browser Storage:** Sets **no cookies** and writes **no keys** to `localStorage` or `sessionStorage` on tracked visitor sites.
 - **Preserved Contracts:** Supports both `v1` endpoints (`/api/v1/track/*`) and legacy endpoints (`/api/track/*`), `data-site="auto"`, `trk_...`, UUID, and `wpk_...` identifiers, and `window.tracker` / `window.tracker.q` command queueing.

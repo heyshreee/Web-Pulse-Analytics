@@ -34,7 +34,7 @@ export default function TrafficTrendsChart({
                 initialDimension={{ width: 640, height: 280 }}
                 debounce={50}
             >
-                <AreaChart data={data || []} margin={{ top: 10, right: 10, left: -20, bottom: 24 }}>
+                <AreaChart data={data || []} margin={{ top: 10, right: 24, left: -12, bottom: 24 }}>
                     <defs>
                         <linearGradient id="colorViews" x1="0" y1="0" x2="0" y2="1">
                             <stop offset="5%" stopColor={chartColor} stopOpacity={0.16} />
@@ -48,10 +48,12 @@ export default function TrafficTrendsChart({
                         tick={{ fill: textColor, fontSize: 10, fontFamily: 'JetBrains Mono, monospace' }}
                         tickLine={false}
                         axisLine={false}
-                        minTickGap={30}
+                        interval="preserveStartEnd"
+                        minTickGap={22}
                         dy={10}
                     />
                     <YAxis
+                        allowDecimals={false}
                         stroke={textColor}
                         tick={{ fill: textColor, fontSize: 10, fontFamily: 'JetBrains Mono, monospace' }}
                         tickLine={false}

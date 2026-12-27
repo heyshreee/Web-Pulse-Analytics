@@ -1,6 +1,6 @@
 {
   "name": "@webpulse/tracker",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "description": "WebPulse Analytics standalone browser tracking SDK and server script renderer",
   "type": "module",
