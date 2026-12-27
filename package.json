@@ -1,6 +1,6 @@
 {
   "name": "webpulse-analytics-monorepo",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "description": "WebPulse Analytics Monorepo (Marketing, V1 Dashboard, Server API, Tracker SDK, and Shared Packages)",
   "workspaces": [
