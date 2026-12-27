@@ -259,7 +259,7 @@ export default function ProductPreview() {
     >
       <div className="tour landing-glass" ref={frame} data-running={running}>
         <div className="tour-head">
-          <div className="flex items-center gap-2"><Activity size={17} aria-hidden="true" />WebPulse</div>
+          <div className="flex items-center gap-2"><img src="/logo-128.png" alt="" width="22" height="22" />WebPulse</div>
           <span className="inline-flex items-center gap-2">Sample data</span>
           <button
             className="flex gap-2 items-center"
