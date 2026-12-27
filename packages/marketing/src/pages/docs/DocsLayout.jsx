@@ -1,3 +1,4 @@
+import { version } from '../../../package.json';
 import DocsLanguage from './locales/DocsLanguage';
 import { useDocs, languages, localizedLink } from './locales/useDocs';
 import DocsSearch from './search/DocsSearch';
@@ -161,6 +162,7 @@ function Workspace() {
                         </label>
                     </div>
                     <main id="main" className="mx-auto max-w-3xl pt-10 [overflow-wrap:anywhere]">
+                        <a className="mb-4 inline-block font-mono text-xs text-[#aaa] hover:text-white" href="https://www.webpulseanalytics.tech/changelog">WebPulse v{version}</a>
                         <PageTransition><Outlet /></PageTransition>
                         {pathname.startsWith('/docs/') && pathname !== '/docs/' && (
                             <div className="mt-10 border-t border-[#222] pt-8">

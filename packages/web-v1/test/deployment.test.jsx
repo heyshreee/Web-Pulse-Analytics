@@ -1,3 +1,4 @@
+import { version } from '../package.json';
 import { expect, test } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { GoogleOAuthProvider } from '@react-oauth/google';
@@ -31,6 +32,7 @@ test('signed-in studio links directly to docs independently of the live socket',
   const online = render(held, <StudioFooter showStatus connected />);
   expect(offline).toMatch(docs);
   expect(online).toMatch(docs);
+    expect(online).toContain(version);
   expect(offline).not.toContain('role="status"');
   expect(online).toContain('Connected');
   expect(online).toContain('href="/features"');

@@ -1,3 +1,4 @@
+import { version } from '../../../package.json';
 import { useEffect, useRef, useState } from 'react';
 import { documentationUrl } from '@webpulse/utilities';
 import { Link } from 'react-router-dom';
@@ -171,7 +172,7 @@ export default function MarketingFooter() {
 
         <div className="mt-14 border-t border-white/[0.08] flex flex-col items-start justify-between gap-4 pt-6 sm:flex-row sm:items-center">
           <p className="text-[13px] text-[#8A8F98]">
-            &copy; {year} WebPulse Analytics &middot; Built in the open
+            &copy; {year} WebPulse Analytics <a href="/changelog" className="font-mono hover:text-white">v{version}</a>
           </p>
           <p className="text-[13px] text-[#8A8F98]">
             <PlatformStatus />
