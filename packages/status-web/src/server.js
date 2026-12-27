@@ -9,6 +9,8 @@ const assets = {
   '/browser.js': 'text/javascript',
   '/consent.js': 'text/javascript',
   '/network.svg': 'image/svg+xml',
+  '/horizon.webp': 'image/webp',
+  '/doto.woff2': 'font/woff2',
   '/mark.png': 'image/png',
 };
 const files = new Map(
@@ -63,7 +65,8 @@ export function handler({ api = undefined, site, platform = undefined, dailyHist
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader(
       'Content-Security-Policy',
-      "default-src 'none'; connect-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+      "default-src 'none'; connect-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'" +
+        (platform && req.url === '/' ? "; font-src 'self'" : ''),
     );
     res.setHeader('Referrer-Policy', 'no-referrer');
     res.setHeader('X-Content-Type-Options', 'nosniff');

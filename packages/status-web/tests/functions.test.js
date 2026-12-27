@@ -78,6 +78,10 @@ test('Functions serve the public page, data and assets without a listener on imp
   assert.equal(page.body.match(/class="component-title"/g).length, 4);
   assert.match(page.body, /Tracker CDN/);
   assert.ok(page.body.includes('cdn.webpulseanalytics.tech/tracker.js'));
+  assert.match(page.body, /class="jump" href="#components"/);
+  assert.doesNotMatch(page.body, /href="#daily-history"/);
+  assert.equal((await get('/horizon.webp')).code, 200);
+  assert.equal((await get('/doto.woff2')).code, 200);
   assert.equal((await get('/network.svg')).code, 200);
   assert.equal((await get('/mark.png')).code, 200);
   assert.doesNotMatch(page.body, /No resolved incidents|No published maintenance|id="history"/);

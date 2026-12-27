@@ -179,6 +179,7 @@ test('platform reports prioritize incidents, disclose stale readings and preserv
   };
   const page = () => render(data, 'https://status.example.test/', true);
   const html = page();
+  assert.match(html, /class="jump" href="#active"[\s\S]*id="active"/);
   assert.match(html, /Partial outage[\s\S]*Latest &lt;notice&gt;[\s\S]*Current status[\s\S]*API &amp; data/);
   assert.match(html, /History range[\s\S]*Incident history[\s\S]*Earlier report[\s\S]*Maintenance/);
   assert.doesNotMatch(html, /All systems operational|api\.webpulseanalytics\.tech\/health/);
