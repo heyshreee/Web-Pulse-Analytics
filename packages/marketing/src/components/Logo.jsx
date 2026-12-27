@@ -8,7 +8,7 @@ export default function Logo({ to = '/', label = 'WebPulse', className = '' }) {
             className={`inline-flex items-center gap-2.5 group focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFFFFF] rounded-md ${className}`.trim()}
         >
             <span className="relative flex h-7 items-center justify-center shrink-0">
-                <img src="/pulse.svg" width="20" height="20" alt="" />
+                <img src="/logo-128.png" width="28" height="28" alt="" />
             </span>
             <span className="text-[17px] font-semibold tracking-[-0.025em] text-[#FFFFFF] font-display">
                 {label}

@@ -30,6 +30,9 @@ test('landing page offers both deployment guides directly after the dashboard de
   expect(html).toContain('Sample data');
   const preview = html.split('id="preview"')[1].split('</section>')[0];
   expect(preview).toContain('Manage plan');
+  expect(preview).toContain('src="/logo-128.png"');
+  expect(html.split('<header')[1].split('</header>')[0]).toContain('src="/logo-128.png"');
+  expect(html.split('<footer')[1]).toContain('src="/logo-128.png"');
   expect(preview).not.toMatch(/<a\b|href=/);
   for (const label of ['Global Insights', 'Live visitors', 'Events tracked', 'Unique sessions', 'Capacity',
     'Live geography', 'Recent activity', 'Top ingress sources', 'Simulated traffic']) {
