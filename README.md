@@ -7,7 +7,7 @@
   </p>
 
   <p>
-    <a href="https://github.com/heyshreee/Web-Pulse-Analytics/releases"><img src="https://img.shields.io/badge/version-1.0.0-111111.svg?style=flat-square" alt="Version 1.0.0" /></a>
+    <a href="https://github.com/heyshreee/Web-Pulse-Analytics/releases"><img src="https://img.shields.io/badge/version-1.0.1-111111.svg?style=flat-square" alt="Version 1.0.1" /></a>
     <a href="https://github.com/heyshreee/Web-Pulse-Analytics/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/heyshreee/Web-Pulse-Analytics/ci.yml?branch=main&style=flat-square&label=CI" alt="CI Status" /></a>
     <a href="https://github.com/heyshreee/Web-Pulse-Analytics/actions/workflows/security.yml"><img src="https://img.shields.io/github/actions/workflow/status/heyshreee/Web-Pulse-Analytics/security.yml?branch=main&style=flat-square&label=Security" alt="Security Status" /></a>
     <a href="https://github.com/heyshreee/Web-Pulse-Analytics/actions/workflows/codeql.yml"><img src="https://img.shields.io/github/actions/workflow/status/heyshreee/Web-Pulse-Analytics/codeql.yml?branch=main&style=flat-square&label=CodeQL" alt="CodeQL" /></a>
@@ -29,9 +29,9 @@
 
 ## 1. Introduction
 
-WebPulse Analytics **v1.0.0** is the first stable release. Use the V1 dashboard to explore live traffic, visitor geography and events. A dependency-free browser tracker sends telemetry to an Express and Socket.IO API backed by PostgreSQL through Supabase.
+WebPulse Analytics **v1.0.1** is the latest stable release. Use the V1 dashboard to explore live traffic, visitor geography and events. A dependency-free browser tracker sends telemetry to an Express and Socket.IO API backed by PostgreSQL through Supabase.
 
-[Release notes](CHANGELOG.md#100---2026-12-24) · [Download v1.0.0](https://github.com/heyshreee/Web-Pulse-Analytics/releases/tag/v1.0.0) · [Install Community](docs/self-host-mode.md)
+[Release notes](CHANGELOG.md#101---2026-12-27) · [Download v1.0.1](https://github.com/heyshreee/Web-Pulse-Analytics/releases/tag/v1.0.1) · [Install Community](docs/self-host-mode.md)
 
 The release includes separate archives for the V1 dashboard, marketing site and tracker. For a complete self-hosted installation, use the tagged source and follow the Community guide.
 
@@ -126,7 +126,7 @@ Web-Pulse-Analytics/
 ├── DESIGN.md                 # v0 Playground Studio monochrome design specification
 ├── docker-compose.yml        # Docker Compose stack (server, cdn, full, redis and proxy options)
 ├── package.json              # Root npm workspaces manifest
-├── VERSION                   # Single version anchor (1.0.0)
+├── VERSION                   # Single version anchor (1.0.1)
 ├── CONTRIBUTING.md           # Contributor quickstart & governance
 ├── SECURITY.md               # Private vulnerability reporting policy
 └── CHANGELOG.md              # Release history
@@ -156,7 +156,7 @@ Choose [self-hosted Community](docs/self-host-mode.md) for a private database an
 1. Install Node.js `>=24.0.0` and npm `>=10.0.0` as specified in [package.json](package.json).
 2. **Clone and install all workspaces from root:**
    ```bash
-   git clone --branch v1.0.0 https://github.com/heyshreee/Web-Pulse-Analytics.git
+   git clone --branch v1.0.1 https://github.com/heyshreee/Web-Pulse-Analytics.git
    cd Web-Pulse-Analytics
    npm ci
    ```
@@ -293,7 +293,7 @@ Licensed under the **MIT License**. See [LICENSE](LICENSE) for full terms.
 
 ## 16. Project Status & Production Domains
 
-**Stable release** [v1.0.0](https://github.com/heyshreee/Web-Pulse-Analytics/releases/tag/v1.0.0) · **Release branch** `main` · **Integration branch** `development`
+**Stable release** [v1.0.1](https://github.com/heyshreee/Web-Pulse-Analytics/releases/tag/v1.0.1) · **Release branch** `main` · **Integration branch** `development`
 
 | Surface | Package | Production Domain | Local Dev URL | Deployment Target |
 | :--- | :--- | :--- | :--- | :--- |

@@ -1,4 +1,4 @@
-export const TRACKER_SDK_VERSION = '1.0.0';
+export const TRACKER_SDK_VERSION = '1.0.1';
 export const SUPPORTED_API_VERSION = 'v1';
 export const DEFAULT_API_BASE_URL = 'https://api.webpulseanalytics.tech/api/v1';
 export const CDN_TRACKER_URL = 'https://cdn.webpulseanalytics.tech/tracker.js';
