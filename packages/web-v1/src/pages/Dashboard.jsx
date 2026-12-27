@@ -12,15 +12,7 @@ import { useToast } from '../context/ToastContext';
 import { lazy, memo, Suspense } from 'react';
 const NetworkGlobe = memo(lazy(() => import('../components/dashboard/NetworkGlobe')));
 import { useTheme } from '../context/ThemeContext';
-import {
-  AreaChart,
-  Area,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer
-} from 'recharts';
+import TrafficChart from '../components/dashboard/TrafficChart';
 
 function formatRelativeTime(dateInput) {
   if (!dateInput) return 'just now';
@@ -32,100 +24,6 @@ function formatRelativeTime(dateInput) {
   if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h ago`;
   return `${Math.floor(diffSec / 86400)}d ago`;
 }
-
-const CustomTrafficTooltip = ({ active, payload, label }) => {
-  if (!active || !payload || !payload.length) return null;
-  const data = payload[0]?.payload || {};
-  const dateStr = data.fullDate
-    ? new Date(data.fullDate).toLocaleDateString(undefined, {
-        timeZone: 'UTC',
-        month: 'short',
-        day: 'numeric',
-        ...(data.fullDate.includes(':')
-          ? { hour: '2-digit', minute: '2-digit' }
-          : { year: 'numeric' })
-      })
-    : label;
-
-  return (
-    <div className="bg-[var(--wp-bg-surface)] border border-[var(--wp-border-default)] rounded-md p-2.5 text-[11px] font-mono space-y-1.5 z-50 min-w-[130px]">
-      <div className="text-[var(--wp-text-muted)] font-medium text-[10px] uppercase border-b border-[var(--wp-border-subtle)] pb-1">
-        {dateStr}
-      </div>
-      <div className="flex items-center justify-between gap-3">
-        <span className="text-[var(--wp-text-secondary)]">Events:</span>
-        <span className="font-bold text-[var(--wp-text-primary)] tabular-nums">
-          {(data.views ?? 0).toLocaleString()}
-        </span>
-      </div>
-      {data.visitors !== undefined && (
-        <div className="flex items-center justify-between gap-3">
-          <span className="text-[var(--wp-text-secondary)]">Visitors:</span>
-          <span className="font-medium text-[var(--wp-text-secondary)] tabular-nums">
-            {(data.visitors ?? 0).toLocaleString()}
-          </span>
-        </div>
-      )}
-      {data.sessions !== undefined && (
-        <div className="flex items-center justify-between gap-3">
-          <span className="text-[var(--wp-text-secondary)]">Sessions:</span>
-          <span className="font-medium text-[var(--wp-text-secondary)] tabular-nums">
-            {(data.sessions ?? 0).toLocaleString()}
-          </span>
-        </div>
-      )}
-    </div>
-  );
-};
-
-// Keep chart geometry ready at the current container size. Switching only
-// changes visibility, so neither a resize observer nor a chart tween gates paint.
-const TrafficChart = memo(function TrafficChart({ trafficData, gradient }) {
-  return (
-    <ResponsiveContainer
-      width="100%"
-      height="100%"
-      minWidth={0}
-      minHeight={340}
-      initialDimension={{ width: 640, height: 340 }}
-      debounce={50}
-    >
-      <AreaChart data={trafficData} margin={{ top: 12, right: 12, left: -10, bottom: 4 }}>
-        <defs>
-          <linearGradient id={gradient} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="var(--wp-chart-1)" stopOpacity={0.16} />
-            <stop offset="100%" stopColor="var(--wp-chart-1)" stopOpacity={0.0} />
-          </linearGradient>
-        </defs>
-        <CartesianGrid stroke="var(--wp-chart-grid)" vertical={false} />
-        <XAxis
-          dataKey="name"
-          tick={{ fill: 'var(--wp-text-muted)', fontSize: 10, fontFamily: 'JetBrains Mono, monospace' }}
-          axisLine={{ stroke: 'var(--wp-border-subtle)' }}
-          tickLine={false}
-        />
-        <YAxis
-          tick={{ fill: 'var(--wp-text-muted)', fontSize: 10, fontFamily: 'JetBrains Mono, monospace' }}
-          axisLine={false}
-          tickLine={false}
-          width={34}
-          allowDecimals={false}
-          domain={[0, (dataMax) => Math.max(dataMax, 5)]}
-        />
-        <Tooltip content={<CustomTrafficTooltip />} />
-        <Area isAnimationActive={false}
-          type="monotone"
-          dataKey="views"
-          name="Events"
-          stroke="var(--wp-chart-1)"
-          strokeWidth={1.75}
-          fillOpacity={1}
-          fill={`url(#${gradient})`}
-        />
-      </AreaChart>
-    </ResponsiveContainer>
-  );
-});
 
 export default function Dashboard() {
   const { community } = useDeployment();
@@ -458,7 +356,7 @@ export default function Dashboard() {
             <span>Global Insights</span>
           </h1>
           <p className="text-[11.5px] text-[var(--wp-text-muted)] mt-0.5">
-            <span role="status">Updated {new Date(current.asOf).toLocaleTimeString()} · {timeRange === 'realtime' ? 'Last 30 minutes' : rangeLabel}</span>
+            <span role="status">Updated {new Date(current.asOf).toLocaleTimeString('en-GB', { hourCycle: 'h23' })} · {timeRange === 'realtime' ? 'Last 30 minutes' : rangeLabel}</span>
           </p>
         </div>
 
@@ -746,7 +644,7 @@ export default function Dashboard() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 min-h-[460px]">
         {/* Col 7: Traffic Momentum */}
         <div className="lg:col-span-7 wp-panel flex flex-col bg-[var(--wp-bg-surface)]">
-          <div className="wp-panel-header">
+          <div className="wp-panel-header flex-wrap gap-1">
             <div className="flex items-center gap-2">
               <span className="wp-title-card">Traffic momentum</span>
               <span className="text-[10.5px] font-mono text-[var(--wp-text-muted)] px-1.5 py-0.5 rounded bg-[var(--wp-bg-subtle)] border border-[var(--wp-border-subtle)] uppercase">
@@ -764,7 +662,7 @@ export default function Dashboard() {
                 {Object.entries(current.ranges).map(([key, range]) => (
                   <div key={key} aria-hidden={key !== timeRange} className="absolute inset-0"
                     style={{ visibility: key === timeRange ? 'visible' : 'hidden' }} data-traffic-range={key}>
-                    <TrafficChart trafficData={range.trafficData} gradient={`studioTrafficGrad-${key}`} />
+                    <TrafficChart range={key} trafficData={range.trafficData} gradient={`studioTrafficGrad-${key}`} />
                   </div>
                 ))}
               </div>
