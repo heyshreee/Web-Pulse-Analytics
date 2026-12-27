@@ -1,3 +1,4 @@
+import './Landing.css';
 import MarketingShell from '../components/marketing/MarketingShell';
 import Hero from '../components/landing/Hero';
 import ProductPreview from '../components/landing/ProductPreview';
@@ -14,7 +15,7 @@ import FinalCta from '../components/landing/FinalCta';
 
 export default function Landing() {
   return (
-    <MarketingShell tone="hero" grid>
+    <MarketingShell landing>
       <div className="landing-orbit">
         <Hero />
         <ProductPreview />

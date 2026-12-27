@@ -7,25 +7,25 @@ const VIEWS = [
     id: 'traffic',
     title: 'Pages & Routes',
     description:
-      'Top landing paths, hit counts, exit pages, and route transitions tracked on your property.',
+      'See which pages get the most visits.',
   },
   {
     id: 'acquisition',
     title: 'Referrers & UTMs',
     description:
-      'External referring domains, search traffic, direct visits, and standard UTM query tags.',
+      'Compare referrals, search traffic and campaigns.',
   },
   {
     id: 'devices',
     title: 'Devices & Browsers',
     description:
-      'OS, browser engine, and viewport share parsed from request headers without fingerprinting.',
+      'Check which browsers and screen sizes to test.',
   },
   {
     id: 'geography',
     title: 'Geography',
     description:
-      'Country, region, and city approximation resolved server-side without browser location prompts.',
+      'See approximate locations without asking visitors for GPS access.',
   },
 ];
 
@@ -36,10 +36,9 @@ export default function Capabilities() {
     <section id="capabilities" className="py-20 sm:py-24 bg-[#0E0E11]">
       <div className="mkt-container">
         <div className="max-w-xl">
-          <h2 className="mkt-h2">Every dimension, one view.</h2>
+          <h2 className="mkt-h2">Traffic reports</h2>
           <p className="mkt-lead mt-4 max-w-[54ch] text-[#B3B3AF]">
-            Switch tabs to inspect routes, referrers, devices, and geography exposed by the
-            console and REST API.
+            Explore sample traffic by page, source, device or location.
           </p>
         </div>
 
@@ -47,7 +46,7 @@ export default function Capabilities() {
           <div
             role="tablist"
             aria-label="Analytics capability views"
-            className="space-y-2 lg:col-span-5"
+            className="self-start divide-y divide-white/10 lg:col-span-5"
           >
             {VIEWS.map((view) => {
               const selected = active === view.id;
@@ -58,18 +57,18 @@ export default function Capabilities() {
                   role="tab"
                   aria-selected={selected}
                   onClick={() => setActive(view.id)}
-                  className={`w-full px-5 py-4 text-left transition-colors ${
+                  className={`w-full py-4 text-left transition-colors ${
                     selected
-                      ? 'bg-[#141418] text-[#FFFFFF]'
-                      : 'bg-[#0E0E0E] text-[#B3B3AF] hover:bg-[#131313]'
+                      ? 'text-white'
+                      : 'text-neutral-400 hover:text-white'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-4">
-                    <span className="text-base font-semibold text-[#FFFFFF]">
+                    <span className="text-lg font-medium">
                       {view.title}
                     </span>
                     {selected && (
-                      <span className="h-2 w-2 shrink-0 bg-[#FFFFFF]" aria-hidden="true" />
+                      <span aria-hidden="true">→</span>
                     )}
                   </div>
                   <p className="mt-1.5 text-sm leading-relaxed text-[#B3B3AF]">
@@ -82,10 +81,10 @@ export default function Capabilities() {
 
           <div className="lg:col-span-7" role="tabpanel">
             {active === 'traffic' && (
-              <div className="border border-white/15 bg-[#09090B] p-5 sm:p-6" data-ui="">
-                <div className="flex items-center justify-between border-b border-white/[0.08] pb-4">
-                  <h3 className="text-base font-semibold text-[#FFFFFF]">
-                    Route performance index
+              <div className="landing-glass p-5 sm:p-6" data-ui="">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-4">
+                  <h3 className="text-lg font-medium">
+                    Top pages
                   </h3>
                   <code className="font-mono text-[13px] text-[#8A8F98]">
                     GET /api/v1/analytics/*
@@ -111,9 +110,9 @@ export default function Capabilities() {
             )}
 
             {active === 'acquisition' && (
-              <div className="border border-white/15 bg-[#09090B] p-5 sm:p-6" data-ui="">
-                <div className="flex items-center justify-between border-b border-white/[0.08] pb-4">
-                  <h3 className="text-base font-semibold text-[#FFFFFF]">
+              <div className="landing-glass p-5 sm:p-6" data-ui="">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-4">
+                  <h3 className="text-lg font-medium">
                     Referrer &amp; UTM attribution
                   </h3>
                   <span className="text-[13px] text-[#8A8F98]">Illustrative sample</span>
@@ -140,9 +139,9 @@ export default function Capabilities() {
             )}
 
             {active === 'devices' && (
-              <div className="border border-white/15 bg-[#09090B] p-5 sm:p-6" data-ui="">
-                <div className="flex items-center justify-between border-b border-white/[0.08] pb-4">
-                  <h3 className="text-base font-semibold text-[#FFFFFF]">
+              <div className="landing-glass p-5 sm:p-6" data-ui="">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-4">
+                  <h3 className="text-lg font-medium">
                     Environment &amp; viewport share
                   </h3>
                   <span className="text-[13px] text-[#8A8F98]">User-Agent + Viewport</span>

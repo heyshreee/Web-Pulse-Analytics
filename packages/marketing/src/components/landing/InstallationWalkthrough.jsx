@@ -100,7 +100,7 @@ export default function InstallationWalkthrough() {
   return (
     <section id="installation" className="py-20 sm:py-24" aria-labelledby="install-title">
       <div className="mkt-container">
-        <h2 id="install-title" className="mkt-h2">From zero to analytics in minutes.</h2>
+        <h2 id="install-title" className="mkt-h2">Set up your first project</h2>
         <div role="group" aria-label="Installation mode" className="my-8 inline-flex border border-[#333]">
           <button className={button} aria-pressed={!self} onClick={() => setSelf(false)}>Cloud</button>
           <button className={button} aria-pressed={self} onClick={() => setSelf(true)}>Self-Hosted</button>

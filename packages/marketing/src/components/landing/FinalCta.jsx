@@ -7,35 +7,25 @@ export default function FinalCta() {
   return (
     <section className="py-20 sm:py-24 bg-[#09090B]">
       <div className="mkt-container">
-        <div className="grid grid-cols-1 gap-8 rounded-lg border border-white/[0.08] bg-[#0E0E11] p-8 sm:p-12 lg:grid-cols-12 lg:items-center">
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-center">
           <div className="lg:col-span-8">
             <h2 className="mkt-h2">
-              Start on Nano.
-              <br />
-              Live in two minutes.
+              Start free on Nano
             </h2>
             <p className="mkt-lead mt-4 max-w-[52ch] text-[#B3B3AF]">
-              No credit card required. Paste the script, refresh your site, and watch the
-              first event land.
+              Add the tracker to your site and refresh the page to see your first visit. No credit card required.
             </p>
           </div>
 
-          <div className="flex flex-col gap-3 lg:col-span-4 lg:items-end">
+          <div className="flex flex-wrap gap-5 lg:col-span-4 items-center lg:justify-end">
             <a
               href={`${v1Url}/register`}
-              className="mkt-btn mkt-btn-primary mkt-btn-lg w-full sm:w-auto lg:w-full"
+              className="mkt-btn mkt-btn-primary mkt-btn-lg"
             >
               Create free account
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </a>
-            <div className="grid w-full">
-              <a
-                href="#preview"
-                className="mkt-btn mkt-btn-secondary mkt-btn-md text-center"
-              >
-                View live demo
-              </a>
-            </div>
+            <a href="#preview" className="mkt-link">View demo</a>
           </div>
         </div>
       </div>

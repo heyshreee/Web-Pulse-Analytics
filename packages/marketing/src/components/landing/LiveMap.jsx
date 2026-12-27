@@ -4,7 +4,7 @@ import { SAMPLE_REGIONS } from './sampleData';
 
 export default function LiveMap() {
   return (
-    <div className="border border-white/15 bg-[#09090B] p-5 sm:p-6" data-ui="">
+    <div className="landing-glass p-5 sm:p-6" data-ui="">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] pb-4">
         <div>
           <h3 className="text-base font-semibold text-[#FFFFFF]">
